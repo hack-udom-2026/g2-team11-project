@@ -1402,6 +1402,9 @@ ROUTES.profile = async (el) => {
             '<select id="pfVisibility">' + visibilityOptions + "</select></div>" +
           '<div class="field profile-field-wide"><label>ธีมสีหน้าเว็บ (body[data-theme])</label>' +
             '<div class="profile-theme-grid" id="profileThemeGrid">' + themeButtonsHtml + "</div></div>" +
+          '<div class="field profile-field-wide"><label>โหมดการแสดงผล (Light / Dark)</label>' +
+            '<div class="profile-mode-row"><span class="hint">สลับโหมดสว่าง/มืด แยกจากธีมสี accent โดยสิ้นเชิง</span>' +
+            '<button type="button" class="mode-toggle" id="profileModeToggle" aria-label="สลับโหมดสี"></button></div></div>' +
         "</div>" +
         '<div class="profile-form-actions">' +
           '<button type="button" class="btn btn-primary btn-lg" id="profileSaveBtn">บันทึกโปรไฟล์</button>' +
@@ -1448,6 +1451,7 @@ ROUTES.profile = async (el) => {
     })() +
     "</div>";
   bindGenPreviewControls(el);
+  syncModeUI();
 
   const qs = (sel) => el.querySelector(sel);
   const avatarPreview = qs("#profileAvatarPreview");
@@ -1534,6 +1538,8 @@ ROUTES.profile = async (el) => {
   updateBioCounter();
   updateUsernameHint();
   document.body.dataset.theme = draft.world_theme;
+  const profileModeToggle = qs("#profileModeToggle");
+  if (profileModeToggle) profileModeToggle.addEventListener("click", toggleDisplayMode);
 
   displayInput.addEventListener("input", () => {
     draft.display_name = displayInput.value;
@@ -3278,6 +3284,9 @@ ROUTES.admin = async (el) => {
 const navbar = document.getElementById("navbar");
 const navToggle = document.getElementById("navToggle");
 const navLinks = document.getElementById("navLinks");
+const modeToggle = document.getElementById("modeToggle");
+if (modeToggle) modeToggle.addEventListener("click", toggleDisplayMode);
+syncModeUI();
 
 navToggle.addEventListener("click", () => {
   const open = navLinks.classList.toggle("open");
