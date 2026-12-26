@@ -2723,27 +2723,6 @@ select option {
   font-weight: 700;
 }
 
-.demo-box {
-  margin-top: 18px;
-  text-align: center;
-  background: var(--surface-2);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-sm);
-  padding: 12px;
-  font-size: 0.84rem;
-  color: var(--muted);
-  line-height: 1.9;
-}
-
-.demo-box code {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 1px 7px;
-  font-size: 0.8rem;
-  color: var(--accent-strong);
-}
-
 /* ============ ต้นไม้สกิล ============ */
 
 .skill-cols {

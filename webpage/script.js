@@ -668,8 +668,7 @@ ROUTES.login = async (el) => {
     '<div class="field"><label>ชื่อผู้ใช้</label><input type="text" id="username" autocomplete="username" required></div>' +
     '<div class="field"><label>รหัสผ่าน</label><input type="password" id="password" autocomplete="current-password" required></div>' +
     '<button class="btn btn-primary btn-lg" style="width:100%">เข้าสู่ระบบ</button></form>' +
-    '<div class="auth-alt">ยังไม่มีบัญชี? <a href="#/register">สมัครสมาชิกฟรี</a></div>' +
-    '<div class="demo-box">บัญชีทดสอบ<br><code>admin / admin123</code> (แอดมิน)<br><code>nat / 1234</code> · <code>tonkla / 1234</code> · <code>mint / 1234</code></div>',
+    '<div class="auth-alt">ยังไม่มีบัญชี? <a href="#/register">สมัครสมาชิกฟรี</a></div>',
     "เข้าสู่ระบบ",
     "กลับเข้าสู่การผจญภัยของคุณ"
   );
