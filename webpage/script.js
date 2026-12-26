@@ -1,14 +1,30 @@
 let token = localStorage.getItem("lu_token") || null;
 let me = null;
+let adminGenPreview = null;
 
 const CURRENCY = "XEN";
+const GEN_PREVIEW_LABELS = {
+  gen_alpha: "Gen Alpha",
+  gen_z: "Gen Z",
+  gen_y: "Gen Y",
+  gen_x: "Gen X",
+  boomer: "Boomer",
+};
 const QUEST_TYPE_LABEL = { daily: "ประจำวัน", learning: "การเรียนรู้", skill: "ทักษะ", life: "ชีวิต", challenge: "ท้าทาย", longterm: "ระยะยาว" };
 const DIFF_LABEL = { easy: "ง่าย", medium: "กลาง", hard: "ยาก" };
 const VERIFY_LABEL = { self_check: "ยืนยันด้วยตนเอง", manual_review: "ตรวจโดยผู้สร้างเควส/แอดมิน", self: "ยืนยันด้วยตนเอง", evidence: "ตรวจโดยผู้สร้างเควส/แอดมิน", ai: "ตรวจโดยผู้สร้างเควส/แอดมิน" };
 function verifyLabel(v) { return VERIFY_LABEL[v] || v; }
 const QUEST_STRUCTURE_LABEL = { main: "เควสหลัก", side: "เควสรอย", special: "เควสพิเศษ", boss: "Boss Quest" };
-const QUEST_DURATION_LABEL = { daily: "รายวัน", weekly: "รายสัปดาห์", monthly: "รายเดือน", milestone: "ไมล์สโตน" };
-const DOMAIN_LABEL = { life: "ทักษะชีวิต", education: "การศึกษา", financial: "การเงิน", health: "สุขภาพ", career: "อาชีพธุรกิจ", digital: "ดิจิทัล", social: "สังคม", character: "คุณธรรม", leadership: "ผู้นำ", citizenship: "พลเมือง", creativity: "สร้างสรรค์", general: "ความรู้ทั่วไป" };
+const QUEST_DURATION_LABEL = { daily: "รายวัน", weekly: "รายสัปดาห์", long_term: "ระยะยาว", monthly: "รายเดือน", milestone: "ไมล์สโตน" };
+const DOMAIN_LABEL = {
+  life: "Life · ชีวิต",
+  academic: "Academic · วิชาการ",
+  professional: "Professional · อาชีพ",
+  business: "Business · ธุรกิจ",
+  creative: "Creative · สร้างสรรค์",
+  technology: "Technology · เทคโนโลยี",
+  social: "Social · สังคม",
+};
 const PRODUCT_TYPE_LABEL = { summary: "สรุป", material: "เอกสารเรียน", template: "เทมเพลต", guide: "ไกด์", ebook: "อีบุ๊ก", course: "คอร์ส" };
 const XEN_SOURCE_LABEL = {
   admin_grant: "แอดมินมอบ XEN",
@@ -55,7 +71,16 @@ const CREATE_TYPES = [
 ];
 const POST_TYPE_LABEL = Object.fromEntries(CREATE_TYPES.map((t) => [t[0], t[1]]));
 const POST_TYPE_EMOJI = Object.fromEntries(CREATE_TYPES.map((t) => [t[0], t[2]]));
-const CATEGORY_LABEL = { general: "ทั่วไป", gaming: "เกม", education: "การศึกษา", technology: "เทคโนโลยี", business: "ธุรกิจ", lifestyle: "ไลฟ์สไตล์", entertainment: "บันเทิง", creative: "สร้างสรรค์" };
+const CATEGORY_LABEL = {
+  life: "Life · ชีวิต",
+  academic: "Academic · วิชาการ",
+  professional: "Professional · อาชีพ",
+  business: "Business · ธุรกิจ",
+  creative: "Creative · สร้างสรรค์",
+  technology: "Technology · เทคโนโลยี",
+  social: "Social · สังคม",
+};
+const GROUP_VISIBILITY_LABEL = { public: "สาธารณะ", private: "ส่วนตัว" };
 const VISIBILITY_LABEL = { public: "สาธารณะ", members: "สมาชิกเท่านั้น", followers: "ผู้ติดตามเท่านั้น", friends: "เพื่อนเท่านั้น", private: "ส่วนตัว (เฉพาะฉัน)" };
 const REACTIONS = [
   { k: "like", e: "❤️", l: "ถูกใจ" },
@@ -93,11 +118,8 @@ const FORUM_FILTERS = [
   ["question", "คำถาม"],
 ];
 const FEED_FILTERS = [
-  ["foryou", "สำหรับคุณ"],
-  ["following", "กำลังติดตาม"],
-  ["latest", "ล่าสุด"],
-  ["popular", "ยอดนิยม"],
-  ["trending", "เทรนด์"],
+  ["foryou", "สำหรับคุณ (ตามสกิล)"],
+  ["latest", "ล่าสุดทั้งหมด"],
 ];
 
 function esc(s) {
@@ -165,6 +187,88 @@ function verifiedChip(ok) {
 function xenHtml(amount) {
   const n = Number(amount || 0);
   return '<b class="xen-num">' + fmtN(n) + "</b> <span class=\"xen-unit\">" + CURRENCY + "</span>";
+}
+
+function isAdminUser() {
+  return !!(me && me.user && me.user.role === "admin");
+}
+
+function withGenPreview(path) {
+  if (!isAdminUser() || !adminGenPreview) return path;
+  return path + (path.includes("?") ? "&" : "?") + "preview_gen=" + encodeURIComponent(adminGenPreview);
+}
+
+function genPreviewControlHtml() {
+  if (!isAdminUser()) return "";
+  const options = Object.keys(GEN_PREVIEW_LABELS).map((key) =>
+    '<option value="' + key + '"' + (adminGenPreview === key ? " selected" : "") + ">" + GEN_PREVIEW_LABELS[key] + "</option>"
+  ).join("");
+  return '<label class="gen-preview-control"><span>Gen Preview</span>' +
+    '<select id="genPreviewSelect" aria-label="Gen Preview">' + options + "</select></label>";
+}
+
+function genPreviewBannerHtml() {
+  if (!isAdminUser() || !adminGenPreview) return "";
+  return '<div class="gen-preview-banner"><span>Previewing: ' + esc(GEN_PREVIEW_LABELS[adminGenPreview] || adminGenPreview) + "</span>" +
+    '<button type="button" class="gen-preview-reset" id="genPreviewReset">Reset</button></div>';
+}
+
+function bindGenPreviewControls(root) {
+  const select = root.querySelector("#genPreviewSelect");
+  if (select) {
+    select.addEventListener("change", () => {
+      adminGenPreview = select.value || null;
+      render();
+    });
+  }
+  const reset = root.querySelector("#genPreviewReset");
+  if (reset) {
+    reset.addEventListener("click", () => {
+      adminGenPreview = null;
+      render();
+    });
+  }
+}
+
+function prefMapFrom(preferences) {
+  const map = {};
+  (preferences || []).forEach((pref) => {
+    if (pref && pref.skill_domain) {
+      map[pref.skill_domain] = {
+        is_active: !!pref.is_active,
+        focus_weight: Number(pref.focus_weight) || 0,
+      };
+    }
+  });
+  return map;
+}
+
+function focusToggleHtml(domain, prefMap) {
+  const pref = prefMap[domain] || { is_active: false };
+  const on = !!pref.is_active;
+  return '<button type="button" class="focus-toggle' + (on ? " on" : "") + '" data-focus-domain="' + esc(domain) +
+    '" aria-pressed="' + (on ? "true" : "false") + '">Focus ' + (on ? "ON" : "OFF") + "</button>";
+}
+
+function bindFocusToggles(root, prefMap, rerender) {
+  root.querySelectorAll("[data-focus-domain]").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const domain = btn.dataset.focusDomain;
+      const current = prefMap[domain] || { is_active: false };
+      try {
+        await api("/skill-preferences/" + encodeURIComponent(domain), {
+          method: "PUT",
+          body: { is_active: !current.is_active },
+        });
+        toast("อัปเดต Focus " + (SKILL_CATEGORY_LABEL[domain] || domain) + " แล้ว");
+        await rerender();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  });
 }
 
 function dimBarHtml(dim) {
@@ -259,6 +363,7 @@ document.getElementById("navAuth").addEventListener("click", async (e) => {
     token = null;
     localStorage.removeItem("lu_token");
     me = null;
+    adminGenPreview = null;
     delete document.body.dataset.theme;
     updateNav();
     go("#/");
@@ -453,7 +558,7 @@ ROUTES.dashboard = async (el) => {
   const [progress, activity, quests, skillData, rewardsData] = await Promise.all([
     api("/me/progress"),
     api("/me/activity"),
-    api("/quests"),
+    api(withGenPreview("/quests")),
     api("/skills"),
     api("/rewards"),
   ]);
@@ -509,6 +614,7 @@ ROUTES.dashboard = async (el) => {
       '<div class="dash-hero-right">' +
         '<div class="xen-pill">◈ ' + xenHtml(u.xen) + "</div>" +
         '<span class="xen-note">สกุลเงินภายใน — แยกกระเป๋าต่างหาก</span>' +
+        genPreviewControlHtml() +
       "</div>" +
     "</section>";
 
@@ -525,8 +631,16 @@ ROUTES.dashboard = async (el) => {
     "</div>";
 
   const allSkills = skillData.skills || [];
+  const prefMap = prefMapFrom(skillData.preferences);
+  const activeFocusCount = Object.keys(prefMap).filter((d) => prefMap[d].is_active).length;
   const unlockedSkills = allSkills.filter((s) => s.unlocked);
-  const focusSkills = unlockedSkills.concat(allSkills.filter((s) => !s.unlocked)).slice(0, 4);
+  const focusSkills = unlockedSkills.concat(allSkills.filter((s) => !s.unlocked))
+    .sort((a, b) => {
+      const pa = prefMap[a.category] && prefMap[a.category].is_active ? 1 : 0;
+      const pb = prefMap[b.category] && prefMap[b.category].is_active ? 1 : 0;
+      return (pb - pa) || (Number(b.unlocked) - Number(a.unlocked));
+    })
+    .slice(0, 4);
   const maxTierByCat = {};
   for (const s of allSkills) {
     maxTierByCat[s.category] = Math.max(maxTierByCat[s.category] || 3, s.tier);
@@ -538,6 +652,7 @@ ROUTES.dashboard = async (el) => {
       const value = s.unlocked ? "Tier " + s.tier + "/" + maxTier : "ต้อง LV " + s.req_level;
       return '<div class="dash-skill-row">' +
         '<div class="dash-skill-row-top"><span>' + esc(s.name) + "</span><span>" + esc(value) + "</span></div>" +
+        '<div class="skill-row-focus">' + focusToggleHtml(s.category, prefMap) + "</div>" +
         '<div class="dash-bar"><i style="width:' + pct + '%"></i></div></div>';
     }).join("")
     : '<div class="empty">ยังไม่มีสกิล</div>';
@@ -546,7 +661,7 @@ ROUTES.dashboard = async (el) => {
       '<div class="dash-card-label">Skill Tree</div>' +
       '<div class="dash-card-value">' + unlockedSkills.length + "/" + allSkills.length + "</div>" +
       skillRows +
-      '<div class="dash-card-foot">แต้มสกิล ' + u.skill_points + "</div>" +
+      '<div class="dash-card-foot">Focus ' + activeFocusCount + "/7 · แต้มสกิล " + u.skill_points + "</div>" +
       '<a class="dash-card-link" href="#/skills">ไปต้นไม้สกิล →</a>' +
     "</div>";
 
@@ -654,9 +769,12 @@ ROUTES.dashboard = async (el) => {
   el.innerHTML =
     '<div class="dash-shell">' +
       heroHtml +
+      genPreviewBannerHtml() +
       middleHtml +
       '<section class="dash-bottom">' + questsHtml + timelineHtml + "</section>" +
     "</div>";
+  bindFocusToggles(el, prefMap, () => ROUTES.dashboard(el));
+  bindGenPreviewControls(el);
 };
 
 const questFilter = { type: null, mine: false, domain: null };
@@ -667,7 +785,7 @@ ROUTES.quests = async (el) => {
   if (questFilter.type) params.set("type", questFilter.type);
   if (questFilter.mine) params.set("filter", "created");
   if (questFilter.domain) params.set("domain", questFilter.domain);
-  const quests = await api("/quests" + (params.toString() ? "?" + params.toString() : ""));
+  const quests = await api(withGenPreview("/quests" + (params.toString() ? "?" + params.toString() : "")));
   const chips = ['<button class="chip' + (!questFilter.type && !questFilter.mine ? " active" : "") + '" data-t="">ทั้งหมด</button>']
     .concat(Object.keys(QUEST_TYPE_LABEL).map((t) =>
       '<button class="chip' + (questFilter.type === t ? " active" : "") + '" data-t="' + t + '">' + QUEST_TYPE_LABEL[t] + "</button>"))
@@ -678,6 +796,7 @@ ROUTES.quests = async (el) => {
     '<div class="page-head"><div><h1 class="page-title">ศูนย์เควส</h1>' +
     '<p class="page-sub">จำแนก 3 มิติ: ระยะเวลา × โดเมนความรู้ × ความยาก — รางวัลคือ EXP เท่านั้น (ไม่มี XEN)</p></div>' +
     '<div class="page-actions">' + genBadge + '<a class="btn btn-primary" href="#/quest-create">+ สร้างเควสใหม่</a></div></div>' +
+    genPreviewBannerHtml() +
     '<div class="chip-row" id="questChips">' + chips.join("") + "</div>" +
     '<div class="feed-bar" style="margin-top:12px"><small class="muted" style="flex:none">โดเมนความรู้</small>' +
     '<select id="domainSel" class="feed-type-sel"><option value="">ทั้งหมด</option>' +
@@ -716,6 +835,7 @@ ROUTES.quests = async (el) => {
       ROUTES.quests(el);
     });
   }
+  bindGenPreviewControls(el);
 };
 
 ROUTES.quest = async (el, id) => {
@@ -865,7 +985,7 @@ ROUTES["quest-create"] = async (el) => {
     Object.keys(QUEST_DURATION_LABEL).map((d) => '<option value="' + d + '">' + QUEST_DURATION_LABEL[d] + "</option>").join("") +
     "</select></div>" +
     '<div class="field"><label>โดเมนความรู้</label><select id="domain">' +
-    Object.keys(DOMAIN_LABEL).map((d) => '<option value="' + d + '"' + (d === "general" ? " selected" : "") + ">" + DOMAIN_LABEL[d] + "</option>").join("") +
+    Object.keys(DOMAIN_LABEL).map((d) => '<option value="' + d + '"' + (d === "life" ? " selected" : "") + ">" + DOMAIN_LABEL[d] + "</option>").join("") +
     "</select></div></div>" +
     '<button class="btn btn-primary btn-lg">เผยแพร่เควส</button></form></div>';
   el.querySelector("#difficulty").addEventListener("change", (e) => {
@@ -899,6 +1019,7 @@ ROUTES.skills = async (el) => {
   await refreshMe();
   const data = await api("/skills");
   const u = me.user;
+  const prefMap = prefMapFrom(data.preferences);
   const unlockedSet = new Set(data.skills.filter((s) => s.unlocked).map((s) => s.id));
   const byCat = {};
   for (const s of data.skills) {
@@ -925,13 +1046,14 @@ ROUTES.skills = async (el) => {
         }
       }
       return '<div class="node ' + cls + '"><b>' + esc(s.name) + "</b><small>" + esc(s.description) + "</small>" +
-        '<small class="muted">' + (note || "Tier " + s.tier) + "</small>" + action + "</div>";
+        '<small class="muted">' + (note || "Tier " + s.tier) + "</small>" +
+        '<div class="node-focus-row">' + focusToggleHtml(s.category, prefMap) + "</div>" + action + "</div>";
     }).join("");
     return '<div class="skill-col"><h4>' + SKILL_CATEGORY_LABEL[cat] + "</h4>" + nodes + "</div>";
   }).join("");
   el.innerHTML =
     '<div class="page-head"><div><h1 class="page-title">ต้นไม้สกิล</h1>' +
-    '<p class="page-sub">7 สายสกิล 21 สกิล ปลดล็อกทีละขั้นด้วยแต้มสกิลที่ได้จากการอัปเลเวล</p></div>' +
+    '<p class="page-sub">7 สายสกิล 21 สกิล ปลดล็อกทีละขั้นด้วยแต้มสกิลที่ได้จากการอัปเลเวล — กด Focus ON/OFF เพื่อจัดลำดับเควสที่แนะนำ</p></div>' +
     '<div class="page-actions"><span class="badge b-evidence" style="font-size:.9rem;padding:8px 18px">แต้มสกิล: ' + u.skill_points + " · เลเวล " + u.level + "</span></div></div>" +
     '<div class="panel dim-panel"><div class="dim-head"><span class="dim-icon">🌳</span><b>' + DIMENSION_INFO.skill.label + "</b></div>" +
     dimBarHtml(data.dimension) +
@@ -948,6 +1070,7 @@ ROUTES.skills = async (el) => {
       } catch (err) { toast(err.message, true); }
     });
   });
+  bindFocusToggles(el, prefMap, () => ROUTES.skills(el));
 };
 
 ROUTES.profile = async (el) => {
@@ -961,7 +1084,8 @@ ROUTES.profile = async (el) => {
   el.innerHTML =
     '<div class="page-head"><div><h1 class="page-title">โปรไฟล์ตัวละคร</h1>' +
     '<p class="page-sub">ความก้าวหน้าทั้งหมดของคุณ อยู่ในระบบเดียวกัน — 4 มิติ ใต้โปรไฟล์เดียว</p></div>' +
-    '<div class="page-actions"><a class="btn btn-ghost" href="#/settings">แก้ไขข้อมูล</a></div></div>' +
+    '<div class="page-actions">' + genPreviewControlHtml() + '<a class="btn btn-ghost" href="#/settings">แก้ไขข้อมูล</a></div></div>' +
+    genPreviewBannerHtml() +
     '<div class="panel dash-hero">' +
     '<div class="dash-id">' + avatarHtml(u.display_name, u.avatar_url) +
     '<div><div class="dash-name">' + esc(u.display_name) + (u.verified ? ' <i class="v-tick big" title="ยืนยันตัวตนแล้ว">✓</i>' : "") + "</div>" +
@@ -994,6 +1118,7 @@ ROUTES.profile = async (el) => {
     "</div>" + (titlesOwned.length ? '<div class="chip-row" style="margin-top:12px"><small class="muted" style="align-self:center">ยศที่มี:</small>' +
       titlesOwned.map((t) => '<span class="chip' + (rewards.active_title_id === t.id ? " active" : "") + '" style="cursor:default">👑 ' + esc(t.name) + "</span>").join("") + "</div>" : "") +
     "</div></div>";
+  bindGenPreviewControls(el);
 };
 
 ROUTES.companion = async (el) => {
@@ -1101,10 +1226,10 @@ ROUTES.world = async (el) => {
   });
 };
 
-const cs = { section: "feed", feed: "foryou", type: "", forum: "all", page: 1, posts: [], more: false, editing: null, openComments: null, draft: null };
+const cs = { section: "feed", feed: "foryou", type: "", forum: "all", page: 1, posts: [], more: false, editing: null, openComments: null, draft: null, groupDomain: null, openGroup: null };
 
 function freshDraft() {
-  return { type: "general", title: "", content: "", category: "general", tags: "", media_url: "", poll_options: "", visibility: "public" };
+  return { type: "general", title: "", content: "", category: "life", tags: "", media_url: "", poll_options: "", visibility: "public" };
 }
 
 function collectDraft() {
@@ -1156,9 +1281,9 @@ function createPanelHtml(d) {
 }
 
 function feedBarHtml() {
-  return '<div class="feed-bar"><div class="chip-row" style="margin:0">' +
+  return '<div class="feed-bar"><div class="feed-tabs">' +
     FEED_FILTERS.map((f) =>
-      '<button class="chip' + (cs.feed === f[0] ? " active" : "") + '" data-cact="feed" data-feed="' + f[0] + '">' + f[1] + "</button>").join("") +
+      '<button class="feed-tab' + (cs.feed === f[0] ? " active" : "") + '" data-cact="feed" data-feed="' + f[0] + '">' + f[1] + "</button>").join("") +
     '</div><select id="feedType" class="feed-type-sel">' +
     '<option value="">ทุกประเภท</option>' +
     CREATE_TYPES.map((t) => '<option value="' + t[0] + '"' + (cs.type === t[0] ? " selected" : "") + ">" + t[2] + " " + t[1] + "</option>").join("") +
@@ -1422,21 +1547,85 @@ async function doMemberSearch() {
 async function renderGroupsMain() {
   const mainEl = document.getElementById("cMain");
   if (!mainEl) return;
-  const groups = await api("/groups");
+  const params = new URLSearchParams();
+  if (cs.groupDomain) params.set("domain", cs.groupDomain);
+  const groups = await api("/groups" + (params.toString() ? "?" + params.toString() : ""));
+  const domainChips = ['<button class="chip' + (!cs.groupDomain ? " active" : "") + '" data-cact="gfilter" data-domain="">ทั้งหมด</button>']
+    .concat(Object.keys(DOMAIN_LABEL).map((d) =>
+      '<button class="chip' + (cs.groupDomain === d ? " active" : "") + '" data-cact="gfilter" data-domain="' + d + '">' + DOMAIN_LABEL[d] + "</button>"))
+    .join("");
   mainEl.innerHTML =
-    '<div class="panel"><div class="panel-title">👥 ตั้งกลุ่มใหม่</div>' +
-    '<div class="field"><label>ชื่อกลุ่ม</label><input type="text" id="groupName" maxlength="60"></div>' +
-    '<div class="field"><label>คำอธิบาย</label><input type="text" id="groupDesc" maxlength="300"></div>' +
+    '<div class="panel"><div class="panel-title">👥 สร้างกลุ่มใหม่</div>' +
+    '<div class="grid-2">' +
+    '<div class="field"><label>ชื่อกลุ่ม</label><input type="text" id="groupName" maxlength="60" placeholder="เช่น กลุ่มฝึกอ่านหนังสือ"></div>' +
+    '<div class="field"><label>โดเมนของกลุ่ม</label><select id="groupDomain">' +
+    Object.keys(DOMAIN_LABEL).map((d) =>
+      '<option value="' + d + '"' + (d === (cs.groupDomain || "life") ? " selected" : "") + ">" + DOMAIN_LABEL[d] + "</option>").join("") +
+    "</select></div></div>" +
+    '<div class="grid-2">' +
+    '<div class="field"><label>การมองเห็น</label><select id="groupVisibility">' +
+    Object.keys(GROUP_VISIBILITY_LABEL).map((v) => '<option value="' + v + '">' + GROUP_VISIBILITY_LABEL[v] + "</option>").join("") +
+    "</select></div>" +
+    '<div class="field"><label>คำอธิบาย</label><input type="text" id="groupDesc" maxlength="300" placeholder="กลุ่มนี้พูดคุยเรื่องอะไร"></div></div>' +
     '<button class="btn btn-primary" data-cact="creategroup">สร้างกลุ่ม</button></div>' +
-    '<div class="ai-note" style="margin:18px 0">👥 <b>กลุ่มเต็มระบบจะเปิดในเฟส 3</b> — จะมีกลุ่มสาธารณะ/ส่วนตัว ยศผู้ดูแล ประกาศกลุ่ม กิจกรรม และกติกากลุ่ม</div>' +
-    '<div class="item-rows">' +
+    '<div class="group-filter"><div class="chip-row" id="groupDomainChips" style="margin:0">' + domainChips + "</div>" +
+    '<small class="muted">กรองกลุ่มตามโดเมน</small></div>' +
+    '<div class="item-rows" id="groupList">' +
     (groups.length
       ? groups.map((g) =>
-        '<div class="item-row"><div class="item-main"><div class="item-title">' + esc(g.name) + "</div>" +
-        '<div class="item-sub">' + esc(g.description) + " · สมาชิก " + g.members + " คน · โดย " + esc(g.creator_name || "-") + "</div></div>" +
-        '<div class="item-side"><button class="btn ' + (g.joined_by_me ? "btn-ghost" : "btn-primary") + ' btn-sm" data-cact="gjoin" data-group="' + g.id + '">' +
+        '<div class="item-row group-row" data-group-row="' + g.id + '"><div class="item-main">' +
+        '<div class="item-title">' + esc(g.name) + ' <span class="badge b-dom">' + (DOMAIN_LABEL[g.domain] || g.domain) + "</span> " +
+        '<span class="badge ' + (g.visibility === "private" ? "s-submitted" : "s-approved") + '">' + (GROUP_VISIBILITY_LABEL[g.visibility] || g.visibility) + "</span></div>" +
+        '<div class="item-sub">' + esc(g.description || "ไม่มีคำอธิบาย") + " · สมาชิก <b>" + g.members + "</b> คน · โดย " + esc(g.creator_name || "-") + "</div></div>" +
+        '<div class="item-side group-actions">' +
+        '<button class="btn btn-ghost btn-sm" data-cact="gopen" data-group="' + g.id + '">เปิดกลุ่ม</button>' +
+        '<button class="btn ' + (g.joined_by_me ? "btn-ghost" : "btn-primary") + ' btn-sm" data-cact="gjoin" data-group="' + g.id + '">' +
         (g.joined_by_me ? "ออกจากกลุ่ม" : "เข้าร่วม") + "</button></div></div>").join("")
-      : '<div class="empty">ยังไม่มีกลุ่ม สร้างกลุ่มแรกกันเลยสิ</div>') +
+      : '<div class="empty">ไม่พบกลุ่มในโดเมนนี้ — สร้างกลุ่มแรกกันเลย!</div>') +
+    "</div>";
+}
+
+async function renderGroupView(mainEl, groupId) {
+  let group = null;
+  try {
+    group = await api("/groups/" + groupId);
+  } catch (err) {
+    mainEl.innerHTML = '<div class="panel"><div class="empty">' + esc(err.message) + '</div>' +
+      '<div class="inline-actions" style="margin-top:12px"><button class="btn btn-ghost btn-sm" data-cact="gback">← กลับกลุ่มทั้งหมด</button></div></div>';
+    return;
+  }
+  let posts = [];
+  let postsError = "";
+  try {
+    posts = await api("/groups/" + groupId + "/posts");
+  } catch (err) {
+    postsError = err.message;
+  }
+  cs.posts = posts;
+  const canPost = !!group.joined_by_me;
+  mainEl.innerHTML =
+    '<div class="inline-actions" style="margin-bottom:12px"><button class="btn btn-ghost btn-sm" data-cact="gback">← กลับกลุ่มทั้งหมด</button></div>' +
+    '<div class="panel group-detail-head">' +
+    '<div class="post-chips"><span class="cat-chip">' + (DOMAIN_LABEL[group.domain] || group.domain) + "</span>" +
+    '<span class="badge ' + (group.visibility === "private" ? "s-submitted" : "s-approved") + '">' + (GROUP_VISIBILITY_LABEL[group.visibility] || group.visibility) + "</span></div>" +
+    '<h2 class="page-title" style="font-size:1.35rem">' + esc(group.name) + "</h2>" +
+    '<p class="page-sub">' + esc(group.description || "กลุ่มสำหรับพูดคุยและแชร์ความรู้") + "</p>" +
+    '<div class="group-meta">สมาชิก <b>' + group.members + '</b> คน · โดย ' + esc(group.creator_name || "-") + "</div>" +
+    '<div class="inline-actions" style="margin-top:12px">' +
+    '<button class="btn ' + (canPost ? "btn-ghost" : "btn-primary") + ' btn-sm" data-cact="gjoin" data-group="' + group.id + '">' +
+    (canPost ? "ออกจากกลุ่ม" : "เข้าร่วมกลุ่ม") + "</button></div></div>" +
+    (canPost
+      ? '<div class="panel"><div class="panel-title">✍️ โพสต์ใหม่ในกลุ่มนี้</div>' +
+        '<div class="field"><label>หัวข้อ (ไม่บังคับ)</label><input type="text" id="groupPostTitle" maxlength="160" placeholder="หัวข้อโพสต์"></div>' +
+        '<div class="field"><label>เนื้อหา</label><textarea id="groupPostContent" rows="3" maxlength="2000" placeholder="แชร์คำถาม ความรู้ หรือผลงานกับสมาชิกในกลุ่ม..."></textarea></div>' +
+        '<button class="btn btn-primary" data-cact="gpost" data-group="' + group.id + '">โพสต์ในกลุ่ม</button></div>'
+      : '<div class="ai-note" style="margin-bottom:14px">เข้าร่วมกลุ่มก่อนเพื่อโพสต์และร่วมพูดคุย' + (group.visibility === "private" ? " (กลุ่มส่วนตัว)" : "") + "</div>") +
+    '<div class="item-rows" id="groupPosts">' +
+    (postsError
+      ? '<div class="empty">' + esc(postsError) + "</div>"
+      : posts.length
+        ? posts.map((p) => postCardHtml(p)).join("")
+        : '<div class="empty">ยังไม่มีโพสต์ในกลุ่มนี้ — เริ่มตั้งกระทู้แรกได้เลย!</div>') +
     "</div>";
 }
 
@@ -1467,7 +1656,10 @@ async function renderMain() {
   if (cs.section === "feed") await renderFeedMain();
   else if (cs.section === "discover") await renderDiscoverMain();
   else if (cs.section === "forum") await renderForumMain();
-  else if (cs.section === "groups") await renderGroupsMain();
+  else if (cs.section === "groups") {
+    if (cs.openGroup) await renderGroupView(mainEl, cs.openGroup);
+    else await renderGroupsMain();
+  }
   else mainEl.innerHTML = placeholderHtml(cs.section);
 }
 
@@ -1507,7 +1699,8 @@ async function renderSide() {
     '<div class="panel"><div class="side-title">👥 กลุ่มยอดนิยม</div><div class="side-rows">' +
     (data.groups.length
       ? data.groups.map((g) =>
-        '<div class="side-item"><div class="si-main"><b>' + esc(g.name) + '</b><small class="muted">สมาชิก ' + g.members + " คน</small></div></div>").join("")
+        '<button class="side-item" data-cact="gopen" data-group="' + g.id + '"><div class="si-main"><b>' + esc(g.name) +
+        '</b><small class="muted">สมาชิก ' + g.members + " คน</small></div></button>").join("")
       : '<div class="empty" style="padding:18px">ยังไม่มีกลุ่ม</div>') +
     "</div></div>";
 }
@@ -1576,6 +1769,7 @@ async function communityClickHandler(e) {
       collectDraft();
       cs.section = btn.dataset.section;
       cs.openComments = null;
+      if (cs.section !== "groups") cs.openGroup = null;
       updateCommunityNav();
       await renderMain();
     } else if (act === "feed") {
@@ -1702,17 +1896,52 @@ async function communityClickHandler(e) {
       await api("/friends/" + btn.dataset.user + "/accept", { method: "POST" });
       toast("ตอบรับเป็นเพื่อนแล้ว!");
       await renderMain();
+    } else if (act === "gfilter") {
+      cs.groupDomain = btn.dataset.domain || null;
+      cs.openGroup = null;
+      await renderMain();
+    } else if (act === "gopen") {
+      cs.section = "groups";
+      cs.openGroup = Number(btn.dataset.group);
+      updateCommunityNav();
+      await renderMain();
+      await renderSide();
+    } else if (act === "gback") {
+      cs.openGroup = null;
+      await renderMain();
     } else if (act === "creategroup") {
       const mainEl = document.getElementById("cMain");
+      const name = mainEl.querySelector("#groupName").value.trim();
+      const domain = mainEl.querySelector("#groupDomain").value;
+      const visibility = mainEl.querySelector("#groupVisibility").value;
+      const description = mainEl.querySelector("#groupDesc").value.trim();
       await api("/groups", {
         method: "POST",
-        body: { name: mainEl.querySelector("#groupName").value.trim(), description: mainEl.querySelector("#groupDesc").value.trim() },
+        body: { name, domain, description, visibility },
       });
       toast("สร้างกลุ่มแล้ว!");
+      cs.openGroup = null;
       await renderMain();
+      await renderSide();
     } else if (act === "gjoin") {
       const r = await api("/groups/" + btn.dataset.group + "/join", { method: "POST" });
-      toast(r.joined ? "เข้าร่วมกลุ่มแล้ว" : "ออกจากกลุ่มแล้ว");
+      toast(r.joined ? "เข้าร่วมกลุ่มแล้ว (สมาชิก " + r.members + " คน)" : "ออกจากกลุ่มแล้ว (สมาชิก " + r.members + " คน)");
+      await renderMain();
+      await renderSide();
+    } else if (act === "gpost") {
+      const mainEl = document.getElementById("cMain");
+      const groupId = btn.dataset.group;
+      const title = mainEl.querySelector("#groupPostTitle").value.trim();
+      const content = mainEl.querySelector("#groupPostContent").value.trim();
+      if (!content) {
+        toast("กรุณาเขียนเนื้อหาโพสต์ก่อนนะ", true);
+        return;
+      }
+      await api("/groups/" + groupId + "/posts", {
+        method: "POST",
+        body: { title, content, type: "general" },
+      });
+      toast("โพสต์ในกลุ่มแล้ว!");
       await renderMain();
     }
   } catch (err) {
@@ -2242,6 +2471,7 @@ ROUTES.settings = async (el) => {
     token = null;
     localStorage.removeItem("lu_token");
     me = null;
+    adminGenPreview = null;
     delete document.body.dataset.theme;
     updateNav();
     go("#/");

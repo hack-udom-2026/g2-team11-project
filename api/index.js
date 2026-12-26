@@ -25,8 +25,9 @@ app.use(express.json());
 
 const QUEST_TYPES = ["daily", "learning", "skill", "life", "challenge", "longterm"];
 const QUEST_STRUCTURES = ["main", "side", "special", "boss"];
-const QUEST_DURATIONS = ["daily", "weekly", "monthly", "milestone"];
-const KNOWLEDGE_DOMAINS = ["life", "education", "financial", "health", "career", "digital", "social", "character", "leadership", "citizenship", "creativity", "general"];
+const QUEST_DURATIONS = ["daily", "weekly", "long_term"];
+const SKILL_DOMAINS = ["life", "academic", "professional", "business", "creative", "technology", "social"];
+const KNOWLEDGE_DOMAINS = SKILL_DOMAINS;
 const GENS = [
   { gen: 1, name: "FOUNDATION", label: "ปูรากฐาน", min: 6, max: 12 },
   { gen: 2, name: "DISCOVERY", label: "สำรวจตัวตน", min: 13, max: 17 },
@@ -35,16 +36,125 @@ const GENS = [
   { gen: 5, name: "MASTERY", label: "เชี่ยวชาญ", min: 30, max: 44 },
   { gen: 6, name: "LEGACY", label: "ส่งต่อความรู้", min: 45, max: 120 },
 ];
+const GEN_PREVIEWS = {
+  gen_alpha: { label: "Gen Alpha", min: 6, max: 12 },
+  gen_z: { label: "Gen Z", min: 13, max: 27 },
+  gen_y: { label: "Gen Y", min: 28, max: 43 },
+  gen_x: { label: "Gen X", min: 44, max: 59 },
+  boomer: { label: "Boomer", min: 60, max: 120 },
+};
 
 function genOf(age) {
   if (age === null || age === undefined) return null;
   return GENS.find((g) => age >= g.min && age <= g.max) || null;
 }
+
+function normalizeGenPreview(raw) {
+  const key = String(raw || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const aliases = {
+    gen_alpha: "gen_alpha", genalpha: "gen_alpha",
+    gen_z: "gen_z", genz: "gen_z",
+    gen_y: "gen_y", geny: "gen_y",
+    gen_x: "gen_x", genx: "gen_x",
+    boomer: "boomer",
+  };
+  const k = aliases[key];
+  return k && GEN_PREVIEWS[k] ? k : null;
+}
+
+function genTagsFromAgeRange(minAge, maxAge) {
+  const lo = Number(minAge) || 0;
+  const hi = Number(maxAge) || 120;
+  return Object.keys(GEN_PREVIEWS)
+    .filter((k) => GEN_PREVIEWS[k].min <= hi && GEN_PREVIEWS[k].max >= lo)
+    .join(",");
+}
+
+function parseCsvList(value) {
+  if (Array.isArray(value)) return value.filter(Boolean).map(String);
+  return String(value || "").split(",").map((v) => v.trim()).filter(Boolean);
+}
+
+const SEED_QUESTS = [
+  { id: 1, title: "อ่านหนังสือ 30 นาที", description: "เลือกหนังสือที่ชอบแล้วอ่านต่อเนื่อง 30 นาที จด 3 ประโยคที่ได้เรียนรู้", type: "daily", difficulty: "easy", structure: "side", duration: "daily", domain: "academic", gen_tags: "gen_alpha,gen_z,gen_y" },
+  { id: 2, title: "ทบทวนบทเรียน 1 ชั่วโมง", description: "เปิดสมุดหรือชีทวิชาที่ยากที่สุด ทบทวนต่อเนื่อง 1 ชั่วโมง แล้วเขียนสรุปสั้น ๆ", type: "learning", difficulty: "medium", structure: "side", duration: "weekly", domain: "academic", gen_tags: "gen_z,gen_y" },
+  { id: 3, title: "ท่องคำศัพท์ภาษาอังกฤษ 20 คำ", description: "ท่องคำศัพท์ใหม่ 20 คำ แล้วแต่งประโยคของตัวเอง 3 ประโยค", type: "learning", difficulty: "easy", structure: "side", duration: "daily", domain: "academic", gen_tags: "gen_alpha,gen_z" },
+  { id: 4, title: "สรุปความรู้ 1 หัวข้อเป็นโน้ตของตัวเอง", description: "เลือกหัวข้อที่อยากรู้ ศึกษาจากอย่างน้อย 2 แหล่ง แล้วเขียนสรุปด้วยภาษาตัวเองพร้อมตัวอย่าง", type: "learning", difficulty: "medium", structure: "main", duration: "weekly", domain: "academic", gen_tags: "gen_z,gen_y,gen_x" },
+  { id: 5, title: "อ่านจบหนังสือ 1 เล่มใน 30 วัน", description: "เลือกหนังสือ 1 เล่ม วางแผนอ่านให้จบภายใน 30 วัน แนบชื่อเล่มและบทเรียนสำคัญที่ได้", type: "longterm", difficulty: "hard", structure: "boss", duration: "long_term", domain: "academic", gen_tags: "gen_y,gen_x,boomer" },
+  { id: 6, title: "ดื่มน้ำให้ครบ 8 แก้ว", description: "ดื่มน้ำให้ครบ 8 แก้วภายในวันนี้ จดเวลาที่ดื่มเพื่อติดตามนิสัย", type: "daily", difficulty: "easy", structure: "side", duration: "daily", domain: "life", gen_tags: "gen_alpha,gen_z,gen_y" },
+  { id: 7, title: "จัดโต๊ะทำงานให้โล่ง 10 นาที", description: "เก็บของบนโต๊ะทำงานหรือโต๊ะเรียนให้เป็นระเบียบ ใช้เวลา 10 นาที แล้วถ่ายรูปก่อน-หลัง", type: "life", difficulty: "easy", structure: "side", duration: "daily", domain: "life", gen_tags: "gen_alpha,gen_z,gen_x" },
+  { id: 8, title: "ทำอาหาร 1 เมนูด้วยตัวเอง", description: "ลงมือทำอาหาร 1 เมนูตั้งแต่เตรียมวัตถุดิบจนเสร็จ แล้วเล่าว่าทำอย่างไร", type: "life", difficulty: "medium", structure: "side", duration: "weekly", domain: "life", gen_tags: "gen_y,gen_x,boomer" },
+  { id: 9, title: "ช่วยงานบ้านต่อเนื่อง 7 วัน", description: "เลือกงานบ้าน 1 อย่างแล้วทำทุกวัน 7 วัน จดบันทึกว่าทำวันไหนบ้าง", type: "longterm", difficulty: "medium", structure: "main", duration: "weekly", domain: "life", gen_tags: "gen_alpha,gen_x,boomer" },
+  { id: 10, title: "นอนหลับสม่ำเสมอ 7 คืนติดต่อกัน", description: "เข้านอนและตื่นเวลาเดียวกัน 7 คืนติดต่อกัน บันทึกเวลาเข้านอนและความรู้สึกหลังตื่น", type: "longterm", difficulty: "hard", structure: "main", duration: "long_term", domain: "life", gen_tags: "gen_alpha,gen_z,gen_y,gen_x,boomer" },
+  { id: 11, title: "เขียนอีเมลขอความร่วมมือ 1 ฉบับ", description: "ร่างอีเมลหรือข้อความขอความร่วมมือจากครู เพื่อนร่วมงาน หรือผู้เชี่ยวชาญอย่างสุภาพและชัดเจน", type: "skill", difficulty: "easy", structure: "side", duration: "weekly", domain: "professional", gen_tags: "gen_z,gen_y,gen_x" },
+  { id: 12, title: "อัปเดตเรซูเม่หรือโปรไฟล์ทำงาน", description: "เพิ่มประสบการณ์ ทักษะ หรือผลงานล่าสุดลงเรซูเม่หรือโปรไฟล์ทำงานให้เป็นปัจจุบัน", type: "skill", difficulty: "medium", structure: "side", duration: "weekly", domain: "professional", gen_tags: "gen_z,gen_y,gen_x" },
+  { id: 13, title: "ซ้อมนำเสนองาน 3 นาที", description: "เตรียมสไลด์หรือโน้ต 1 หน้า แล้วซ้อมพูดนำเสนอ 3 นาที อัดคลิปหรือจับเวลาเพื่อตรวจความชัดเจน", type: "skill", difficulty: "medium", structure: "side", duration: "weekly", domain: "professional", gen_tags: "gen_y,gen_x,gen_z" },
+  { id: 14, title: "ขอฟีดแบ็กงาน 1 ชิ้นจากคนรอบตัว", description: "ส่งงาน 1 ชิ้นให้เพื่อน ครู หรือหัวหน้าดู แล้วจดข้อเสนอแนะ 2 ข้อที่จะนำไปปรับปรุง", type: "skill", difficulty: "medium", structure: "main", duration: "daily", domain: "professional", gen_tags: "gen_z,gen_y,gen_x" },
+  { id: 15, title: "วางแผนเป้าหมายอาชีพ 90 วัน", description: "เขียนเป้าหมายอาชีพใน 90 วัน แยกเป็น milestones รายเดือน พร้อมทักษะที่ต้องฝึก", type: "longterm", difficulty: "hard", structure: "boss", duration: "long_term", domain: "professional", gen_tags: "gen_y,gen_x,boomer" },
+  { id: 16, title: "บันทึกรายรับรายจ่าย 3 วันติด", description: "จดทุกครั้งที่ใช้จ่ายและรับเงินเป็นเวลา 3 วัน แล้วสรุปรายการที่ใช้มากที่สุด", type: "life", difficulty: "easy", structure: "side", duration: "daily", domain: "business", gen_tags: "gen_z,gen_y,gen_x" },
+  { id: 17, title: "เปรียบเทียบราคาสินค้า 3 ร้านก่อนซื้อ", description: "เลือกสินค้าที่อยากซื้อ เปรียบเทียบราคาและคุณสมบัติจาก 3 ร้าน แล้วบันทึกเหตุผลที่เลือก", type: "life", difficulty: "easy", structure: "side", duration: "daily", domain: "business", gen_tags: "gen_y,gen_x,boomer" },
+  { id: 18, title: "ออมเงิน 10% ของรายรับวันนี้", description: "แบ่งรายรับหรือค่าขนมวันนี้ 10% เก็บเข้าที่ออม พร้อมจดจำนวนเงิน", type: "life", difficulty: "easy", structure: "side", duration: "weekly", domain: "business", gen_tags: "gen_alpha,gen_z,gen_y,gen_x,boomer" },
+  { id: 19, title: "ร่างไอเดียธุรกิจ 1 หน้า", description: "เขียนปัญหา ลูกค้าเป้าหมาย วิธีแก้ปัญหา และรายได้ของไอเดียธุรกิจ 1 ไอเดียให้จบใน 1 หน้า", type: "skill", difficulty: "medium", structure: "main", duration: "weekly", domain: "business", gen_tags: "gen_y,gen_x" },
+  { id: 20, title: "ทำแคมเปญโปรโมตผลงานออนไลน์ 7 วัน", description: "วางแผนและโพสต์โปรโมตผลงานหรือธุรกิจเล็ก ๆ ต่อเนื่อง 7 วัน พร้อมสรุปผลตอบรับ", type: "longterm", difficulty: "hard", structure: "boss", duration: "long_term", domain: "business", gen_tags: "gen_z,gen_y" },
+  { id: 21, title: "ออกแบบโปสเตอร์หรือวาดภาพ 1 ชิ้น", description: "สร้างสรรค์โปสเตอร์หรือภาพวาด 1 ชิ้นตามธีมที่ชอบ แล้วอธิบายแนวคิดสั้น ๆ", type: "skill", difficulty: "medium", structure: "side", duration: "weekly", domain: "creative", gen_tags: "gen_alpha,gen_z,gen_y" },
+  { id: 22, title: "ถ่ายภาพตามธีมแสงเช้า 1 รูป", description: "ถ่ายภาพ 1 รูปที่สื่อถึงแสงเช้าหรือบรรยากาศเริ่มต้นวัน แล้วแนบแคปชันสั้น ๆ", type: "life", difficulty: "easy", structure: "side", duration: "daily", domain: "creative", gen_tags: "gen_alpha,gen_z,gen_y,gen_x,boomer" },
+  { id: 23, title: "เขียนเรื่องสั้น 300 คำ", description: "เขียนเรื่องสั้นจบใน 300 คำจากไอเดียที่คุณสนใจ แล้วอ่านทวนเพื่อขัดเกลา 1 รอบ", type: "skill", difficulty: "medium", structure: "side", duration: "weekly", domain: "creative", gen_tags: "gen_z,gen_y,gen_x" },
+  { id: 24, title: "อัดคลิปสั้นเล่าเรื่อง 60 วินาที", description: "ทำคลิปความยาว 60 วินาทีเล่าเรื่องหรือสอนทักษะที่ถนัด พร้อมคำบรรยายหรือซับไตเติล", type: "challenge", difficulty: "hard", structure: "main", duration: "weekly", domain: "creative", gen_tags: "gen_z,gen_alpha" },
+  { id: 25, title: "สร้างคอลเลกชันแรงบันดาลใจ 10 ชิ้น", description: "รวบรวมภาพ เพลง หรือข้อความสร้างแรงบันดาลใจ 10 ชิ้น แล้วบันทึกว่าชิ้นไหนช่วยคุณได้มากที่สุด", type: "longterm", difficulty: "medium", structure: "side", duration: "long_term", domain: "creative", gen_tags: "gen_z,gen_y,gen_x,boomer" },
+  { id: 26, title: "เรียนฟีเจอร์ใหม่ของแอปทำงาน 15 นาที", description: "เลือกแอปที่ใช้ทำงานหรือเรียน ลองใช้ฟีเจอร์ใหม่ 1 อย่างเป็นเวลา 15 นาที แล้วจดสิ่งที่ได้", type: "skill", difficulty: "easy", structure: "side", duration: "daily", domain: "technology", gen_tags: "gen_y,gen_z,gen_x,boomer" },
+  { id: 27, title: "เขียนโค้ดหรือสคริปต์แก้ปัญหา 1 อย่าง", description: "เขียนโค้ดหรือสคริปต์เล็ก ๆ แก้ปัญหาที่เจอจริง 1 อย่าง พร้อมแนบลิงก์หรือคำอธิบายวิธีทำงาน", type: "skill", difficulty: "hard", structure: "main", duration: "weekly", domain: "technology", gen_tags: "gen_z,gen_y" },
+  { id: 28, title: "จัดระเบียบไฟล์และสำรองข้อมูลสำคัญ", description: "จัดโฟลเดอร์ไฟล์ทำงานให้ค้นหาง่าย และสำรองข้อมูลสำคัญ 1 ชุดไปยังอุปกรณ์หรือคลาวด์", type: "skill", difficulty: "medium", structure: "side", duration: "weekly", domain: "technology", gen_tags: "gen_x,boomer,gen_y,gen_z" },
+  { id: 29, title: "เปิดการยืนยันตัวตนสองขั้นตอน (2FA)", description: "เปิด 2FA ให้บัญชีอีเมลหรือโซเชียลหลัก 1 บัญชี และบันทึกวิธีสำรองรหัสกู้คืน", type: "life", difficulty: "easy", structure: "side", duration: "daily", domain: "technology", gen_tags: "gen_x,boomer,gen_y" },
+  { id: 30, title: "สร้างโปรเจกต์เล็กโดยใช้ AI ช่วย 1 ชิ้น", description: "ใช้เครื่องมือ AI ช่วยคิดและลงมือทำโปรเจกต์เล็ก 1 ชิ้นให้เสร็จ พร้อมเล่าว่า AI ช่วยตรงไหน", type: "longterm", difficulty: "hard", structure: "boss", duration: "long_term", domain: "technology", gen_tags: "gen_z,gen_y" },
+  { id: 31, title: "ทักทายเพื่อนเก่า 1 คน", description: "ส่งข้อความทักทายเพื่อนที่ไม่ได้คุยมานาน ถามไถ่สารทุกข์สุกดิบและนัดคุยกัน", type: "life", difficulty: "easy", structure: "side", duration: "daily", domain: "social", gen_tags: "gen_z,gen_y,gen_x,boomer" },
+  { id: 32, title: "สอนหรือแนะนำทักษะให้เพื่อน 1 อย่าง", description: "เลือกทักษะที่คุณถนัด อธิบายหรือสอนเพื่อน 1 คนจนเขาลองทำตามได้ แล้วสรุปสิ่งที่เพื่อนเรียนรู้", type: "challenge", difficulty: "medium", structure: "side", duration: "weekly", domain: "social", gen_tags: "gen_z,gen_y,gen_x" },
+  { id: 33, title: "ฟังเพื่อนเล่าปัญหาโดยไม่ขัดจังหวะ 10 นาที", description: "ตั้งใจฟังเพื่อนหรือคนในครอบครัวเล่าเรื่อง 10 นาทีโดยไม่ขัดจังหวะ แล้วถามยืนยันความเข้าใจ 1 ข้อ", type: "life", difficulty: "easy", structure: "side", duration: "daily", domain: "social", gen_tags: "gen_alpha,gen_z,gen_y,gen_x,boomer" },
+  { id: 34, title: "ร่วมกิจกรรมกลุ่มหรือชมรม 1 ครั้ง", description: "เข้าร่วมกิจกรรมของชมรม กลุ่มเรียน หรือกิจกรรมชุมชน 1 ครั้ง แล้วจดสิ่งที่ได้เรียนรู้หรือคนที่ได้พบ", type: "challenge", difficulty: "medium", structure: "main", duration: "weekly", domain: "social", gen_tags: "gen_alpha,gen_z,gen_y" },
+  { id: 35, title: "อาสาช่วยงานชุมชนหรือเพื่อนบ้าน 1 ครั้ง", description: "เสนอตัวช่วยงานชุมชน วัด โรงเรียน หรือเพื่อนบ้าน 1 ครั้ง ใช้เวลาอย่างน้อย 1 ชั่วโมง แล้วเล่าผลลัพธ์", type: "longterm", difficulty: "hard", structure: "boss", duration: "long_term", domain: "social", gen_tags: "gen_x,boomer,gen_y" },
+];
+
+const LEGACY_SEED_TITLES = [
+  "ออกกำลังกาย 20 นาที",
+  "จัดห้องนอนให้เรียบร้อย",
+  "ฝึกเขียนโค้ด 1 ชั่วโมง",
+  "อัปโหลดภาพวาด 1 ชิ้น",
+  "ทำอาหาร 1 เมนู",
+  "วิ่งให้ได้ 3 กิโลเมตร",
+  "อ่านจบหนังสือ 1 เล่มภายใน 30 วัน",
+  "ออมเงิน 10 เปอร์เซ็นต์ของค่าขนม",
+  "สอนหรือแนะนำเพื่อน 1 ทักษะที่คุณถนัด",
+  "สรุปความรู้ 1 หัวข้อให้เป็นของตัวเอง",
+];
+
+const SEED_POSTS = [
+  { id: 1, user_id: 2, title: "กิจวัตร 10 นาทีที่ช่วยให้วันวุ่น ๆ สงบขึ้น", content: "ลองเริ่มวันด้วยการเก็บที่นอน ดื่มน้ำ 1 แก้ว แล้วเขียน 3 สิ่งที่ต้องทำวันนี้ก่อนเปิดโทรศัพท์ ทำต่อกัน 7 วันแล้วรู้สึกว่าวันไม่วุ่นเท่าเดิมเลย ใครมีกิจวัตรเช้า ๆ แนะนำได้เลย", type: "article", category: "life", tags: "routine,life", visibility: "public", poll_options: "", created_modifier: "-3 days" },
+  { id: 2, user_id: 4, title: "ตื่นเช้าแล้วง่วงสาย ๆ ทำยังไงดี?", content: "ตื่น 6 โมงเช้าได้ แต่พอ 10 โมงสมองเริ่มเบลอตลอด อยากขอเทคนิคจากเพื่อน ๆ ว่าทำยังไงให้นอนพอและตื่นมาสดใส", type: "question", category: "life", tags: "sleep,habit", visibility: "public", poll_options: "", created_modifier: "-18 hours" },
+  { id: 3, user_id: 2, title: "ผ่านเควสช่วยงานบ้าน 7 วันติด!", content: "เริ่มจากล้างจานวันละ 10 นาทีแล้วค่อยเพิ่มจัดโต๊ะกับกวาดบ้าน สนุกกว่าที่คิดเพราะได้ติ๊กช่อง EXP ทุกวัน ใครกำลังทำเควสชีวิตอยู่มาแชร์กัน", type: "flex", category: "life", tags: "quest,habit", visibility: "public", poll_options: "", created_modifier: "-2 days" },
+  { id: 4, user_id: 2, title: "อ่านหนังสือ 30 นาทีให้จำได้จริงด้วย 3 ขั้นตอน", content: "ขั้นแรกอ่านแบบจับใจความก่อน ขั้นสองจด 3 ประโยคด้วยภาษาตัวเอง ขั้นสามเล่าที่อ่านให้เพื่อนฟังสั้น ๆ วิธีนี้ช่วยให้จำได้ดีขึ้นเยอะเลย", type: "article", category: "academic", tags: "reading,study", visibility: "public", poll_options: "", created_modifier: "-1 days" },
+  { id: 5, user_id: 4, title: "ช่วงเวลาไหนอ่านหนังสือติดที่สุด?", content: "อยากรู้ว่าเพื่อน ๆ ชอบอ่านหนังสือช่วงไหนของวัน ช่วยโหวตหน่อยว่าแบบไหนอ่านรวดที่สุด", type: "poll", category: "academic", tags: "reading,poll", visibility: "public", poll_options: "เช้าตรู่ก่อนไปเรียน\nช่วงพักกลางวัน\nก่อนนอน", created_modifier: "-10 hours" },
+  { id: 6, user_id: 2, title: "อ่านจบ The Alchemist ใน 25 วัน!", content: "เควสอ่านจบ 1 เล่มใน 30 วันผ่านแล้ว อ่านวันละ 20 หน้าตอนเช้า บทเรียนที่ได้คือลงมือทำตามความฝันทีละขั้น ใครมีเล่มต่อไปแนะนำได้เลย", type: "flex", category: "academic", tags: "reading,quest", visibility: "public", poll_options: "", created_modifier: "-5 hours" },
+  { id: 7, user_id: 3, title: "ไม่มีประสบการณ์ทำงาน จะเริ่มทำพอร์ตโฟลิโอยังไงดี?", content: "กำลังหาโอกาสฝึกงานแต่ไม่รู้จะใส่ผลงานอะไรลงพอร์ตโฟลิโอ แนะนำโปรเจกต์เล็ก ๆ ที่ทำเองหรือผลงานจากวิชาเรียนได้ไหม", type: "question", category: "professional", tags: "portfolio,career", visibility: "public", poll_options: "", created_modifier: "-20 hours" },
+  { id: 8, user_id: 1, title: "เขียนอีเมลขอความร่วมมือให้ได้คำตอบไวขึ้น", content: "เริ่มจากบอกวัตถุประสงค์ในบรรทัดแรก ระบุสิ่งที่อยากให้อีกฝ่ายทำชัดเจน ใส่กำหนดเวลาที่ مناسب และปิดท้ายด้วยคำขอบคุณ สั้นและสุภาพช่วยให้ได้คำตอบเร็วขึ้นมาก", type: "article", category: "professional", tags: "email,communication", visibility: "public", poll_options: "", created_modifier: "-4 days" },
+  { id: 9, user_id: 2, title: "ซ้อมนำเสนอ 3 นาทีผ่านเควสแรก!", content: "เมื่อก่อนกลัวการพูดหน้าห้องมาก พอลองอัดคลิปซ้อม 3 นาทีแล้วดูย้อนหลังก็เห็นจุดที่ต้องแก้ ครั้งนี้ผ่านเควสได้แล้ว ใครอยากฝึกนำเสนอมาเริ่มด้วยกัน", type: "flex", category: "professional", tags: "presentation,quest", visibility: "public", poll_options: "", created_modifier: "-2 days" },
+  { id: 10, user_id: 3, title: "บันทึกรายรับรายจ่าย 3 วันแรก เห็นอะไรบ้าง", content: "จดทุกครั้งที่จ่ายจริง ๆ แล้วตกใจกับค่าขนมและเครื่องดื่มเล็ก ๆ น้อย ๆ ที่รวมกันเยอะมาก ต่อไปจะลองตั้งงบรายวันดู ใครมีวิธีจดค่าใช้จ่ายง่าย ๆ แชร์หน่อย", type: "article", category: "business", tags: "money,habit", visibility: "public", poll_options: "", created_modifier: "-3 days" },
+  { id: 11, user_id: 4, title: "มือใหม่เริ่มออมเงินยังไงไม่ให้อดอยาก?", content: "อยากเริ่มออมแต่กลัวเงินไม่พอใช้ปลายเดือน ขอวิธีแบ่งเงินแบบที่ทำได้จริงสำหรับนักเรียนนักศึกษาหน่อย", type: "question", category: "business", tags: "saving,money", visibility: "public", poll_options: "", created_modifier: "-12 hours" },
+  { id: 12, user_id: 1, title: "ไอเดียธุรกิจเล็ก ๆ จากของใกล้ตัว", content: "ลองมองปัญหาที่เจอทุกวัน เช่น ใบปลิวโรงเรียนที่หายง่าย หรือร้านใกล้บ้านที่ยังไม่รับออร์เดอร์ออนไลน์ แล้วคิดบริการเล็ก ๆ ที่ช่วยแก้ปัญหาได้ นี่คือจุดเริ่มต้นธุรกิจที่ดีมาก", type: "idea", category: "business", tags: "business,idea", visibility: "public", poll_options: "", created_modifier: "-5 days" },
+  { id: 13, user_id: 4, title: "วาดโปสเตอร์ธีมแสงเช้าส่งเป็นชิ้นแรก!", content: "เลือกสีส้มกับฟ้าอ่อนเป็นหลัก แล้วใช้เส้นแสงเฉียง ๆ สื่อบรรยากาศเช้า ใช้เวลา 2 ชั่วโมงแต่สนุกมาก อยากได้คำแนะนำเรื่ององค์ประกอบภาพเพิ่มเติมค่ะ", type: "flex", category: "creative", tags: "art,poster", visibility: "public", poll_options: "", created_modifier: "-1 days" },
+  { id: 14, user_id: 2, title: "แชร์ไอเดียตอนคิดงานสร้างสรรค์ไม่ออกจากกัน", content: "เวลาคิดงานไม่ออกผมมักจะเปิดเพลงเปลี่ยนอารมณ์ หรือสุ่มคำศัพท์ขึ้นมาคนละเรื่องแล้วจับมาผูกกัน บางครั้งก็ได้ไอเดียใหม่จนน่าประหลาดใจ ใครมีวิธีจุดไอเดียตอนสมองตันบ้างแชร์กันหน่อย", type: "discussion", category: "creative", tags: "creative,ideas", visibility: "public", poll_options: "", created_modifier: "-14 hours" },
+  { id: 15, user_id: 3, title: "เขียนเรื่องสั้น 300 คำ เริ่มจากตรงไหนดี?", content: "อยากลองเขียนเรื่องสั้นสั้น ๆ แต่ไม่รู้จะเริ่มจากตัวละครหรือเหตุการณ์ก่อน ขอเทคนิคสำหรับมือใหม่หน่อยครับ", type: "question", category: "creative", tags: "writing,story", visibility: "public", poll_options: "", created_modifier: "-22 hours" },
+  { id: 16, user_id: 3, title: "มือใหม่ควรเริ่มเรียนโค้ดด้วยภาษาไหนดี?", content: "สับสนมากระหว่าง Python กับ JavaScript อยากฟังความเห็นจากคนที่เรียนมาแล้วจริง ๆ ว่าควรเริ่มต้นตัวไหนและเพราะอะไร", type: "discussion", category: "technology", tags: "code,beginner", visibility: "public", poll_options: "", created_modifier: "-20 hours" },
+  { id: 17, user_id: 3, title: "สร้างหน้าเว็บแรกด้วย HTML/CSS สำเร็จ!", content: "เริ่มจากหน้าโปรไฟล์ง่าย ๆ มีรูปกับรายการโปรเจกต์ ไม่ถึงหนึ่งวันก็เห็นผลลัพธ์บนหน้าจอแล้ว มั่นใจขึ้นเยอะเลย ต่อไปจะลองทำปุ่มโต้ตอบด้วย JavaScript", type: "flex", category: "technology", tags: "web,project", visibility: "public", poll_options: "", created_modifier: "-6 hours" },
+  { id: 18, user_id: 2, title: "เปิด 2FA ให้บัญชีหลักแล้วรู้สึกปลอดภัยขึ้นเยอะ", content: "ใช้เวลาไม่ถึง 5 นาทีก็ตั้งค่าเสร็จ แนะนำให้บันทึกรหัสสำรองไว้ในที่ปลอดภัยด้วย ใครยังไม่เคยเปิดลองทำตามเควสในระบบวันนี้เลย", type: "article", category: "technology", tags: "security,tips", visibility: "public", poll_options: "", created_modifier: "-4 days" },
+  { id: 19, user_id: 2, title: "ทำยังไงให้เพื่อนสนิทคุยกันเข้าใจมากขึ้น?", content: "บางทีคุยกันคนละความหมายแล้วเข้าใจผิดบ่อย อยากฟังวิธีสื่อสารกับเพื่อนที่ช่วยลดการเข้าใจผิดได้จริง", type: "discussion", category: "social", tags: "friends,communication", visibility: "public", poll_options: "", created_modifier: "-16 hours" },
+  { id: 20, user_id: 4, title: "ไปช่วยงานชุมชนแล้วได้อะไรกลับมาเยอะมาก", content: "วันนี้ไปช่วยจัดของที่วัดกับเพื่อนบ้าน ได้รู้จักคนใหม่ ๆ และรู้สึกว่าการช่วยเล็ก ๆ ของเรามีความหมายมาก ใครสนใจเควสอาสาสมัครลองไปทำดูนะ", type: "flex", category: "social", tags: "volunteer,community", visibility: "public", poll_options: "", created_modifier: "-7 hours" },
+  { id: 21, user_id: 3, title: "เป็นคนฟังไม่เก่ง อยากฝึกฟังให้ดีขึ้นทำยังไง?", content: "เวลาคุยกับเพื่อนชอบเผลอรีบเสนอวิธีแก้ปัญหาแทนที่จะรับฟังก่อน อยากฝึกการฟังอย่างลึกซึ้ง มีแบบฝึกหรือเทคนิคอะไรแนะนำไหม", type: "question", category: "social", tags: "listening,softskill", visibility: "public", poll_options: "", created_modifier: "-9 hours" },
+];
 const PRODUCT_TYPES = ["summary", "material", "template", "guide", "ebook", "course"];
 const LICENSES = { personal: 1, educational: 1.5, commercial: 3, extended: 5 };
 const THEMES = ["nebula", "aurora", "sunset", "ocean"];
 const POST_TYPES = ["general", "flex", "discussion", "question", "article", "poll", "photo", "video", "idea", "review", "challenge"];
-const POST_CATEGORIES = ["general", "gaming", "education", "technology", "business", "lifestyle", "entertainment", "creative"];
+const POST_CATEGORIES = [...SKILL_DOMAINS];
+const GROUP_VISIBILITIES = ["public", "private"];
 const VISIBILITIES = ["public", "members", "followers", "friends", "private"];
 const REACTION_TYPES = ["like", "celebrate", "insight", "support", "wow"];
 const VOTE_TYPES = ["discussion", "question", "idea"];
@@ -193,7 +303,16 @@ const SCHEMA = [
     source TEXT DEFAULT 'member',
     status TEXT DEFAULT 'active',
     visibility TEXT DEFAULT 'public',
+    gen_tags TEXT DEFAULT '',
     created_at TEXT DEFAULT (datetime('now'))
+  )`,
+  `CREATE TABLE IF NOT EXISTS user_skill_preferences (
+    user_id INTEGER NOT NULL,
+    skill_domain TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    focus_weight REAL NOT NULL DEFAULT 1,
+    updated_at TEXT DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, skill_domain)
   )`,
   `CREATE TABLE IF NOT EXISTS quest_submissions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -245,6 +364,7 @@ const SCHEMA = [
     pinned INTEGER DEFAULT 0,
     deleted INTEGER DEFAULT 0,
     edited_at TEXT,
+    group_id INTEGER,
     created_at TEXT DEFAULT (datetime('now'))
   )`,
   `CREATE TABLE IF NOT EXISTS comments (
@@ -272,6 +392,8 @@ const SCHEMA = [
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     description TEXT DEFAULT '',
+    domain TEXT DEFAULT 'life',
+    visibility TEXT DEFAULT 'public',
     created_by INTEGER,
     created_at TEXT DEFAULT (datetime('now'))
   )`,
@@ -437,22 +559,15 @@ async function seed() {
       (2, 1200, 'migration_opening', 'legacy_coins', 'xen:migrate:coins:user:2', 'ยอดยกมาจากระบบเหรียญเดิม (รวมกิจกรรมย้อนหลัง)', datetime('now', '-400 days')),
       (3, 800, 'migration_opening', 'legacy_coins', 'xen:migrate:coins:user:3', 'ยอดยกมาจากระบบเหรียญเดิม (รวมกิจกรรมย้อนหลัง)', datetime('now', '-30 days')),
       (4, 350, 'migration_opening', 'legacy_coins', 'xen:migrate:coins:user:4', 'ยอดยกมาจากระบบเหรียญเดิม (รวมกิจกรรมย้อนหลัง)', datetime('now', '-5 days'))`),
-    env.DB.prepare(`INSERT INTO quests (id, title, description, type, difficulty, exp_reward, verification, min_age, max_age, structure, duration, domain, created_by, source, status, visibility) VALUES
-      (1, 'อ่านหนังสือ 30 นาที', 'เลือกหนังสือที่ชอบแล้วอ่านต่อเนื่อง 30 นาที แล้วจดสั้น ๆ ว่าอ่านถึงตรงไหน', 'daily', 'easy', 50, 'self_check', 0, 120, 'side', 'daily', 'education', NULL, 'ai', 'active', 'public'),
-      (2, 'ดื่มน้ำให้ครบ 8 แก้ว', 'ดื่มน้ำให้ครบ 8 แก้วภายในวันนี้ เพื่อสุขภาพที่ดี', 'daily', 'easy', 50, 'self_check', 0, 120, 'side', 'daily', 'health', NULL, 'ai', 'active', 'public'),
-      (3, 'ทบทวนบทเรียน 1 ชั่วโมง', 'เปิดสมุดหรือชีทของวิชาที่ยากที่สุด แล้วทบทวนต่อเนื่อง 1 ชั่วโมง เขียนสรุปสั้น ๆ ด้วย', 'learning', 'medium', 100, 'manual_review', 6, 120, 'side', 'weekly', 'education', NULL, 'ai', 'active', 'public'),
-      (4, 'ท่องคำศัพท์ภาษาอังกฤษ 20 คำ', 'ท่องคำศัพท์ใหม่ 20 คำ แล้วลองแต่งประโยคเอง 3 ประโยค', 'learning', 'easy', 50, 'self_check', 6, 120, 'side', 'daily', 'education', NULL, 'ai', 'active', 'public'),
-      (5, 'ออกกำลังกาย 20 นาที', 'เลือกท่าที่ชอบ ยืดเหยียด วิดีโอออกกำลังกาย หรือออกไปเดินเล่นก็ได้', 'life', 'easy', 50, 'self_check', 0, 120, 'side', 'daily', 'health', NULL, 'ai', 'active', 'public'),
-      (6, 'จัดห้องนอนให้เรียบร้อย', 'เก็บโต๊ะ พับเสื้อผ้า และปัดฝุ่น ให้ห้องพร้อมสำหรับวันใหม่', 'life', 'easy', 50, 'self_check', 0, 120, 'main', 'weekly', 'life', 2, 'member', 'active', 'public'),
-      (7, 'ฝึกเขียนโค้ด 1 ชั่วโมง', 'เลือกภาษาที่อยากเรียนแล้วฝึกต่อเนื่อง 1 ชั่วโมง แนบลิงก์หรือคำอธิบายสิ่งที่ทำได้', 'skill', 'hard', 200, 'manual_review', 12, 120, 'main', 'weekly', 'digital', NULL, 'ai', 'active', 'public'),
-      (8, 'อัปโหลดภาพวาด 1 ชิ้น', 'วาดภาพอะไรก็ได้ 1 ชิ้นแล้วโพสต์ลงชุมชน พร้อมแคปชันอธิบายแรงบันดาลใจ', 'skill', 'medium', 100, 'manual_review', 0, 120, 'side', 'weekly', 'creativity', 2, 'member', 'active', 'public'),
-      (9, 'ทำอาหาร 1 เมนู', 'ลงมือทำอาหาร 1 เมนูด้วยตัวเอง ตั้งแต่เตรียมของจนจานเสร็จ แล้วเล่าว่าทำอะไร', 'life', 'medium', 100, 'manual_review', 8, 120, 'side', 'weekly', 'life', NULL, 'ai', 'active', 'public'),
-      (10, 'วิ่งให้ได้ 3 กิโลเมตร', 'วิ่งหรือจ็อกกิ้งรวม 3 กม. ภายในครั้งเดียว จดเวลาที่ใช้ด้วย', 'challenge', 'hard', 200, 'manual_review', 10, 120, 'special', 'milestone', 'health', NULL, 'ai', 'active', 'public'),
-      (11, 'อ่านจบหนังสือ 1 เล่มภายใน 30 วัน', 'เลือกหนังสือ 1 เล่ม กำหนดเป้าอ่านจบใน 30 วัน แนบชื่อเล่มและบทเรียนที่ได้', 'longterm', 'hard', 200, 'manual_review', 8, 120, 'boss', 'milestone', 'education', NULL, 'ai', 'active', 'public'),
-      (12, 'ออมเงิน 10 เปอร์เซ็นต์ของค่าขนม', 'คำนวณค่าขนมที่ได้รับแล้วออมไว้ 10% บันทึกจำนวนเงินที่ออมได้', 'challenge', 'medium', 100, 'manual_review', 13, 120, 'main', 'monthly', 'financial', 3, 'member', 'active', 'public'),
-      (13, 'ช่วยงานบ้านต่อเนื่อง 7 วัน', 'เลือกงานบ้าน 1 อย่างแล้วทำทุกวัน 7 วัน จดบันทึกว่าทำวันไหนบ้าง', 'longterm', 'medium', 100, 'manual_review', 6, 120, 'main', 'weekly', 'character', NULL, 'ai', 'active', 'public'),
-      (14, 'สอนหรือแนะนำเพื่อน 1 ทักษะที่คุณถนัด', 'เลือกทักษะที่คุณเก่ง แล้วสอนหรือแนะนำเพื่อนสัก 1 คนจนเขาทำตามได้ เล่าว่าสอนอะไรและเพื่อนทำได้ผลแค่ไหน', 'challenge', 'medium', 100, 'manual_review', 6, 120, 'side', 'weekly', 'social', NULL, 'ai', 'active', 'public'),
-      (15, 'สรุปความรู้ 1 หัวข้อให้เป็นของตัวเอง', 'เลือกหัวข้อที่อยากรู้ลึก ศึกษาจากแหล่งเชื่อถือได้อย่างน้อย 2 แหล่ง แล้วเขียนสรุปความเข้าใจเป็นโน้ตของตัวเอง พร้อมยกตัวอย่างประกอบ', 'learning', 'hard', 200, 'manual_review', 8, 120, 'main', 'monthly', 'education', NULL, 'ai', 'active', 'public')`),
+    ...SEED_QUESTS.map((q) =>
+      env.DB.prepare(
+        "INSERT INTO quests (id, title, description, type, difficulty, exp_reward, verification, min_age, max_age, structure, duration, domain, created_by, source, status, visibility, gen_tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'ai', 'active', 'public', ?)"
+      ).bind(
+        q.id, q.title, q.description, q.type, q.difficulty,
+        QUEST_EXP[q.difficulty], verifyMethodFor(q.difficulty),
+        0, 120, q.structure, q.duration, q.domain, q.gen_tags
+      )
+    ),
     env.DB.prepare(`INSERT INTO skills (id, name, category, tier, parent_id, req_level, description) VALUES
       (1, 'การจัดการเวลา', 'life', 1, NULL, 1, 'วางแผนวันแบบนักผจญภัย'),
       (2, 'สมดุลชีวิต', 'life', 2, 1, 3, 'จัดสมดุลเรียน เล่น พักผ่อน'),
@@ -484,37 +599,37 @@ async function seed() {
       (3, 4, 'approved', 'ท่องคำศัพท์ 20 คำ แต่งประโยคได้ 3 ประโยค', 'ยืนยันด้วยตนเอง (self-check)', datetime('now'), datetime('now'), datetime('now', '-1 days')),
       (4, 9, 'submitted', 'ทำไข่เจียวหมูสับ รสเด็ด ใช้เวลา 40 นาที', 'รอผู้สร้างเควสหรือแอดมินตรวจสอบ', datetime('now'), NULL, datetime('now')),
       (4, 2, 'in_progress', '', '', NULL, NULL, datetime('now'))`),
-    env.DB.prepare(`INSERT INTO posts (id, user_id, title, content, type, category, tags, media_url, visibility, poll_options, created_at) VALUES
-      (1, 2, '', 'เพิ่งอ่านจบ The Alchemist ครบ 30 วันพอดี! เควสหนังสือ 1 เล่มผ่านฉลุย +200 EXP ใครมีเล่มต่อไปแนะนำมั่ง', 'general', 'education', 'reading', '', 'public', '', datetime('now', '-2 days')),
-      (2, 3, '', 'สัปดาห์นี้ฝึกโค้ด JavaScript ครบ 5 ชั่วโมงแล้ว ใครอยากตั้งกลุ่มฝึกด้วยกันทักมาเลย', 'general', 'technology', 'code', '', 'public', '', datetime('now', '-1 days')),
-      (3, 4, '', 'วันนี้ทำเควสทำอาหารสำเร็จ! ไข่เจียวไม่ไหม้อีกต่อไป ใครมีเมนูง่าย ๆ แนะนำหน่อย', 'general', 'lifestyle', 'cooking', '', 'public', '', datetime('now')),
-      (4, 1, 'ยินดีต้อนรับสู่ LEVEL UP', 'มีเควสไหนอยากให้เพิ่ม คอมเมนต์ไว้ได้เลย แล้วพบกันในฟีดชุมชน', 'general', 'general', '', '', 'public', '', datetime('now', '-3 days')),
-      (5, 2, 'ผ่านเควสอ่านจบ 1 เล่มใน 30 วัน!', 'เควสระยะยาวผ่านแล้ว +200 EXP อ่านวันละ 20 หน้าทุกเช้า 30 วันก็จบ ใครกำลังอ่านเล่มไหนอยู่แชร์กันหน่อย', 'flex', 'education', 'reading,quest', '', 'public', '', datetime('now', '-1 days')),
-      (6, 3, 'มือใหม่ควรเริ่มเรียนโค้ดด้วยภาษาไหนดี?', 'สับสนมากระหว่าง Python กับ JavaScript อยากฟังความเห็นจากคนที่เรียนมาแล้วจริง ๆ ว่าควรเริ่มต้นตัวไหนและเพราะอะไร', 'discussion', 'technology', 'code,beginner', '', 'public', '', datetime('now', '-20 hours')),
-      (7, 4, 'ช่วงเวลาไหนอ่านหนังสือติดที่สุด?', 'อยากรู้ว่าเพื่อน ๆ ชอบอ่านหนังสือช่วงไหนของวัน ช่วยโหวตหน่อยว่าแบบไหนอ่านรวดที่สุด', 'poll', 'education', 'reading', '', 'public', 'เช้าตรู่ก่อนไปโรงเรียน
-ช่วงพักกลางวัน
-ก่อนนอน', datetime('now', '-10 hours')),
-      (8, 2, 'วิธีตั้งใจอ่านให้จบทั้งเล่มใน 30 วัน', 'เทคนิคของฉันคือแบ่งอ่านวันละ 20 หน้าตอนเช้าก่อนจับมือถือ แล้วจดสรุปสั้น ๆ ทุกสัปดาห์ ทำแบบนี้ 30 วันก็จบ 1 เล่มพอดี', 'article', 'education', 'reading,tips', '', 'members', '', datetime('now', '-5 hours'))`),
+    ...SEED_POSTS.map((p) =>
+      env.DB.prepare(
+        `INSERT INTO posts (id, user_id, title, content, type, category, tags, media_url, visibility, poll_options, group_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, NULL, datetime('now', ?))`
+      ).bind(p.id, p.user_id, p.title, p.content, p.type, p.category, p.tags, p.visibility, p.poll_options, p.created_modifier)
+    ),
     env.DB.prepare(`INSERT INTO comments (post_id, user_id, content, parent_id, created_at) VALUES
-      (1, 3, 'เก่งมาก! เล่มต่อไปแนะนำ Sapiens', NULL, datetime('now', '-2 days')),
-      (1, 4, 'ขอยืมวิธีตั้งใจอ่านหน่อย', NULL, datetime('now', '-1 days')),
-      (1, 2, 'เทคนิคง่าย ๆ คืออ่านตอนเช้าก่อนจับมือถือครับ', 2, datetime('now', '-1 days')),
-      (2, 2, 'สนใจ! เพิ่งปลดล็อกสกิลเขียนโปรแกรมเบื้องต้น', NULL, datetime('now', '-1 days')),
-      (3, 2, 'เก่งมาก ต่อไปลองเมนูข้าวผัดดูสิ', NULL, datetime('now')),
-      (6, 2, 'เริ่มที่ Python ครับ อ่านง่าย เหมาะกับพื้นฐานแรก', NULL, datetime('now', '-18 hours')),
-      (6, 1, 'ถ้าอยากทำเว็บไปก่อน แนะนำ JavaScript มากกว่า', 6, datetime('now', '-16 hours')),
-      (8, 4, 'ลองแล้วได้ผลจริง อ่านเช้า ๆ สมาธิดีสุด', NULL, datetime('now', '-4 hours'))`),
+      (1, 3, 'ทำตามแล้วรู้สึกวันเป็นระเบียบขึ้นจริง ๆ โดยเฉพาะการไม่จับมือถือตอนเช้า', NULL, datetime('now', '-2 days')),
+      (1, 4, 'ขอลองเอากิจวัตร 10 นาทีไปใช้พรุ่งนี้ค่ะ', NULL, datetime('now', '-1 days')),
+      (2, 2, 'ลองขยับตัวยืดเส้น 5 นาทีก่อนเริ่มงานดูไหมครับ ช่วยได้เยอะเลย', NULL, datetime('now', '-12 hours')),
+      (4, 4, 'ขั้นตอนที่ 3 เล่าให้เพื่อนฟังนี่ตัวช่วยจริง ๆ ค่ะ', NULL, datetime('now', '-20 hours')),
+      (5, 2, 'ส่วนตัวชอบอ่านช่วงเช้าตรู่ก่อนจับมือถือที่สุดเลย', NULL, datetime('now', '-8 hours')),
+      (7, 1, 'แนะนำให้ใส่โปรเจกต์จากวิชาเรียนกับงานอดิเรกที่ทำจนเสร็จก่อน ไม่ต้องรอประสบการณ์ทำงาน', NULL, datetime('now', '-16 hours')),
+      (7, 2, 'ทำเป็นหน้าเดียวสรุปสิ่งที่ทำ ใช้เครื่องมืออะไร และผลลัพธ์เป็นอย่างไรก็พอครับ', NULL, datetime('now', '-15 hours')),
+      (10, 2, 'เทคนิคคือจดทันทีตอนจ่าย อย่ามาจดย้อนหลังตอนสิ้นวัน จะเห็นตัวเลขจริงกว่า', NULL, datetime('now', '-2 days')),
+      (13, 2, 'องค์ประกอบภาพดีมาก ลองเพิ่มพื้นที่ว่างรอบตัวอักษรอีกนิดจะอ่านง่ายขึ้นนะ', NULL, datetime('now', '-20 hours')),
+      (16, 2, 'เริ่มที่ Python ครับ อ่านง่าย เหมาะกับพื้นฐานแรก', NULL, datetime('now', '-18 hours')),
+      (16, 1, 'ถ้าอยากทำเว็บไปก่อน แนะนำ JavaScript มากกว่า', NULL, datetime('now', '-16 hours')),
+      (19, 3, 'ลองสรุปสิ่งที่เพื่อนพูดกลับไปหนึ่งประโยคก่อนเสนอความเห็น ช่วยลดเข้าใจผิดได้เยอะ', NULL, datetime('now', '-10 hours'))`),
     env.DB.prepare(`INSERT INTO reactions (post_id, user_id, type) VALUES
-      (1,3,'like'),(1,4,'like'),(1,1,'like'),(2,2,'like'),(2,4,'like'),(3,2,'like'),(3,3,'like'),
-      (5,3,'celebrate'),(5,4,'insight'),(5,1,'like'),(6,2,'support'),(6,4,'like'),(7,2,'wow'),(8,4,'like'),(8,3,'insight')`),
+      (1,3,'like'),(1,4,'like'),(2,2,'support'),(3,4,'celebrate'),(4,3,'like'),(4,1,'insight'),
+      (6,3,'celebrate'),(7,2,'support'),(8,4,'like'),(10,4,'like'),(13,3,'wow'),(16,2,'like'),
+      (16,4,'like'),(17,2,'celebrate'),(19,4,'like'),(20,1,'like'),(21,2,'support')`),
     env.DB.prepare(`INSERT INTO friends (user_id, friend_id, status) VALUES (2, 3, 'accepted'), (4, 2, 'pending')`),
-    env.DB.prepare(`INSERT INTO post_votes (post_id, user_id, value) VALUES (6,2,1),(6,4,1),(6,1,-1)`),
-    env.DB.prepare(`INSERT INTO poll_votes (post_id, user_id, option_index) VALUES (7,2,2),(7,3,1),(7,1,2)`),
-    env.DB.prepare(`INSERT INTO bookmarks (post_id, user_id) VALUES (5,3),(6,2),(8,4)`),
+    env.DB.prepare(`INSERT INTO post_votes (post_id, user_id, value) VALUES (16,2,1),(16,4,1),(16,1,-1)`),
+    env.DB.prepare(`INSERT INTO poll_votes (post_id, user_id, option_index) VALUES (5,2,2),(5,3,1),(5,1,2)`),
+    env.DB.prepare(`INSERT INTO bookmarks (post_id, user_id) VALUES (5,3),(7,2),(16,4)`),
     env.DB.prepare(`INSERT INTO user_follows (follower_id, followed_id) VALUES (3,2),(4,2),(4,3)`),
-    env.DB.prepare(`INSERT INTO groups (id, name, description, created_by) VALUES
-      (1, 'ชุมชนนักอ่าน', 'รีวิวหนังสือ แชร์เป้าหมายการอ่าน และเควสหนังสือระยะยาว', 2),
-      (2, 'กิลด์โค้ดเดอร์', 'ฝึกโค้ดด้วยกันทุกสัปดาห์ แชร์โปรเจกต์และช่วยกันแก้บั๊ก', 3)`),
+    env.DB.prepare(`INSERT INTO groups (id, name, description, domain, visibility, created_by) VALUES
+      (1, 'ชุมชนนักอ่าน', 'รีวิวหนังสือ แชร์เป้าหมายการอ่าน และเควสหนังสือระยะยาว', 'academic', 'public', 2),
+      (2, 'กิลด์โค้ดเดอร์', 'ฝึกโค้ดด้วยกันทุกสัปดาห์ แชร์โปรเจกต์และช่วยกันแก้บั๊ก', 'technology', 'public', 3)`),
     env.DB.prepare(`INSERT INTO group_members (group_id, user_id) VALUES (1,2),(1,4),(2,3),(2,2)`),
     env.DB.prepare(`INSERT INTO products (id, seller_id, title, type, description, outline, price, created_at) VALUES
       (1, 2, 'สรุปฟิสิกส์ ม.ปลาย เล่มเดียวจบ', 'summary', 'สรุปสูตรและแนวคิดหลักของฟิสิกส์ ม.4-6 ทุกบท อ่านก่อนสอบแล้วเห็นภาพรวมทันที มีตัวอย่างโจทย์ที่ออกสอบบ่อย ๆ พร้อมวิธีคิดเร็ว', 'บทที่ 1 การเคลื่อนที่ บทที่ 2 แรง บทที่ 3 งานและพลังงาน บทที่ 4 คลื่น บทที่ 5 ไฟฟ้า', 180, datetime('now', '-20 days')),
@@ -531,6 +646,70 @@ async function seed() {
       SELECT 3, id, datetime('now', '-10 days') FROM rewards_catalog WHERE code IN ('first_quest', 'first_purchase', 'badge_first_quest')`),
   ];
   await env.DB.batch(stmts);
+}
+
+// Sync seeded quests idempotently for both fresh and existing databases.
+async function ensureSeedQuests() {
+  const existing = await env.DB.prepare("SELECT id, title FROM quests").all();
+  const byTitle = new Map();
+  for (const row of existing.results) {
+    if (!byTitle.has(row.title)) byTitle.set(row.title, row);
+  }
+  for (const q of SEED_QUESTS) {
+    const exp = QUEST_EXP[q.difficulty];
+    const verification = verifyMethodFor(q.difficulty);
+    const found = byTitle.get(q.title);
+    if (found) {
+      await env.DB.prepare(
+        `UPDATE quests SET description = ?, type = ?, difficulty = ?, exp_reward = ?, verification = ?,
+         min_age = 0, max_age = 120, structure = ?, duration = ?, domain = ?, source = 'ai',
+         status = 'active', visibility = 'public', gen_tags = ? WHERE id = ?`
+      ).bind(q.description, q.type, q.difficulty, exp, verification, q.structure, q.duration, q.domain, q.gen_tags, found.id).run();
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO quests (title, description, type, difficulty, exp_reward, verification, min_age, max_age,
+         structure, duration, domain, created_by, source, status, visibility, gen_tags)
+         VALUES (?, ?, ?, ?, ?, ?, 0, 120, ?, ?, ?, NULL, 'ai', 'active', 'public', ?)`
+      ).bind(q.title, q.description, q.type, q.difficulty, exp, verification, q.structure, q.duration, q.domain, q.gen_tags).run();
+    }
+  }
+  const newTitles = new Set(SEED_QUESTS.map((q) => q.title));
+  const legacyOnly = LEGACY_SEED_TITLES.filter((title) => !newTitles.has(title));
+  if (legacyOnly.length) {
+    const placeholders = legacyOnly.map(() => "?").join(",");
+    await env.DB.prepare(
+      `UPDATE quests SET status = 'archived' WHERE title IN (${placeholders}) AND status = 'active'`
+    ).bind(...legacyOnly).run();
+  }
+}
+
+// Sync the 21 balanced community posts (3 per domain) for fresh and existing DBs.
+async function ensureSeedPosts() {
+  await env.DB.prepare("UPDATE posts SET category = 'academic' WHERE category = 'education'").run();
+  await env.DB.prepare("UPDATE posts SET category = 'life' WHERE category = 'lifestyle'").run();
+  await env.DB.prepare("UPDATE posts SET category = 'social' WHERE category IN ('general', 'gaming', 'entertainment')").run();
+  for (const p of SEED_POSTS) {
+    let target = null;
+    if (p.id <= 8) {
+      target = await env.DB.prepare("SELECT id FROM posts WHERE id = ?").bind(p.id).first();
+    }
+    if (!target) {
+      target = await env.DB.prepare("SELECT id FROM posts WHERE title = ? AND deleted = 0 LIMIT 1").bind(p.title).first();
+    }
+    if (target) {
+      await env.DB.prepare(
+        `UPDATE posts SET user_id = ?, title = ?, content = ?, type = ?, category = ?, tags = ?,
+         media_url = '', visibility = ?, poll_options = ?, deleted = 0 WHERE id = ?`
+      ).bind(p.user_id, p.title, p.content, p.type, p.category, p.tags, p.visibility, p.poll_options, target.id).run();
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO posts (user_id, title, content, type, category, tags, media_url, visibility, poll_options, group_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, NULL, datetime('now', ?))`
+      ).bind(p.user_id, p.title, p.content, p.type, p.category, p.tags, p.visibility, p.poll_options, p.created_modifier).run();
+    }
+  }
+  await env.DB.prepare("UPDATE groups SET domain = 'academic', visibility = 'public' WHERE id = 1 AND name = 'ชุมชนนักอ่าน'").run();
+  await env.DB.prepare("UPDATE groups SET domain = 'technology', visibility = 'public' WHERE id = 2 AND name = 'กิลด์โค้ดเดอร์'").run();
 }
 
 // นิยามรางวัลทั้งหมด (achievement / title / badge) — รันทุกครั้งแบบ idempotent
@@ -587,6 +766,10 @@ const MIGRATIONS = [
   "ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'active'",
   "ALTER TABLE quests ADD COLUMN status TEXT DEFAULT 'active'",
   "ALTER TABLE quests ADD COLUMN visibility TEXT DEFAULT 'public'",
+  "ALTER TABLE quests ADD COLUMN gen_tags TEXT DEFAULT ''",
+  "ALTER TABLE posts ADD COLUMN group_id INTEGER",
+  "ALTER TABLE groups ADD COLUMN domain TEXT DEFAULT 'life'",
+  "ALTER TABLE groups ADD COLUMN visibility TEXT DEFAULT 'public'",
 ];
 
 // การย้ายข้อมูลเดิม (run ทุกครั้งแบบ idempotent — ใช้ INSERT OR IGNORE / UPDATE แบบไม่ทับของใหม่)
@@ -699,6 +882,8 @@ function ready() {
       }
       await ensureRewards();
       await seed();
+      await ensureSeedQuests();
+      await ensureSeedPosts();
       await backfill();
     })();
   }
@@ -982,6 +1167,49 @@ app.post("/api/auth/logout", requireAuth, async (req, res) => {
   res.status(204).end();
 });
 
+function parseInterests(raw) {
+  if (Array.isArray(raw)) return raw;
+  try {
+    const parsed = JSON.parse(raw || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (err) {
+    return [];
+  }
+}
+
+// Persisted per-domain focus preferences (ON/OFF + weight) for skill-driven ranking.
+async function ensureSkillPreferences(user) {
+  const rows = await env.DB.prepare(
+    "SELECT skill_domain, is_active, focus_weight FROM user_skill_preferences WHERE user_id = ?"
+  ).bind(user.id).all();
+  const map = {};
+  for (const r of rows.results) {
+    map[r.skill_domain] = {
+      skill_domain: r.skill_domain,
+      is_active: !!r.is_active,
+      focus_weight: Number(r.focus_weight),
+    };
+  }
+  const interests = parseInterests(user.interests);
+  const hasInterests = interests.length > 0;
+  for (const domain of SKILL_DOMAINS) {
+    if (!map[domain]) {
+      const active = hasInterests ? interests.includes(domain) : true;
+      const weight = active ? 1 : 0;
+      await env.DB.prepare(
+        `INSERT OR IGNORE INTO user_skill_preferences (user_id, skill_domain, is_active, focus_weight, updated_at)
+         VALUES (?, ?, ?, ?, ?)`
+      ).bind(user.id, domain, active ? 1 : 0, weight, nowSql()).run();
+      map[domain] = { skill_domain: domain, is_active: active, focus_weight: weight };
+    }
+  }
+  return map;
+}
+
+function skillPreferenceList(map) {
+  return SKILL_DOMAINS.map((domain) => map[domain]);
+}
+
 // สรุปมิติความก้าวหน้าทั้ง 4 ของผู้ใช้ (Option A: Multi-Dimensional Progression)
 async function dimensionSummary(userId) {
   const rows = await env.DB.prepare(
@@ -1207,6 +1435,7 @@ function questApiShape(q) {
     duration_type: q.duration,
     dev_domain: q.domain,
     creator_id: q.created_by,
+    gen_tags: parseCsvList(q.gen_tags),
   };
 }
 
@@ -1215,7 +1444,11 @@ app.get("/api/quests", requireAuth, async (req, res) => {
   const type = QUEST_TYPES.includes(req.query.type) ? req.query.type : null;
   const domain = KNOWLEDGE_DOMAINS.includes(req.query.domain) ? req.query.domain : null;
   const age = ageFrom(req.user.birthdate);
-  let sql = `SELECT q.*, u.display_name creator_name, u.username creator_username FROM quests q LEFT JOIN users u ON u.id = q.created_by WHERE 1=1`;
+  const previewKey = req.user.role === "admin" ? normalizeGenPreview(req.query.preview_gen) : null;
+  const previewRange = previewKey ? GEN_PREVIEWS[previewKey] : null;
+  let sql = `SELECT q.*, u.display_name creator_name, u.username creator_username,
+    (SELECT COUNT(*) FROM quest_submissions s WHERE s.quest_id = q.id) AS engagement_count
+    FROM quests q LEFT JOIN users u ON u.id = q.created_by WHERE 1=1`;
   const binds = [];
   if (filter === "created") {
     sql += " AND q.created_by = ?";
@@ -1238,9 +1471,15 @@ app.get("/api/quests", requireAuth, async (req, res) => {
   ).bind(req.user.id).all();
   const myMap = {};
   for (const s of submissions.results) myMap[s.quest_id] = s;
-  const items = rows.results
+  const prefMap = filter === "available" ? await ensureSkillPreferences(req.user) : {};
+  let items = rows.results
     .filter((q) => {
       if (filter !== "available") return true;
+      if (previewRange) {
+        const tags = parseCsvList(q.gen_tags);
+        if (tags.length) return tags.includes(previewKey);
+        return q.min_age <= previewRange.max && q.max_age >= previewRange.min;
+      }
       if (age !== null && (age < q.min_age || age > q.max_age)) return false;
       return true;
     })
@@ -1249,6 +1488,36 @@ app.get("/api/quests", requireAuth, async (req, res) => {
       creator_name: q.source === "ai" ? "AI" : (q.creator_name || "AI"),
       my_submission: myMap[q.id] || null,
     }));
+
+  const sortMode = req.query.sort || "recommended";
+  if (filter === "available" && sortMode === "recommended") {
+    const weights = SKILL_DOMAINS.map((d) => (prefMap[d] && prefMap[d].is_active ? Number(prefMap[d].focus_weight) : 0));
+    const maxWeight = Math.max(0, ...weights);
+    const maxEngagement = Math.max(0, ...items.map((q) => Number(q.engagement_count) || 0));
+    const now = Date.now();
+    items = items.map((q) => {
+      const pref = prefMap[q.domain];
+      const rawWeight = pref && pref.is_active ? Number(pref.focus_weight) : 0;
+      const skillWeight = maxWeight > 0 ? rawWeight / maxWeight : 0;
+      let recency = 0.5;
+      if (q.created_at) {
+        const ts = new Date(String(q.created_at).replace(" ", "T") + "Z").getTime();
+        if (!Number.isNaN(ts)) recency = Math.max(0, Math.min(1, 1 - (now - ts) / (30 * 86400000)));
+      }
+      const engagement = maxEngagement > 0 ? (Number(q.engagement_count) || 0) / maxEngagement : 0;
+      const discovery = 1 - skillWeight;
+      const score = 0.45 * skillWeight + 0.25 * recency + 0.20 * engagement + 0.10 * discovery;
+      return {
+        ...q,
+        skill_weight: Number(skillWeight.toFixed(4)),
+        recency_score: Number(recency.toFixed(4)),
+        engagement_score: Number(engagement.toFixed(4)),
+        discovery_score: Number(discovery.toFixed(4)),
+        recommend_score: Number(score.toFixed(4)),
+        preview_gen: previewKey,
+      };
+    }).sort((a, b) => b.recommend_score - a.recommend_score || b.id - a.id);
+  }
   res.json(items);
 });
 
@@ -1262,15 +1531,19 @@ app.post("/api/quests", requireAuth, async (req, res) => {
   const structure = QUEST_STRUCTURES.includes((req.body || {}).structure) ? req.body.structure : "side";
   const duration = QUEST_DURATIONS.includes((req.body || {}).duration_type || (req.body || {}).duration)
     ? (req.body || {}).duration_type || (req.body || {}).duration
-    : (type === "longterm" ? "milestone" : "daily");
+    : (type === "longterm" ? "long_term" : "daily");
   const domain = KNOWLEDGE_DOMAINS.includes((req.body || {}).dev_domain || (req.body || {}).domain)
     ? (req.body || {}).dev_domain || (req.body || {}).domain
-    : "general";
+    : "life";
   const minAge = Math.max(0, Math.min(100, parseInt(min_age, 10) || 0));
   const maxAge = Math.max(minAge, Math.min(120, parseInt(max_age, 10) || 120));
+  const rawGenTags = parseCsvList((req.body || {}).gen_tags);
+  const genTags = rawGenTags.length
+    ? rawGenTags.filter((tag) => GEN_PREVIEWS[tag]).join(",")
+    : genTagsFromAgeRange(minAge, maxAge);
   const source = req.user.role === "admin" ? "admin" : "member";
   const result = await env.DB.prepare(
-    "INSERT INTO quests (title, description, type, difficulty, exp_reward, verification, min_age, max_age, structure, duration, domain, created_by, source, status, visibility) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 'public')"
+    "INSERT INTO quests (title, description, type, difficulty, exp_reward, verification, min_age, max_age, structure, duration, domain, created_by, source, status, visibility, gen_tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 'public', ?)"
   ).bind(
     String(title).trim(),
     String(description || "").slice(0, 1000),
@@ -1284,7 +1557,8 @@ app.post("/api/quests", requireAuth, async (req, res) => {
     duration,
     domain,
     req.user.id,
-    source
+    source,
+    genTags
   ).run();
   const quest = await env.DB.prepare("SELECT * FROM quests WHERE id = ?").bind(result.meta.last_row_id).first();
   res.status(201).json(questApiShape(quest));
@@ -1431,12 +1705,68 @@ app.get("/api/skills", requireAuth, async (req, res) => {
     .bind(req.user.id).all();
   const set = new Set(mine.results.map((r) => r.skill_id));
   const dims = await dimensionSummary(req.user.id);
+  const prefMap = await ensureSkillPreferences(req.user);
   res.json({
     skill_points: req.user.skill_points,
     dimension: dims.skill,
-    skills: skills.results.map((s) => ({ ...s, unlocked: set.has(s.id) })),
+    preferences: skillPreferenceList(prefMap),
+    skills: skills.results.map((s) => ({
+      ...s,
+      unlocked: set.has(s.id),
+      focus_active: !!(prefMap[s.category] && prefMap[s.category].is_active),
+      focus_weight: prefMap[s.category] ? Number(prefMap[s.category].focus_weight) : 0,
+    })),
   });
 });
+
+app.get("/api/skill-preferences", requireAuth, async (req, res) => {
+  const prefMap = await ensureSkillPreferences(req.user);
+  const list = skillPreferenceList(prefMap);
+  res.json({ domains: SKILL_DOMAINS, preferences: list, skill_preferences: list });
+});
+
+async function saveSkillPreference(req, res) {
+  const domain = String(req.params.domain || "").trim();
+  if (!SKILL_DOMAINS.includes(domain)) {
+    return res.status(400).json({ error: "ไม่พบ skill domain นี้" });
+  }
+  const currentMap = await ensureSkillPreferences(req.user);
+  const current = currentMap[domain];
+  const body = req.body || {};
+  const hasActive = body.is_active !== undefined;
+  const active = hasActive
+    ? (body.is_active === true || body.is_active === 1 || body.is_active === "1" || body.is_active === "true")
+    : !!current.is_active;
+  let weight;
+  if (body.focus_weight !== undefined) {
+    weight = Number(body.focus_weight);
+    if (!Number.isFinite(weight)) weight = active ? 1 : 0;
+  } else if (hasActive) {
+    weight = active ? 1 : 0;
+  } else {
+    weight = Number(current.focus_weight);
+  }
+  weight = Math.max(0, Math.min(1, weight));
+  await env.DB.prepare(
+    `INSERT INTO user_skill_preferences (user_id, skill_domain, is_active, focus_weight, updated_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(user_id, skill_domain) DO UPDATE SET
+       is_active = excluded.is_active,
+       focus_weight = excluded.focus_weight,
+       updated_at = excluded.updated_at`
+  ).bind(req.user.id, domain, active ? 1 : 0, weight, nowSql()).run();
+  const after = await ensureSkillPreferences(req.user);
+  const updated = after[domain];
+  const payload = {
+    skill_domain: domain,
+    is_active: !!updated.is_active,
+    focus_weight: Number(updated.focus_weight),
+  };
+  res.json({ ...payload, preference: payload, preferences: skillPreferenceList(after) });
+}
+
+app.put("/api/skill-preferences/:domain", requireAuth, saveSkillPreference);
+app.post("/api/skill-preferences/:domain", requireAuth, saveSkillPreference);
 
 app.post("/api/skills/:id/unlock", requireAuth, async (req, res) => {
   const skill = await env.DB.prepare("SELECT * FROM skills WHERE id = ?").bind(req.params.id).first();
@@ -1475,6 +1805,7 @@ const POST_SELECT = `SELECT p.*, u.display_name, u.username, u.level,
   (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND c.deleted = 0) AS comments_total,
   (SELECT COUNT(*) FROM post_votes v WHERE v.post_id = p.id AND v.value = 1) AS upvotes,
   (SELECT COUNT(*) FROM post_votes v WHERE v.post_id = p.id AND v.value = -1) AS downvotes,
+  (SELECT COUNT(*) FROM bookmarks b WHERE b.post_id = p.id) AS bookmarks_total,
   (SELECT r.type FROM reactions r WHERE r.post_id = p.id AND r.user_id = ?) AS my_reaction,
   (SELECT v.value FROM post_votes v WHERE v.post_id = p.id AND v.user_id = ?) AS my_vote,
   (SELECT 1 FROM bookmarks b WHERE b.post_id = p.id AND b.user_id = ?) AS my_bookmark,
@@ -1502,6 +1833,16 @@ async function fetchPost(id, viewer) {
 async function canViewPost(post, viewer) {
   if (!post || post.deleted) return false;
   const vis = post.visibility || "public";
+  if (post.group_id) {
+    const group = await env.DB.prepare("SELECT * FROM groups WHERE id = ?").bind(post.group_id).first();
+    if (!group) return false;
+    if (group.visibility !== "private") return true;
+    if (post.user_id === viewer) return true;
+    const member = await env.DB.prepare(
+      "SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?"
+    ).bind(post.group_id, viewer).first();
+    return !!member;
+  }
   if (vis === "public" || vis === "members") return true;
   if (post.user_id === viewer) return true;
   if (vis === "followers") {
@@ -1531,6 +1872,7 @@ function shapePost(p, reactionCounts, pollCounts) {
     tags: String(p.tags || "").split(",").map((s) => s.trim()).filter(Boolean),
     media_url: p.media_url || "",
     visibility: p.visibility || "public",
+    group_id: p.group_id || null,
     pinned: !!p.pinned,
     poll_options: String(p.poll_options || "").split("\n").map((s) => s.trim()).filter(Boolean),
     poll_counts: pollCounts || {},
@@ -1584,7 +1926,7 @@ app.get("/api/posts", requireAuth, async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const limit = Math.max(1, Math.min(20, parseInt(req.query.limit, 10) || 10));
   const binds = [viewer, viewer, viewer, viewer, viewer];
-  let sql = POST_SELECT + " WHERE p.deleted = 0";
+  let sql = POST_SELECT + " WHERE p.deleted = 0 AND p.group_id IS NULL";
   if (feed === "following") {
     sql += ` AND (p.user_id = ? OR EXISTS (SELECT 1 FROM user_follows f WHERE f.followed_id = p.user_id AND f.follower_id = ?) OR EXISTS (SELECT 1 FROM friends fr WHERE fr.status = 'accepted' AND ((fr.user_id = p.user_id AND fr.friend_id = ?) OR (fr.user_id = ? AND fr.friend_id = p.user_id))))`;
     binds.push(viewer, viewer, viewer, viewer);
@@ -1599,28 +1941,66 @@ app.get("/api/posts", requireAuth, async (req, res) => {
   }
   sql += " AND " + VISIBILITY_SQL;
   binds.push(viewer, viewer, viewer, viewer);
-  if (feed === "popular") {
-    sql += ` ORDER BY (${rankScoreSql(RANK_WEIGHTS.popular)}) DESC, p.id DESC`;
-  } else if (feed === "trending") {
-    sql += ` ORDER BY (${trendingScoreSql()}) DESC, p.id DESC`;
-  } else if (feed === "foryou") {
-    sql += ` ORDER BY (CASE WHEN p.user_id = ? OR EXISTS (SELECT 1 FROM user_follows f WHERE f.followed_id = p.user_id AND f.follower_id = ?) OR EXISTS (SELECT 1 FROM friends fr WHERE fr.status = 'accepted' AND ((fr.user_id = p.user_id AND fr.friend_id = ?) OR (fr.user_id = ? AND fr.friend_id = p.user_id))) THEN 0 ELSE 1 END) ASC, (${trendingScoreSql()}) DESC, p.id DESC`;
-    binds.push(viewer, viewer, viewer, viewer);
-  } else {
+  const isForYou = feed === "foryou";
+  if (isForYou) {
     sql += " ORDER BY p.id DESC";
+  } else {
+    if (feed === "popular") {
+      sql += ` ORDER BY (${rankScoreSql(RANK_WEIGHTS.popular)}) DESC, p.id DESC`;
+    } else if (feed === "trending") {
+      sql += ` ORDER BY (${trendingScoreSql()}) DESC, p.id DESC`;
+    } else {
+      sql += " ORDER BY p.id DESC";
+    }
+    sql += " LIMIT ? OFFSET ?";
+    binds.push(limit, (page - 1) * limit);
   }
-  sql += " LIMIT ? OFFSET ?";
-  binds.push(limit, (page - 1) * limit);
   const rows = (await env.DB.prepare(sql).bind(...binds).all()).results;
   const { reactionMap, pollMap } = await reactionAndPollCounts(rows.map((r) => r.id));
-  res.json(rows.map((p) => shapePost(p, reactionMap[p.id], pollMap[p.id])));
+  let posts = rows.map((p) => shapePost(p, reactionMap[p.id], pollMap[p.id]));
+
+  if (isForYou) {
+    const prefMap = await ensureSkillPreferences(req.user);
+    const weights = SKILL_DOMAINS.map((d) => (prefMap[d] && prefMap[d].is_active ? Number(prefMap[d].focus_weight) : 0));
+    const maxWeight = Math.max(0, ...weights);
+    const engagementRaw = posts.map((p) =>
+      (Number(p.reaction_total) || 0) +
+      (Number(p.comment_count) || 0) * 2 +
+      Math.max(0, (Number(p.upvotes) || 0) - (Number(p.downvotes) || 0))
+    );
+    const maxEngagement = Math.max(0, ...engagementRaw);
+    const now = Date.now();
+    posts = posts.map((p, idx) => {
+      const pref = prefMap[p.category];
+      const rawWeight = pref && pref.is_active ? Number(pref.focus_weight) : 0;
+      const skillWeight = maxWeight > 0 ? rawWeight / maxWeight : 0;
+      let recency = 0.5;
+      if (p.created_at) {
+        const ts = new Date(String(p.created_at).replace(" ", "T") + "Z").getTime();
+        if (!Number.isNaN(ts)) recency = Math.max(0, Math.min(1, 1 - (now - ts) / (30 * 86400000)));
+      }
+      const engagement = maxEngagement > 0 ? engagementRaw[idx] / maxEngagement : 0;
+      const discovery = 1 - skillWeight;
+      const score = 0.45 * skillWeight + 0.25 * recency + 0.20 * engagement + 0.10 * discovery;
+      return {
+        ...p,
+        skill_weight: Number(skillWeight.toFixed(4)),
+        recency_score: Number(recency.toFixed(4)),
+        engagement_score: Number(engagement.toFixed(4)),
+        discovery_score: Number(discovery.toFixed(4)),
+        recommend_score: Number(score.toFixed(4)),
+      };
+    }).sort((a, b) => b.recommend_score - a.recommend_score || b.id - a.id);
+    posts = posts.slice((page - 1) * limit, page * limit);
+  }
+  res.json(posts);
 });
 
 app.post("/api/posts", requireAuth, async (req, res) => {
   const b = req.body || {};
   const type = POST_TYPES.includes(b.type) ? b.type : "general";
   const visibility = VISIBILITIES.includes(b.visibility) ? b.visibility : "public";
-  const category = POST_CATEGORIES.includes(b.category) ? b.category : "general";
+  const category = POST_CATEGORIES.includes(b.category) ? b.category : "life";
   const title = String(b.title || "").trim();
   const TITLE_REQUIRED = ["discussion", "question", "article", "review"];
   if (TITLE_REQUIRED.includes(type) && title.length < 3) {
@@ -1870,7 +2250,7 @@ app.get("/api/community/overview", requireAuth, async (req, res) => {
       (SELECT COUNT(*) FROM reactions r WHERE r.post_id = p.id) AS reactions_total,
       (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND c.deleted = 0) AS comments_total
     FROM posts p JOIN users u ON u.id = p.user_id
-    WHERE p.deleted = 0 AND p.visibility IN ('public','members')
+    WHERE p.deleted = 0 AND p.group_id IS NULL AND p.visibility IN ('public','members')
     ORDER BY (${trendingScoreSql()}) DESC, p.id DESC LIMIT 5`
   ).all();
   const members = await env.DB.prepare(
@@ -1977,26 +2357,113 @@ app.post("/api/friends/:id/remove", requireAuth, async (req, res) => {
 });
 
 app.get("/api/groups", requireAuth, async (req, res) => {
-  const rows = await env.DB.prepare(
-    `SELECT g.*, u.display_name creator_name,
+  const domain = KNOWLEDGE_DOMAINS.includes(req.query.domain) ? req.query.domain : null;
+  let sql = `SELECT g.*, u.display_name creator_name,
       (SELECT COUNT(*) FROM group_members m WHERE m.group_id = g.id) members
-    FROM groups g LEFT JOIN users u ON u.id = g.created_by ORDER BY g.id`
-  ).all();
+    FROM groups g LEFT JOIN users u ON u.id = g.created_by`;
+  const binds = [];
+  if (domain) {
+    sql += " WHERE g.domain = ?";
+    binds.push(domain);
+  }
+  sql += " ORDER BY g.id";
+  const rows = await env.DB.prepare(sql).bind(...binds).all();
   const mine = await env.DB.prepare("SELECT group_id FROM group_members WHERE user_id = ?")
     .bind(req.user.id).all();
   const joined = new Set(mine.results.map((r) => r.group_id));
   res.json(rows.results.map((g) => ({ ...g, joined_by_me: joined.has(g.id) })));
 });
 
+async function groupWithMeta(groupId, viewerId) {
+  const group = await env.DB.prepare(
+    `SELECT g.*, u.display_name creator_name,
+      (SELECT COUNT(*) FROM group_members m WHERE m.group_id = g.id) members
+     FROM groups g LEFT JOIN users u ON u.id = g.created_by WHERE g.id = ?`
+  ).bind(groupId).first();
+  if (!group) return null;
+  const member = await env.DB.prepare(
+    "SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?"
+  ).bind(groupId, viewerId).first();
+  return { ...group, joined_by_me: !!member };
+}
+
 app.post("/api/groups", requireAuth, async (req, res) => {
-  const name = String((req.body || {}).name || "").trim();
-  const description = String((req.body || {}).description || "").slice(0, 300);
+  const body = req.body || {};
+  const name = String(body.name || "").trim();
+  const description = String(body.description || "").slice(0, 300);
+  const domain = KNOWLEDGE_DOMAINS.includes(body.domain) ? body.domain : "life";
+  const visibility = GROUP_VISIBILITIES.includes(body.visibility) ? body.visibility : "public";
   if (name.length < 3 || name.length > 60) return res.status(400).json({ error: "ชื่อกลุ่มต้องมี 3-60 ตัวอักษร" });
-  const result = await env.DB.prepare("INSERT INTO groups (name, description, created_by) VALUES (?, ?, ?)")
-    .bind(name, description, req.user.id).run();
+  const result = await env.DB.prepare(
+    "INSERT INTO groups (name, description, domain, visibility, created_by) VALUES (?, ?, ?, ?, ?)"
+  ).bind(name, description, domain, visibility, req.user.id).run();
+  const groupId = result.meta.last_row_id;
   await env.DB.prepare("INSERT INTO group_members (group_id, user_id) VALUES (?, ?)")
-    .bind(result.meta.last_row_id, req.user.id).run();
-  res.status(201).json({ ok: true });
+    .bind(groupId, req.user.id).run();
+  res.status(201).json(await groupWithMeta(groupId, req.user.id));
+});
+
+app.get("/api/groups/:id/posts", requireAuth, async (req, res) => {
+  const group = await env.DB.prepare("SELECT * FROM groups WHERE id = ?").bind(req.params.id).first();
+  if (!group) return res.status(404).json({ error: "ไม่พบกลุ่มนี้" });
+  const member = await env.DB.prepare(
+    "SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?"
+  ).bind(group.id, req.user.id).first();
+  if (group.visibility === "private" && !member) {
+    return res.status(403).json({ error: "กลุ่มนี้เป็นกลุ่มส่วนตัว ต้องเข้าร่วมก่อนจึงจะอ่านโพสต์ได้" });
+  }
+  const viewer = req.user.id;
+  const rows = (await env.DB.prepare(
+    POST_SELECT + " WHERE p.deleted = 0 AND p.group_id = ? ORDER BY p.id DESC LIMIT 100"
+  ).bind(viewer, viewer, viewer, viewer, viewer, group.id).all()).results;
+  const { reactionMap, pollMap } = await reactionAndPollCounts(rows.map((r) => r.id));
+  res.json(rows.map((p) => shapePost(p, reactionMap[p.id], pollMap[p.id])));
+});
+
+app.post("/api/groups/:id/posts", requireAuth, async (req, res) => {
+  const group = await env.DB.prepare("SELECT * FROM groups WHERE id = ?").bind(req.params.id).first();
+  if (!group) return res.status(404).json({ error: "ไม่พบกลุ่มนี้" });
+  const member = await env.DB.prepare(
+    "SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?"
+  ).bind(group.id, req.user.id).first();
+  if (!member) return res.status(403).json({ error: "ต้องเข้าร่วมกลุ่มก่อนจึงจะโพสต์ได้" });
+  const b = req.body || {};
+  const type = POST_TYPES.includes(b.type) ? b.type : "general";
+  const title = String(b.title || "").trim();
+  const TITLE_REQUIRED = ["discussion", "question", "article", "review"];
+  if (TITLE_REQUIRED.includes(type) && title.length < 3) {
+    return res.status(400).json({ error: "โพสต์ชนิดนี้ต้องมีหัวข้อ 3 ตัวอักษรขึ้นไป" });
+  }
+  if (title.length > 160) return res.status(400).json({ error: "หัวข้อยาวเกินไป (สูงสุด 160 ตัวอักษร)" });
+  const content = String(b.content || "").trim();
+  if (content.length < 1 || content.length > 2000) {
+    return res.status(400).json({ error: "เนื้อหาโพสต์ต้องมี 1-2000 ตัวอักษร" });
+  }
+  const tags = (Array.isArray(b.tags) ? b.tags : String(b.tags || "").split(","))
+    .map((t) => String(t).trim()).filter(Boolean).slice(0, 5);
+  if (tags.some((t) => t.length > 30)) return res.status(400).json({ error: "แท็กยาวเกินไป (สูงสุด 30 ตัวอักษร)" });
+  let media = String(b.media_url || "").trim();
+  if (media && !/^https?:\/\//i.test(media)) return res.status(400).json({ error: "ลิงก์สื่อต้องขึ้นต้นด้วย http หรือ https" });
+  if (media.length > 500) media = media.slice(0, 500);
+  let pollOptions = "";
+  if (type === "poll") {
+    const parsed = parsePollOptions(b.poll_options);
+    if (parsed.error) return res.status(400).json({ error: parsed.error });
+    pollOptions = parsed.options.join("\n");
+  }
+  const visibility = group.visibility === "private" ? "private" : "public";
+  const result = await env.DB.prepare(
+    "INSERT INTO posts (user_id, title, content, type, category, tags, media_url, visibility, poll_options, group_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  ).bind(req.user.id, title, content, type, group.domain, tags.join(","), media, visibility, pollOptions, group.id).run();
+  await grantReward(req.user.id, "first_post");
+  const row = await fetchPost(result.meta.last_row_id, req.user.id);
+  res.status(201).json(shapePost(row, {}, {}));
+});
+
+app.get("/api/groups/:id", requireAuth, async (req, res) => {
+  const group = await groupWithMeta(req.params.id, req.user.id);
+  if (!group) return res.status(404).json({ error: "ไม่พบกลุ่มนี้" });
+  res.json(group);
 });
 
 app.post("/api/groups/:id/join", requireAuth, async (req, res) => {
@@ -2005,14 +2472,19 @@ app.post("/api/groups/:id/join", requireAuth, async (req, res) => {
   const has = await env.DB.prepare(
     "SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?"
   ).bind(group.id, req.user.id).first();
+  let joined;
   if (has) {
     await env.DB.prepare("DELETE FROM group_members WHERE group_id = ? AND user_id = ?")
       .bind(group.id, req.user.id).run();
-    return res.json({ joined: false });
+    joined = false;
+  } else {
+    await env.DB.prepare("INSERT INTO group_members (group_id, user_id) VALUES (?, ?)")
+      .bind(group.id, req.user.id).run();
+    joined = true;
   }
-  await env.DB.prepare("INSERT INTO group_members (group_id, user_id) VALUES (?, ?)")
-    .bind(group.id, req.user.id).run();
-  res.json({ joined: true });
+  const count = await env.DB.prepare("SELECT COUNT(*) c FROM group_members WHERE group_id = ?")
+    .bind(group.id).first();
+  res.json({ group_id: group.id, joined, members: count.c });
 });
 
 app.get("/api/leaderboard", requireAuth, async (req, res) => {
