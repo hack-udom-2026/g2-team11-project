@@ -5,15 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LEVEL UP — เปลี่ยนชีวิตจริงให้เป็นเกม RPG</title>
   <meta name="description" content="LEVEL UP แพลตฟอร์มพัฒนาตนเองแบบเกม RPG รับเควสในชีวิตจริง สะสม EXP ปลดล็อกต้นไม้สกิล แลกเปลี่ยนความรู้ และเติบโตไปพร้อมชุมชน">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23a855f7'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='24' height='24' rx='6' fill='url(%23g)'/%3E%3Cpath d='M7 14.5l5-6 5 6' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%232563eb'/%3E%3Cstop offset='1' stop-color='%230d9488'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='24' height='24' rx='6' fill='url(%23g)'/%3E%3Cpath d='M7 14.5l5-6 5 6' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="bg-grid"></div>
-  <div class="bg-glow bg-glow-1"></div>
-  <div class="bg-glow bg-glow-2"></div>
-  <div class="bg-glow bg-glow-3"></div>
-
   <header class="navbar" id="navbar">
     <nav class="container nav">
       <a class="logo" href="#/" aria-label="LEVEL UP">
@@ -59,17 +54,14 @@
           </div>
 
           <div class="hero-visual" id="heroVisual">
-            <div class="orb-wrap">
-              <div class="orb"><span class="orb-ring"></span><span class="orb-ring orb-ring-2"></span></div>
-            </div>
             <article class="player-card">
               <div class="pc-head">
                 <div class="pc-avatar">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 12a4 4 0 100-8 4 4 0 000 8z"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
                 </div>
                 <div>
-                  <div class="pc-name">นักผจญภัย</div>
-                  <div class="pc-class">ผู้แสวงหาความรู้ · เซิร์ฟเวอร์ไทย</div>
+                  <div class="pc-name">นักผจญภัย <i class="v-tick" title="ยืนยันตัวตนแล้ว">✓</i></div>
+                  <div class="pc-class">ผู้แสวงหาความรู้ · <span class="title-chip">👑 นักสำรวจเส้นทางใหม่</span></div>
                 </div>
                 <div class="pc-level"><small>LV</small><b>42</b></div>
               </div>
@@ -77,13 +69,14 @@
                 <div class="pc-exp-label"><span>EXP</span><span>7,540 / 8,000</span></div>
                 <div class="exp-track"><div class="exp-fill" data-width="94"></div></div>
               </div>
+              <div class="pc-xen"><span class="xen-pill big">◈ 2,180 XEN</span><small class="muted">สกุลเงินภายใน — แยกจาก EXP</small></div>
               <div class="pc-stats">
-                <div class="pc-stat"><span>พลังชีวิต</span><b>38</b></div>
-                <div class="pc-stat"><span>สติปัญญา</span><b>45</b></div>
-                <div class="pc-stat"><span>สร้างสรรค์</span><b>41</b></div>
-                <div class="pc-stat"><span>สังคม</span><b>36</b></div>
+                <div class="pc-stat"><span>เลเวลรวม</span><b>42</b></div>
+                <div class="pc-stat"><span>มิติสกิล</span><b>31</b></div>
+                <div class="pc-stat"><span>ความสำเร็จ</span><b>17</b></div>
+                <div class="pc-stat"><span>การเรียนรู้</span><b>28</b></div>
               </div>
-              <div class="pc-rank">ยศ <strong>กิลด์แห่งแสง</strong> · ยศชุมชน <strong>Silver</strong></div>
+              <div class="pc-rank">4 มิติความก้าวหน้า ในโปรไฟล์เดียว · ตรวจสอบตัวตนแล้ว ✓</div>
             </article>
             <div class="float-toast">
               <span class="toast-icon">
@@ -157,7 +150,7 @@
           <div class="section-head reveal">
             <span class="section-tag">ระบบความก้าวหน้า</span>
             <h2 class="section-title">เลเวลของคุณ วัดจาก<em class="grad-text">ความพยายามจริง</em></h2>
-            <p class="section-sub">ระบบความก้าวหน้าแบบคู่ อายุจริงใช้เลือกเนื้อหาและเควสที่เหมาะกับช่วงวัย ส่วน Player Level ขึ้นอยู่กับ EXP ความสำเร็จ และการมีส่วนร่วมของคุณเท่านั้น</p>
+            <p class="section-sub">ระบบความก้าวหน้าแบบหลายมิติ (Multi-Dimensional Progression) ในโปรไฟล์เดียว — อายุจริงใช้คัดเลือกเควสให้เหมาะช่วงวัย ส่วนความก้าวหน้าวัดจาก 4 มิติ: เลเวลรวม ต้นไม้สกิล ความสำเร็จและเบดจ์ และความก้าวหน้าการเรียนรู้</p>
           </div>
           <div class="steps">
             <div class="step reveal" data-delay="0">
@@ -173,21 +166,21 @@
             <div class="step reveal" data-delay="2">
               <div class="step-num">03</div>
               <h3>ยืนยันผลงาน</h3>
-              <p>เควสง่ายยืนยันด้วยตัวเอง เควสยากใช้หลักฐาน ให้ AI ผู้สร้างเควส หรือแอดมินตรวจสอบ</p>
+              <p>เควสง่ายยืนยันด้วยตัวเอง (self-check) เควสกลางและยากตรวจโดยผู้สร้างเควสหรือแอดมิน</p>
             </div>
             <div class="step reveal" data-delay="3">
               <div class="step-num">04</div>
               <h3>รับ EXP และรางวัล</h3>
-              <p>สะสม EXP อัปเลเวล ปลดล็อกสกิลใหม่บนต้นไม้สกิล และไต่ยศขึ้นทีละขั้น</p>
+              <p>สะสม EXP อัปเลเวลทั้ง 4 มิติ ปลดล็อกสกิลใหม่ เก็บเบดจ์และยศ และดูกิจกรรมย้อนหลังในไทม์ไลน์</p>
             </div>
           </div>
           <div class="rank-row reveal">
-            <span class="rank-chip">ยศ<strong>ทั่วโลก</strong></span>
-            <span class="rank-chip">ยศ<strong>สกิล</strong></span>
-            <span class="rank-chip">เครื่องรางวัล<strong>ความสำเร็จ</strong></span>
-            <span class="rank-chip">ยศ<strong>ชุมชน</strong></span>
+            <span class="rank-chip">เลเวลรวม<strong>Overall Level</strong></span>
+            <span class="rank-chip">ต้นไม้สกิล<strong>Skill Tree</strong></span>
+            <span class="rank-chip">ความสำเร็จและเบดจ์<strong>Achievements</strong></span>
+            <span class="rank-chip">การเรียนรู้<strong>Learning</strong></span>
           </div>
-          <p class="economy-note reveal">กติกาสำคัญ ทำเควสได้ EXP เท่านั้น ไม่ได้สกุลเงินภายใน สกุลเงินแจกผ่านกลไกระยะยาว เช่น รางวัลรายเดือนและรางวัลครบรอบเท่านั้น</p>
+          <p class="economy-note reveal">กติกาสำคัญ ทำเควสได้ EXP เท่านั้น ไม่ได้สกุลเงินภายใน XEN ไม่ว่ากรณีใด — XEN แยกจาก EXP สมบูรณ์ มาจากรางวัลระยะยาว การขายความรู้ และการโอนระหว่างบัญชีที่ผ่านการยืนยันตัวตนเท่านั้น</p>
         </div>
       </section>
 
