@@ -2,6 +2,34 @@ let token = localStorage.getItem("lu_token") || null;
 let me = null;
 let adminGenPreview = null;
 
+const MODE_STORAGE_KEY = "levelup_mode";
+let displayMode = localStorage.getItem(MODE_STORAGE_KEY) === "light" ? "light" : "dark";
+
+function syncModeUI() {
+  document.body.dataset.mode = displayMode;
+  const isLight = displayMode === "light";
+  document.querySelectorAll(".mode-toggle").forEach((btn) => {
+    btn.textContent = isLight ? "🌙 โหมดมืด" : "☀️ โหมดสว่าง";
+    btn.setAttribute("aria-label", isLight ? "สลับเป็นโหมดมืด" : "สลับเป็นโหมดสว่าง");
+    btn.setAttribute("aria-pressed", String(isLight));
+    btn.title = isLight ? "สลับเป็นโหมดมืด" : "สลับเป็นโหมดสว่าง";
+  });
+}
+
+function setDisplayMode(mode, persist = true) {
+  displayMode = mode === "light" ? "light" : "dark";
+  if (persist) {
+    try { localStorage.setItem(MODE_STORAGE_KEY, displayMode); } catch (err) {}
+  }
+  syncModeUI();
+}
+
+function toggleDisplayMode() {
+  setDisplayMode(displayMode === "light" ? "dark" : "light");
+}
+
+syncModeUI();
+
 const CURRENCY = "XEN";
 const GEN_PREVIEW_LABELS = {
   gen_alpha: "Gen Alpha",
@@ -49,6 +77,154 @@ const LICENSE_INFO = [
   ["commercial", "ใช้เชิงพาณิชย์", 3, "นำไปใช้ทำรายได้ได้"],
   ["extended", "Extended", 5, "สิทธิ์ครบทุกด้าน รวมผลงานต่อยอด"],
 ];
+const AVATAR_PRESETS = [
+  { id: "nova", label: "Nova", from: "#a855f7", to: "#4f7cff", shape: '<path d="M32 9l6.2 13.5 14.8 1.8-10.9 10 3 14.7L32 41.6 18.9 49l3-14.7-10.9-10 14.8-1.8z"/>' },
+  { id: "comet", label: "Comet", from: "#22d3ee", to: "#6366f1", shape: '<circle cx="35" cy="29" r="10"/><path d="M26 38L8 52l3-15zM29 41l-13 11 11-4z" opacity=".72"/>' },
+  { id: "orbit", label: "Orbit", from: "#f472b6", to: "#8b5cf6", shape: '<circle cx="32" cy="32" r="9"/><ellipse cx="32" cy="32" rx="21" ry="7" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="3" transform="rotate(-20 32 32)"/>' },
+  { id: "luna", label: "Luna", from: "#818cf8", to: "#22d3ee", shape: '<path d="M41 11a21 21 0 100 42 17 17 0 110-42z"/>' },
+  { id: "pulse", label: "Pulse", from: "#fbbf24", to: "#f97316", shape: '<path d="M36 8L14 36h14l-3 20 23-30H34z"/>' },
+  { id: "ember", label: "Ember", from: "#fb7185", to: "#ef4444", shape: '<path d="M32 8c4 9 13 14 13 25a13 13 0 01-26 0c0-6 3-10 6-14 1 5 3 7 5 8-1-7 0-13 2-19z"/>' },
+  { id: "tide", label: "Tide", from: "#38bdf8", to: "#0ea5e9", shape: '<path d="M8 28c8-7 14-7 22 0s14 7 22 0v9c-8 7-14 7-22 0s-14-7-22 0zm0 14c8-7 14-7 22 0s14 7 22 0v6c-8 7-14 7-22 0s-14-7-22 0z"/>' },
+  { id: "leaf", label: "Sprout", from: "#34d399", to: "#14b8a6", shape: '<path d="M49 10C24 11 12 24 14 42c18 2 33-10 35-32z"/><path d="M10 54c7-13 17-22 29-29" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="3" stroke-linecap="round"/>' },
+];
+const PROFILE_THEMES = [
+  ["default", "Default", "ม่วง Cosmic · ค่าเริ่มต้น"],
+  ["aurora", "Aurora", "เขียวมรกต"],
+  ["sunset", "Sunset", "ชมพู-ส้ม"],
+  ["ocean", "Ocean", "ฟ้า-น้ำเงิน"],
+];
+const PROFILE_VISIBILITY_LABEL = {
+  public: "สาธารณะ",
+  members_only: "สมาชิกเท่านั้น",
+  private: "ส่วนตัว",
+};
+const LICENSE_CHIP_CLASS = {
+  personal: "lic-personal",
+  educational: "lic-educational",
+  commercial: "lic-commercial",
+  extended: "lic-extended",
+};
+function licenseName(code) {
+  const info = LICENSE_INFO.find((l) => l[0] === code);
+  return info ? info[1] : code;
+}
+function productLicenseOptions(product) {
+  const raw = String((product && product.license_options) || "")
+    .split(",").map((s) => s.trim()).filter(Boolean);
+  const valid = raw.filter((code) => LICENSE_INFO.some((l) => l[0] === code));
+  return valid.length ? valid : LICENSE_INFO.map((l) => l[0]);
+}
+function parseJsonArray(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch (err) {
+    return null;
+  }
+}
+function parseTocList(product) {
+  const arr = parseJsonArray(product && product.table_of_contents);
+  if (arr && arr.length) {
+    return arr.map((x) => (typeof x === "string" ? x : (x && (x.title || x.name)) || "")).filter(Boolean);
+  }
+  const fallback = String((product && product.table_of_contents) || (product && product.outline) || "").trim();
+  if (!fallback) return [];
+  return fallback.split(/\n+|·|;|\|/).map((s) => s.trim()).filter(Boolean);
+}
+function parseChaptersList(product) {
+  const arr = parseJsonArray(product && product.sample_chapters);
+  if (arr && arr.length) {
+    return arr.map((c, i) => {
+      if (typeof c === "string") return { title: "ตัวอย่างบทที่ " + (i + 1), content: c };
+      const content = String((c && (c.content || c.text || c.body)) || "");
+      return { title: (c && (c.title || c.name)) || ("ตัวอย่างบทที่ " + (i + 1)), content };
+    }).filter((c) => c.content.trim());
+  }
+  const text = String((product && product.sample_chapters) || "").trim();
+  if (text) return [{ title: "ตัวอย่างเนื้อหา", content: text }];
+  if (product && product.description) return [{ title: "ตัวอย่างเนื้อหา", content: String(product.description) }];
+  return [];
+}
+function paragraphsHtml(text) {
+  return String(text || "").split(/\n+/).map((s) => s.trim()).filter(Boolean)
+    .map((s) => "<p>" + esc(s) + "</p>").join("");
+}
+function productCoverIcon(type) {
+  return { guide: "🧭", course: "🎓", summary: "📝", template: "🗂️", material: "📚", ebook: "📘" }[type] || "📘";
+}
+function openReaderModal(item) {
+  const old = document.getElementById("readerOverlay");
+  if (old) {
+    if (typeof old._closeReader === "function") old._closeReader();
+    else old.remove();
+  }
+  const toc = parseTocList(item);
+  const chapters = parseChaptersList(item);
+  const overlay = document.createElement("div");
+  overlay.className = "reader-overlay";
+  overlay.id = "readerOverlay";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-labelledby", "readerTitle");
+  const tocHtml = toc.length
+    ? toc.map((t) => "<li>" + esc(t) + "</li>").join("")
+    : '<li class="muted">ไม่มีสารบัญสำหรับรายการนี้</li>';
+  const chaptersHtml = chapters.length
+    ? chapters.map((c, i) =>
+      '<article class="reader-chapter">' +
+        '<h3><span class="reader-ch-num">' + String(i + 1).padStart(2, "0") + "</span> " + esc(c.title) + "</h3>" +
+        '<div class="reader-ch-content">' + paragraphsHtml(c.content) + "</div>" +
+      "</article>"
+    ).join("")
+    : '<div class="empty">ยังไม่มีเนื้อหาตัวอย่างสำหรับรายการนี้</div>';
+  overlay.innerHTML =
+    '<div class="reader-modal" role="document">' +
+      '<div class="reader-head">' +
+        '<div class="reader-cover" aria-hidden="true">' + productCoverIcon(item.type) + "</div>" +
+        '<div class="reader-head-info">' +
+          '<div class="reader-badges">' +
+            '<span class="badge b-ai">' + esc(PRODUCT_TYPE_LABEL[item.type] || item.type) + "</span>" +
+            '<span class="badge ' + (LICENSE_CHIP_CLASS[item.license_type] || "") + '">สัญญา: ' + esc(licenseName(item.license_type)) + "</span>" +
+            '<span class="badge b-easy">อยู่ในคลังแล้ว</span>' +
+          "</div>" +
+          '<h2 id="readerTitle" class="reader-title">' + esc(item.title) + "</h2>" +
+          '<p class="small muted">โดย ' + esc(item.seller_name || "-") + " · ซื้อเมื่อ " + fmtDT(item.created_at) +
+            " · " + fmtN(item.price_paid) + " " + CURRENCY + "</p>" +
+          (item.description ? '<p class="reader-desc">' + esc(item.description) + "</p>" : "") +
+        "</div>" +
+        '<button type="button" class="reader-close" id="readerCloseX" aria-label="ปิดหน้าต่างอ่าน">×</button>' +
+      "</div>" +
+      '<div class="reader-body">' +
+        '<aside class="reader-toc">' +
+          "<h3>สารบัญ</h3>" +
+          "<ol>" + tocHtml + "</ol>" +
+        "</aside>" +
+        '<div class="reader-chapters">' +
+          '<div class="reader-sample-note">📖 ตัวอย่างบทอ่านจากคลังของคุณ (แสดงเนื้อหาบางส่วน)</div>' +
+          chaptersHtml +
+        "</div>" +
+      "</div>" +
+      '<div class="reader-foot">' +
+        '<span class="hint">กด Esc หรือปุ่มปิดเพื่อกลับสู่คลัง</span>' +
+        '<button type="button" class="btn btn-ghost btn-sm" id="readerCloseBtn">ปิด</button>' +
+      "</div>" +
+    "</div>";
+  document.body.appendChild(overlay);
+  document.body.classList.add("modal-open");
+  const onKey = (e) => { if (e.key === "Escape") closeModal(); };
+  const closeModal = () => {
+    overlay.remove();
+    document.body.classList.remove("modal-open");
+    document.removeEventListener("keydown", onKey);
+  };
+  overlay._closeReader = closeModal;
+  overlay.querySelector("#readerCloseX").addEventListener("click", closeModal);
+  overlay.querySelector("#readerCloseBtn").addEventListener("click", closeModal);
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) closeModal(); });
+  document.addEventListener("keydown", onKey);
+}
 const AGENT_LABEL = {
   quest: "Quest Agent", learning: "Learning Agent", verification: "Verification Agent",
   skill: "Skill Agent", companion: "Companion Agent", economy: "Economy Agent",
@@ -172,10 +348,70 @@ function go(hash) {
   location.hash = hash;
 }
 
+function presetAvatarHtml(preset) {
+  return '<span class="av av-preset" title="' + esc(preset.label) + '">' +
+    '<svg viewBox="0 0 64 64" role="img" aria-label="' + esc(preset.label) + '">' +
+    '<defs><linearGradient id="av-grad-' + preset.id + '" x1="0" y1="0" x2="1" y2="1">' +
+    '<stop offset="0" stop-color="' + preset.from + '"/><stop offset="1" stop-color="' + preset.to + '"/>' +
+    "</linearGradient></defs>" +
+    '<rect width="64" height="64" rx="32" fill="url(#av-grad-' + preset.id + ')"/>' +
+    '<g fill="rgba(255,255,255,.94)">' + preset.shape + "</g>" +
+    "</svg></span>";
+}
+
 function avatarHtml(name, url) {
+  if (url && String(url).startsWith("preset:")) {
+    const preset = AVATAR_PRESETS.find((p) => p.id === String(url).slice(7));
+    if (preset) return presetAvatarHtml(preset);
+  }
   if (url) return '<img class="av av-img" src="' + esc(url) + '" alt="" loading="lazy">';
   const ch = String(name || "?").trim().charAt(0).toUpperCase();
   return '<span class="av">' + esc(ch) + "</span>";
+}
+
+function compressImageDataUrl(dataUrl, maxSide = 320) {
+  return new Promise((resolve) => {
+    if (typeof Image === "undefined") { resolve(dataUrl); return; }
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+        const w = Math.max(1, Math.round((img.width || maxSide) * scale));
+        const h = Math.max(1, Math.round((img.height || maxSide) * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) { resolve(dataUrl); return; }
+        ctx.drawImage(img, 0, 0, w, h);
+        let out = canvas.toDataURL("image/jpeg", 0.82);
+        if (out.length > 600000) out = canvas.toDataURL("image/jpeg", 0.65);
+        if (out.length > 790000) out = canvas.toDataURL("image/jpeg", 0.5);
+        resolve(out);
+      } catch (err) {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+function maskEmail(email) {
+  const raw = String(email || "").trim();
+  if (!raw) return "";
+  const parts = raw.split("@");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return raw.slice(0, 2) + "***";
+  const name = parts[0];
+  const shown = name.length <= 2 ? name.charAt(0) : name.slice(0, 2);
+  return shown + "***@" + parts[1];
+}
+
+function normalizeProfileTheme(raw) {
+  const t = String(raw || "").trim().toLowerCase();
+  const known = ["default", "aurora", "sunset", "ocean"];
+  if (t === "nebula" || !t) return "default";
+  return known.includes(t) ? t : "default";
 }
 
 function verifiedChip(ok) {
@@ -344,9 +580,11 @@ function updateNav() {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 01-9 8.4 9.6 9.6 0 01-3.4-.6L4 21l1.4-4.2A8.2 8.2 0 013 11.5 8.4 8.4 0 0112 3a8.4 8.4 0 019 8.5z"/></svg>' +
     '<span class="nav-msg-badge" id="msgBadge" hidden></span></a>' +
     '<span class="xen-pill" title="ยอด XEN ในกระเป๋า (แยกจาก EXP)">◈ ' + fmtN(u.xen) + " " + CURRENCY + "</span>" +
-    '<details class="user-menu"><summary>' + avatarHtml(u.display_name, u.avatar_url) +
-    '<span class="um-name">' + esc(u.display_name) + (u.verified ? ' <i class="v-tick" title="ยืนยันตัวตนแล้ว">✓</i>' : "") + '</span>' +
-    '<span class="um-level">LV ' + u.level + "</span></summary>" +
+    '<a href="#/profile" class="nav-profile-link" title="เปิดโปรไฟล์ตัวละคร" aria-label="เปิดโปรไฟล์ตัวละคร">' +
+    avatarHtml(u.display_name, u.avatar_url) +
+    '<span class="um-name">' + esc(u.display_name) + (u.verified ? ' <i class="v-tick" title="ยืนยันตัวตนแล้ว">✓</i>' : "") + "</span>" +
+    '<span class="um-level">LV ' + u.level + "</span></a>" +
+    '<details class="user-menu"><summary class="um-menu-btn" aria-label="เมนูบัญชี" title="เมนูบัญชี">⋯</summary>' +
     '<div class="um-panel">' +
     (u.active_title ? '<div class="um-title">👑 ' + esc(u.active_title.name) + "</div>" : "") +
     '<a href="#/profile">โปรไฟล์ตัวละคร</a>' +
@@ -528,15 +766,21 @@ const DIMENSION_ORDER = ["overall_level", "skill", "achievement", "learning"];
 
 function dimensionCardHtml(key, dim, extra, user) {
   const info = DIMENSION_INFO[key];
-  const body = {
-    overall_level: '<div class="dim-stats"><span>อันดับทั่วโลก <b>#' + (extra.global_rank || "-") + '</b></span><span>EXP ถัดไป <b>' + fmtN(dim.next_level_exp - dim.exp) + " EXP</b></span></div>",
-    skill: '<div class="dim-stats"><span>สกิลที่ปลดล็อก <b>' + extra.unlocked_skills + '</b>/21</span><span>แต้มสกิล <b>' + extra.skill_points + "</b></span></div>" +
-      '<a class="btn btn-ghost btn-sm" href="#/skills">ไปต้นไม้สกิล →</a>',
-    achievement: '<div class="dim-stats"><span>ความสำเร็จ <b>' + extra.achievement.earned.achievement + "/" + extra.achievement.total.achievement + '</b></span><span>เบดจ์ <b>' + extra.achievement.earned.badge + "/" + extra.achievement.total.badge + '</b></span><span>ยศ <b>' + extra.achievement.earned.title + "/" + extra.achievement.total.title + "</b></span></div>" +
-      '<a class="btn btn-ghost btn-sm" href="#/achievements">ดูรางวัลทั้งหมด →</a>',
-    learning: '<div class="dim-stats"><span>เควสการเรียนรู้ที่ผ่าน <b>' + extra.learning.approved_learning_quests + "</b></span></div>" +
-      '<a class="btn btn-ghost btn-sm" href="#/quests">หาเควสเรียนรู้ใหม่ →</a>',
-  }[key];
+  let body = "";
+  if (key === "overall_level") {
+    body = '<div class="dim-stats"><span>อันดับทั่วโลก <b>#' + (extra.global_rank || "-") + '</b></span><span>EXP ถัดไป <b>' + fmtN(dim.next_level_exp - dim.exp) + " EXP</b></span></div>";
+  } else if (key === "skill") {
+    body = '<div class="dim-stats"><span>สกิลที่ปลดล็อก <b>' + extra.unlocked_skills + '</b>/21</span><span>แต้มสกิล <b>' + extra.skill_points + "</b></span></div>" +
+      '<a class="btn btn-ghost btn-sm" href="#/skills">ไปต้นไม้สกิล →</a>';
+  } else if (key === "achievement") {
+    body = '<div class="dim-stats"><span>ความสำเร็จ <b>' + extra.achievement.earned.achievement + "/" + extra.achievement.total.achievement +
+      '</b></span><span>เบดจ์ <b>' + extra.achievement.earned.badge + "/" + extra.achievement.total.badge +
+      '</b></span><span>ยศ <b>' + extra.achievement.earned.title + "/" + extra.achievement.total.title + "</b></span></div>" +
+      '<a class="btn btn-ghost btn-sm" href="#/achievements">ดูรางวัลทั้งหมด →</a>';
+  } else if (key === "learning") {
+    body = '<div class="dim-stats"><span>เควสการเรียนรู้ที่ผ่าน <b>' + extra.approved_learning_quests + "</b></span></div>" +
+      '<a class="btn btn-ghost btn-sm" href="#/quests">หาเควสเรียนรู้ใหม่ →</a>';
+  }
   return '<div class="dim-card">' +
     '<div class="dim-head"><span class="dim-icon">' + info.icon + "</span><b>" + info.label + "</b></div>" +
     '<p class="dim-desc">' + info.desc + "</p>" +
@@ -584,9 +828,7 @@ ROUTES.dashboard = async (el) => {
       '<text x="32" y="37" text-anchor="middle" class="ring-text">' + safe + "%</text></svg>";
   };
 
-  const avatarInner = u.avatar_url
-    ? '<img src="' + esc(u.avatar_url) + '" alt="" loading="lazy">'
-    : esc(String(u.display_name || "?").trim().charAt(0).toUpperCase());
+  const avatarInner = avatarHtml(u.display_name, u.avatar_url);
 
   // ---------- 1. Top Profile Hero Bar ----------
   const verifiedTick = u.verified
@@ -597,7 +839,7 @@ ROUTES.dashboard = async (el) => {
     : '<span class="title-chip title-empty">ยังไม่มียศ</span>';
   const heroHtml =
     '<section class="dash-hero">' +
-      '<div class="dash-hero-left">' +
+      '<a class="dash-hero-left dash-profile-link" href="#/profile" title="เปิดโปรไฟล์ตัวละคร" aria-label="เปิดโปรไฟล์ตัวละคร">' +
         '<div class="dash-avatar">' + avatarInner + "</div>" +
         '<div class="dash-identity">' +
           '<div class="dash-name-row">' +
@@ -610,7 +852,7 @@ ROUTES.dashboard = async (el) => {
             '<div class="exp-track"><div class="exp-fill" style="width:' + overallPct + '%"></div></div>' +
           "</div>" +
         "</div>" +
-      "</div>" +
+      "</a>" +
       '<div class="dash-hero-right">' +
         '<div class="xen-pill">◈ ' + xenHtml(u.xen) + "</div>" +
         '<span class="xen-note">สกุลเงินภายใน — แยกกระเป๋าต่างหาก</span>' +
@@ -1074,51 +1316,363 @@ ROUTES.skills = async (el) => {
 };
 
 ROUTES.profile = async (el) => {
-  document.title = "โปรไฟล์ — LEVEL UP";
+  document.title = "โปรไฟล์ตัวละคร — LEVEL UP";
   await refreshMe();
   const u = me.user;
-  const [progress, skills, rewards] = await Promise.all([api("/me/progress"), api("/skills"), api("/rewards")]);
-  const mySkills = skills.skills.filter((s) => s.unlocked);
-  const earned = rewards.rewards.filter((r) => r.earned_at);
-  const titlesOwned = earned.filter((r) => r.reward_type === "title");
+  const [profileData, publicData, progress] = await Promise.all([
+    api("/profile"),
+    api("/profiles/" + encodeURIComponent(u.username)),
+    api("/me/progress"),
+  ]);
+  const p = profileData.profile || {};
+  const account = profileData.account || {};
+  const titles = profileData.titles || [];
+  const draft = {
+    display_name: p.display_name || u.display_name || "",
+    username: p.username || u.username || "",
+    bio: p.bio || "",
+    avatar_url: p.avatar_url || "",
+    visibility: ["public", "members_only", "private"].includes(p.visibility) ? p.visibility : "public",
+    active_title_id: p.active_title_id ? String(p.active_title_id) : "",
+    world_theme: normalizeProfileTheme(p.world_theme || u.world_theme),
+  };
+
+  const verifiedLabel = { verified: "ยืนยันแล้ว", pending: "รอตรวจสอบ", unverified: "ยังไม่ยืนยัน" };
+  const verificationStatus = account.verification_status || (u.verified ? "verified" : "unverified");
+  const gen = account.generation;
+  const genText = gen
+    ? "Gen " + gen.gen + " · " + gen.label + " (" + gen.min + "-" + gen.max + " ปี)"
+    : "ยังไม่ระบุวันเกิด / ช่วงวัย";
+  const emailText = account.email ? maskEmail(account.email) : "ยังไม่ได้ระบุอีเมล";
+  const presetButtonsHtml = AVATAR_PRESETS.map((preset) =>
+    '<button type="button" class="avatar-preset-btn' + (draft.avatar_url === "preset:" + preset.id ? " active" : "") +
+    '" data-avatar-preset="' + preset.id + '" title="' + esc(preset.label) + '" aria-label="อวาตาร์ ' + esc(preset.label) + '">' +
+    presetAvatarHtml(preset) + "<span>" + esc(preset.label) + "</span></button>"
+  ).join("");
+  const titleOptionsHtml = '<option value="">ไม่แสดงยศ</option>' + titles.map((t) =>
+    '<option value="' + t.id + '"' + (String(draft.active_title_id) === String(t.id) ? " selected" : "") + ">👑 " + esc(t.name) + "</option>"
+  ).join("");
+  const visibilityOptions = ["public", "members_only", "private"].map((v) =>
+    '<option value="' + v + '"' + (draft.visibility === v ? " selected" : "") + ">" +
+    esc(PROFILE_VISIBILITY_LABEL[v] || v) + " (" + v + ")</option>"
+  ).join("");
+  const themeButtonsHtml = PROFILE_THEMES.map(([code, label, desc]) =>
+    '<button type="button" class="profile-theme-btn' + (draft.world_theme === code ? " active" : "") +
+    '" data-profile-theme="' + code + '">' +
+    '<span class="theme-swatch sw-' + (code === "default" ? "nebula" : code) + '"></span>' +
+    "<b>" + esc(label) + "</b><small>" + esc(desc) + "</small></button>"
+  ).join("");
+
   el.innerHTML =
     '<div class="page-head"><div><h1 class="page-title">โปรไฟล์ตัวละคร</h1>' +
-    '<p class="page-sub">ความก้าวหน้าทั้งหมดของคุณ อยู่ในระบบเดียวกัน — 4 มิติ ใต้โปรไฟล์เดียว</p></div>' +
-    '<div class="page-actions">' + genPreviewControlHtml() + '<a class="btn btn-ghost" href="#/settings">แก้ไขข้อมูล</a></div></div>' +
+    '<p class="page-sub">ปรับแต่งตัวตนสาธารณะของคุณ แยกข้อมูลส่วนตัวและความปลอดภัยอย่างชัดเจน</p></div>' +
+    '<div class="page-actions">' + genPreviewControlHtml() +
+    '<button type="button" class="btn btn-primary" id="profileTopSaveBtn">บันทึกโปรไฟล์</button>' +
+    '<a class="btn btn-ghost" href="#/world">My World</a></div></div>' +
     genPreviewBannerHtml() +
-    '<div class="panel dash-hero">' +
-    '<div class="dash-id">' + avatarHtml(u.display_name, u.avatar_url) +
-    '<div><div class="dash-name">' + esc(u.display_name) + (u.verified ? ' <i class="v-tick big" title="ยืนยันตัวตนแล้ว">✓</i>' : "") + "</div>" +
-    '<div class="dash-sub">@' + esc(u.username) + (u.active_title ? ' · <span class="title-chip">👑 ' + esc(u.active_title.name) + "</span>" : "") + (u.role === "admin" ? " · แอดมิน" : "") + "</div>" +
-    '<div class="dash-sub muted">ร่วมผจญภัยเมื่อ ' + fmtDT(u.created_at) + "</div></div></div>" +
-    '<div class="dash-mid"><div class="dash-level"><small>OVERALL LV</small><b>' + u.level + "</b></div>" +
-    '<div class="dash-exp">' + dimBarHtml({ exp: u.exp, level: u.level, next_level_exp: me.next_level_exp }) + "</div></div>" +
-    '<div class="dash-side">' +
-    '<div class="xen-pill big">◈ ' + xenHtml(u.xen) + "</div>" +
-    '<div class="stat-mini"><span>แต้มสกิล</span><b>' + u.skill_points + "</b></div>" +
-    '<div class="stat-mini"><span>อันดับทั่วโลก</span><b>#' + me.global_rank + "</b></div>" +
-    "</div></div>" +
+    '<div class="profile-layout">' +
+      '<section class="panel profile-editor">' +
+        '<div class="panel-title">แก้ไขโปรไฟล์ตัวละคร <span class="badge b-ai">แก้ไขได้</span></div>' +
+        '<div class="profile-avatar-editor">' +
+          '<div class="profile-avatar-preview" id="profileAvatarPreview"></div>' +
+          '<div class="profile-avatar-controls">' +
+            '<b class="small">เลือกอวาตาร์ preset (8 แบบ)</b>' +
+            '<div class="avatar-preset-grid" id="avatarPresetGrid">' + presetButtonsHtml + "</div>" +
+            '<div class="avatar-upload-row">' +
+              '<button type="button" class="btn btn-ghost btn-sm" id="avatarClearBtn">ใช้ตัวอักษรย่อ</button>' +
+              '<label class="btn btn-ghost btn-sm avatar-upload-btn">อัปโหลดรูปภาพ<input type="file" id="avatarFileInput" accept="image/png,image/jpeg,image/webp" hidden></label>' +
+            "</div>" +
+            '<p class="hint">PNG / JPEG / WebP สูงสุด 2MB · แสดงตัวอย่างทันที (บีบอัดอัตโนมัติก่อนบันทึก)</p>' +
+            '<div id="avatarUploadStatus" class="hint"></div>' +
+          "</div>" +
+        "</div>" +
+        '<div class="profile-form-grid">' +
+          '<div class="field"><label for="pfDisplayName">ชื่อที่แสดง (ไม่เกิน 32 ตัวอักษร)</label>' +
+            '<input type="text" id="pfDisplayName" maxlength="32" value="' + esc(draft.display_name) + '" placeholder="ชื่อที่อยากให้คนอื่นเห็น"></div>' +
+          '<div class="field"><label for="pfUsername">ชื่อผู้ใช้ (@handle)</label>' +
+            '<div class="input-prefix-wrap"><span>@</span><input type="text" id="pfUsername" maxlength="20" value="' + esc(draft.username) +
+            '" autocapitalize="none" spellcheck="false" placeholder="a-z 0-9 _"></div>' +
+            '<div class="hint" id="usernameHint">a-z, 0-9 หรือ _ ยาว 3-20 ตัว</div></div>' +
+          '<div class="field profile-field-wide"><label for="pfBio">แนะนำตัว (Bio) <span class="hint bio-counter" id="bioCounter">0/160</span></label>' +
+            '<textarea id="pfBio" maxlength="160" rows="3" placeholder="เล่าสั้น ๆ ว่าคุณเป็นนักผจญภัยแบบไหน">' + esc(draft.bio) + "</textarea></div>" +
+          '<div class="field"><label for="pfTitle">ยศที่แสดง (เฉพาะยศที่ปลดล็อก)</label>' +
+            '<select id="pfTitle">' + titleOptionsHtml + "</select>" +
+            (titles.length ? '<div class="hint">พบยศที่ปลดล็อกแล้ว ' + titles.length + " รายการ</div>" : '<div class="hint">ยังไม่มียศที่ปลดล็อก</div>') + "</div>" +
+          '<div class="field"><label for="pfVisibility">การมองเห็นโปรไฟล์</label>' +
+            '<select id="pfVisibility">' + visibilityOptions + "</select></div>" +
+          '<div class="field profile-field-wide"><label>ธีมสีหน้าเว็บ (body[data-theme])</label>' +
+            '<div class="profile-theme-grid" id="profileThemeGrid">' + themeButtonsHtml + "</div></div>" +
+        "</div>" +
+        '<div class="profile-form-actions">' +
+          '<button type="button" class="btn btn-primary btn-lg" id="profileSaveBtn">บันทึกโปรไฟล์</button>' +
+          '<button type="button" class="btn btn-ghost" id="profileResetBtn">คืนค่าเดิม</button>' +
+          '<span class="hint">EXP, Level, XEN, verification_status และ role เป็นข้อมูลอ่านอย่างเดียว แก้จากหน้านี้ไม่ได้</span>' +
+        "</div>" +
+        '<div id="profileFormMsg" class="purchase-msg"></div>' +
+      "</section>" +
+      '<section class="panel profile-preview-panel">' +
+        '<div class="panel-title">Public Profile Preview <span class="badge b-ai">สิ่งที่คนอื่นเห็น</span></div>' +
+        '<div id="profilePreview"></div>' +
+      "</section>" +
+    "</div>" +
+    '<section class="panel profile-private-card">' +
+      '<div class="panel-title">บัญชีส่วนตัว &amp; ความปลอดภัย <span class="badge s-approved">เห็นเฉพาะคุณ</span></div>' +
+      '<div class="profile-private-grid">' +
+        '<div class="profile-private-item"><span>อีเมล (แสดงแบบปิดบางส่วน)</span><b>' + esc(emailText) + "</b></div>" +
+        '<div class="profile-private-item"><span>verification_status</span><b>' + esc(verificationStatus) + " · " + esc(verifiedLabel[verificationStatus] || verificationStatus) + "</b></div>" +
+        '<div class="profile-private-item"><span>ช่วงวัย / Gen <em class="readonly-tag">อ่านอย่างเดียว</em></span><b>' + esc(genText) + "</b></div>" +
+        '<div class="profile-private-item"><span>บทบาท (role) <em class="readonly-tag">อ่านอย่างเดียว</em></span><b>' + esc(account.role || u.role || "user") + "</b></div>" +
+        '<div class="profile-private-item"><span>Level / EXP <em class="readonly-tag">อ่านอย่างเดียว</em></span><b>LV ' + esc(account.level ?? u.level) + " · " + fmtN(account.exp ?? u.exp) + " EXP</b></div>" +
+        '<div class="profile-private-item"><span>สถานะความปลอดภัยบัญชี</span><b>' +
+          (account.security && account.security.password_configured ? "ตั้งรหัสผ่านแล้ว" : "ยังไม่มีรหัสผ่าน") +
+          " · บัญชี " + esc((account.security && account.security.account_status) || "active") +
+          (u.verified ? " · ยืนยันตัวตนแล้ว ✓" : " · ยังไม่ยืนยันตัวตน") + "</b></div>" +
+      "</div>" +
+      '<a class="profile-wallet-shortcut" href="#/wallet">' +
+        '<span class="profile-wallet-label">กระเป๋า XEN (แยกจาก EXP)</span>' +
+        '<b>◈ ' + fmtN(account.xen ?? u.xen) + " " + CURRENCY + "</b>" +
+        '<span class="profile-wallet-go">ไปที่กระเป๋า XEN →</span></a>' +
+      '<p class="hint" style="margin-top:10px">ข้อมูลช่วงวัย/Gen และอีเมลไม่ถูกส่งออกในโปรไฟล์สาธารณะ — แสดงเฉพาะคุณเท่านั้น</p>' +
+    "</section>" +
     '<h2 class="dash-sec">4 มิติความก้าวหน้า</h2>' +
     '<div class="dim-grid">' +
-    DIMENSION_ORDER.map((k) => dimensionCardHtml(k, progress.dimensions[k], progress.extra[k], u)).join("") +
-    "</div>" +
-    '<div class="grid-2" style="margin-top:18px">' +
-    '<div class="panel"><div class="panel-title">สกิลของฉัน (' + mySkills.length + "/21)</div><div class='chip-row'>" +
-    (mySkills.length
-      ? mySkills.map((s) => '<span class="chip active" style="cursor:default">' + esc(s.name) + "</span>").join("")
-      : '<div class="empty">ยังไม่มีสกิล ไปปลดล็อกที่ต้นไม้สกิลกัน!</div>') +
-    '</div><a class="btn btn-ghost btn-sm" href="#/skills">ไปต้นไม้สกิล</a></div>' +
-    '<div class="panel"><div class="panel-title">รางวัลที่ได้รับ (' + earned.length + "/" + rewards.rewards.length + ")</div><div class='ach-grid'>" +
-    (earned.length
-      ? earned.slice(0, 8).map((r) =>
-        '<div class="ach-card earned"><b>' + (r.reward_type === "badge" ? (r.icon_url || "🎖️") + " " : r.reward_type === "title" ? "👑 " : "🏆 ") + esc(r.name) +
-        "</b><small>" + esc(r.description) + "</small><div class='ach-when'>" + (REWARD_TYPE_LABEL[r.reward_type] || "") + " · ได้รับเมื่อ " + fmtDT(r.earned_at) + "</div></div>"
-      ).join("") + (earned.length > 8 ? '<a class="btn btn-ghost btn-sm" href="#/achievements" style="grid-column:1/-1;justify-self:start">ดูทั้งหมด ' + earned.length + " รางวัล →</a>" : "")
-      : '<div class="empty">ยังไม่มีรางวัล ทำเควสแรกให้ผ่านสิ!</div>') +
-    "</div>" + (titlesOwned.length ? '<div class="chip-row" style="margin-top:12px"><small class="muted" style="align-self:center">ยศที่มี:</small>' +
-      titlesOwned.map((t) => '<span class="chip' + (rewards.active_title_id === t.id ? " active" : "") + '" style="cursor:default">👑 ' + esc(t.name) + "</span>").join("") + "</div>" : "") +
-    "</div></div>";
+    (() => {
+      const cardExtra = {
+        global_rank: me.global_rank,
+        unlocked_skills: progress.extra.skill.unlocked_skills,
+        skill_points: progress.extra.skill.skill_points,
+        achievement: progress.extra.achievement,
+        approved_learning_quests: progress.extra.learning.approved_learning_quests,
+      };
+      return DIMENSION_ORDER.map((k) => dimensionCardHtml(k, progress.dimensions[k], cardExtra, u)).join("");
+    })() +
+    "</div>";
   bindGenPreviewControls(el);
+
+  const qs = (sel) => el.querySelector(sel);
+  const avatarPreview = qs("#profileAvatarPreview");
+  const previewBox = qs("#profilePreview");
+  const displayInput = qs("#pfDisplayName");
+  const usernameInput = qs("#pfUsername");
+  const usernameHint = qs("#usernameHint");
+  const bioInput = qs("#pfBio");
+  const bioCounter = qs("#bioCounter");
+  const titleSelect = qs("#pfTitle");
+  const visibilitySelect = qs("#pfVisibility");
+  const saveBtn = qs("#profileSaveBtn");
+  const formMsg = qs("#profileFormMsg");
+  const uploadStatus = qs("#avatarUploadStatus");
+
+  const renderAvatarPreview = () => {
+    if (avatarPreview) avatarPreview.innerHTML = avatarHtml(draft.display_name, draft.avatar_url);
+  };
+
+  const renderPublicPreview = () => {
+    if (!previewBox) return;
+    const previewName = draft.display_name.trim() || "ยังไม่มีชื่อที่แสดง";
+    const previewUsername = draft.username.trim() || "username";
+    const selectedTitle = draft.active_title_id
+      ? titles.find((t) => String(t.id) === String(draft.active_title_id))
+      : null;
+    const topSkills = publicData.top_skills || [];
+    const badges = publicData.badges || [];
+    const achievements = publicData.achievements || [];
+    const verified = !!(publicData.verified || u.verified);
+    const visLabel = PROFILE_VISIBILITY_LABEL[draft.visibility] || draft.visibility;
+    const bio = draft.bio.trim();
+    previewBox.innerHTML =
+      '<div class="profile-preview-hero">' +
+        '<div class="profile-preview-avatar">' + avatarHtml(previewName, draft.avatar_url) + "</div>" +
+        '<div class="profile-preview-id">' +
+          '<div class="profile-preview-name">' + esc(previewName) +
+            (verified ? ' <span class="badge b-easy" title="ผ่านการยืนยันตัวตนแล้ว">✓ ยืนยันแล้ว</span>' : "") + "</div>" +
+          '<div class="profile-preview-handle">@' + esc(previewUsername) +
+            ' · <span class="badge b-evidence">' + esc(visLabel) + "</span></div>" +
+          '<div class="profile-preview-title">' +
+            (selectedTitle ? '<span class="title-chip">👑 ' + esc(selectedTitle.name) + "</span>"
+              : '<span class="title-chip title-empty">ยังไม่มียศ</span>') + "</div>" +
+        "</div>" +
+      "</div>" +
+      '<p class="profile-preview-bio">' + (bio ? esc(bio) : '<span class="muted">ยังไม่มีคำแนะนำตัว</span>') + "</p>" +
+      '<div class="profile-preview-stats">' +
+        '<div class="stat-mini"><span>Overall Level</span><b>LV ' + esc(publicData.level || u.level) + "</b></div>" +
+        '<div class="stat-mini"><span>เควสที่ผ่านทั้งหมด</span><b>' + fmtN(publicData.completed_quests || 0) + "</b></div>" +
+        '<div class="stat-mini"><span>สมาชิกตั้งแต่</span><b class="profile-mini-date">' + fmtDT(publicData.created_at || u.created_at) + "</b></div>" +
+      "</div>" +
+      '<div class="profile-preview-section">' +
+        '<div class="profile-preview-label">ทักษะเด่น 3 อันดับแรก</div>' +
+        (topSkills.length
+          ? '<div class="chip-row" style="margin-bottom:0">' + topSkills.map((s) =>
+            '<span class="chip active" style="cursor:default">' + esc(s.name) + "</span>").join("") + "</div>"
+          : '<div class="hint">ยังไม่มีสกิลที่ปลดล็อก</div>') +
+      "</div>" +
+      '<div class="profile-preview-section">' +
+        '<div class="profile-preview-label">Badges &amp; Achievements ที่ปลดล็อก</div>' +
+        ((badges.length || achievements.length)
+          ? '<div class="profile-reward-list">' +
+            badges.map((b) => '<span class="profile-reward-chip">' + (b.icon_url || "🎖️") + " " + esc(b.name) + "</span>").join("") +
+            achievements.map((a) => '<span class="profile-reward-chip ach">🏆 ' + esc(a.name) + "</span>").join("") +
+            "</div>"
+          : '<div class="hint">ยังไม่ได้ปลดล็อกเบดจ์หรือความสำเร็จ</div>') +
+      "</div>";
+  };
+
+  const updateBioCounter = () => {
+    if (bioCounter) bioCounter.textContent = Array.from(bioInput.value || "").length + "/160";
+  };
+  const validateUsername = (value) => /^[a-z0-9_]{3,20}$/.test(value);
+  const updateUsernameHint = () => {
+    const ok = validateUsername(usernameInput.value.trim());
+    if (usernameHint) {
+      usernameHint.textContent = ok ? "✓ รูปแบบชื่อผู้ใช้ถูกต้อง" : "a-z, 0-9 หรือ _ ยาว 3-20 ตัว";
+      usernameHint.className = "hint" + (ok ? " ok-text" : "");
+    }
+  };
+
+  renderAvatarPreview();
+  renderPublicPreview();
+  updateBioCounter();
+  updateUsernameHint();
+  document.body.dataset.theme = draft.world_theme;
+
+  displayInput.addEventListener("input", () => {
+    draft.display_name = displayInput.value;
+    renderAvatarPreview();
+    renderPublicPreview();
+  });
+  usernameInput.addEventListener("input", () => {
+    draft.username = usernameInput.value;
+    updateUsernameHint();
+    renderPublicPreview();
+  });
+  bioInput.addEventListener("input", () => {
+    draft.bio = bioInput.value;
+    updateBioCounter();
+    renderPublicPreview();
+  });
+  titleSelect.addEventListener("change", () => {
+    draft.active_title_id = titleSelect.value;
+    renderPublicPreview();
+  });
+  visibilitySelect.addEventListener("change", () => {
+    draft.visibility = visibilitySelect.value;
+    renderPublicPreview();
+  });
+
+  el.querySelectorAll("[data-avatar-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      draft.avatar_url = "preset:" + btn.dataset.avatarPreset;
+      el.querySelectorAll("[data-avatar-preset]").forEach((b) => b.classList.toggle("active", b === btn));
+      if (uploadStatus) uploadStatus.textContent = "";
+      renderAvatarPreview();
+      renderPublicPreview();
+    });
+  });
+  qs("#avatarClearBtn").addEventListener("click", () => {
+    draft.avatar_url = "";
+    el.querySelectorAll("[data-avatar-preset]").forEach((b) => b.classList.remove("active"));
+    if (uploadStatus) uploadStatus.textContent = "ใช้ตัวอักษรย่อของชื่อเป็นอวาตาร์";
+    renderAvatarPreview();
+    renderPublicPreview();
+  });
+
+  const fileInput = qs("#avatarFileInput");
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    const allowed = ["image/png", "image/jpeg", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      toast("รองรับเฉพาะไฟล์ PNG, JPEG หรือ WebP เท่านั้น", true);
+      fileInput.value = "";
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast("รูปภาพต้องมีขนาดไม่เกิน 2MB", true);
+      fileInput.value = "";
+      return;
+    }
+    if (typeof FileReader === "undefined") {
+      toast("เบราว์เซอร์นี้ไม่รองรับการอัปโหลดรูปภาพ", true);
+      return;
+    }
+    if (uploadStatus) uploadStatus.textContent = "กำลังอ่านไฟล์ " + file.name + "...";
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawUrl = String(reader.result || "");
+      draft.avatar_url = rawUrl;
+      el.querySelectorAll("[data-avatar-preset]").forEach((b) => b.classList.remove("active"));
+      renderAvatarPreview();
+      renderPublicPreview();
+      if (uploadStatus) uploadStatus.textContent = "ตัวอย่างรูป: " + file.name + " (บันทึกเพื่อใช้งานจริง)";
+      compressImageDataUrl(rawUrl).then((compressed) => {
+        if (draft.avatar_url === rawUrl) {
+          draft.avatar_url = compressed;
+          renderAvatarPreview();
+          renderPublicPreview();
+        }
+      });
+    };
+    reader.onerror = () => {
+      toast("อ่านไฟล์รูปภาพไม่สำเร็จ", true);
+      if (uploadStatus) uploadStatus.textContent = "";
+    };
+    reader.readAsDataURL(file);
+  });
+
+  el.querySelectorAll("[data-profile-theme]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      draft.world_theme = btn.dataset.profileTheme;
+      el.querySelectorAll("[data-profile-theme]").forEach((b) => b.classList.toggle("active", b === btn));
+      document.body.dataset.theme = draft.world_theme;
+      renderPublicPreview();
+    });
+  });
+
+  qs("#profileResetBtn").addEventListener("click", () => {
+    ROUTES.profile(el);
+  });
+
+  const saveProfile = async () => {
+    const displayName = displayInput.value.trim();
+    const username = usernameInput.value.trim();
+    const bio = bioInput.value.trim();
+    const fail = (message) => {
+      formMsg.innerHTML = '<div class="ai-note warn">' + esc(message) + "</div>";
+      toast(message, true);
+    };
+    if (!displayName) return fail("กรุณาใส่ชื่อที่แสดงก่อนบันทึก");
+    if (Array.from(displayName).length > 32) return fail("ชื่อที่แสดงต้องไม่เกิน 32 ตัวอักษร");
+    if (!validateUsername(username)) return fail("ชื่อผู้ใช้ต้องเป็น a-z, 0-9 หรือ _ ความยาว 3-20 ตัว");
+    if (Array.from(bio).length > 160) return fail("แนะนำตัวต้องไม่เกิน 160 ตัวอักษร");
+    if (draft.avatar_url && draft.avatar_url.length > 790000) return fail("รูปอวาตาร์ใหญ่เกินไป กรุณาเลือกรูปที่เล็กลง");
+    saveBtn.disabled = true;
+    formMsg.innerHTML = "";
+    try {
+      await api("/profile", {
+        method: "PUT",
+        body: {
+          display_name: displayName,
+          username,
+          bio,
+          avatar_url: draft.avatar_url,
+          visibility: draft.visibility,
+          world_theme: draft.world_theme,
+          active_title_id: draft.active_title_id ? Number(draft.active_title_id) : null,
+        },
+      });
+      await refreshMe();
+      updateNav();
+      toast("บันทึกโปรไฟล์เรียบร้อยแล้ว");
+      ROUTES.profile(el);
+    } catch (err) {
+      saveBtn.disabled = false;
+      formMsg.innerHTML = '<div class="ai-note warn">' + esc(err.message) + "</div>";
+      toast(err.message, true);
+    }
+  };
+  saveBtn.addEventListener("click", saveProfile);
+  const topSave = qs("#profileTopSaveBtn");
+  if (topSave) topSave.addEventListener("click", saveProfile);
 };
 
 ROUTES.companion = async (el) => {
@@ -2028,24 +2582,32 @@ ROUTES.market = async (el) => {
       '<button class="chip' + (marketState.type === t ? " active" : "") + '" data-t="' + t + '">' + PRODUCT_TYPE_LABEL[t] + "</button>"));
   el.innerHTML =
     '<div class="page-head"><div><h1 class="page-title">มาร์เก็ตเพลสความรู้</h1>' +
-    '<p class="page-sub">ซื้อขายความรู้ดิจิทัล ราคาไฮบริดโดย AI · ยอดของคุณ: ◈ ' + fmtN(me.user.xen) + " " + CURRENCY + "</p></div>" +
+    '<p class="page-sub">ซื้อขายความรู้ดิจิทัลด้วย XEN เท่านั้น — ราคาไฮบริดโดย AI · ยอดของคุณ: <b class="xen-price">◈ ' + fmtN(me.user.xen) + " " + CURRENCY + "</b></p></div>" +
     '<div class="page-actions"><a class="btn btn-primary" href="#/creator">ขายความรู้ของคุณ</a>' +
-    '<a class="btn btn-ghost" href="#/wallet">ประวัติการซื้อ</a></div></div>' +
+    '<a class="btn btn-ghost" href="#/wallet">กระเป๋า &amp; คลังของฉัน</a></div></div>' +
     '<div class="chat-input-row" style="max-width:420px;margin-bottom:14px"><input type="text" id="marketQ" placeholder="ค้นหาสินค้า..." value="' + esc(marketState.q) + '">' +
     '<button class="btn btn-primary" id="marketSearchBtn">ค้นหา</button></div>' +
     '<div class="chip-row" id="marketChips">' + chips.join("") + "</div>" +
     '<div class="grid-3">' +
     (products.length
-      ? products.map((p) =>
-        '<a class="panel" href="#/product/' + p.id + '" style="text-decoration:none;color:inherit;display:block">' +
-        '<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">' +
-        '<span class="badge b-ai">' + PRODUCT_TYPE_LABEL[p.type] + "</span>" +
-        (p.rating ? '<span class="small">' + starsHtml(p.rating) + " " + p.rating + "</span>" : '<span class="small muted">ยังไม่มีรีวิว</span>') + "</div>" +
-        '<b style="font-size:1.02rem;line-height:1.5;display:block">' + esc(p.title) + "</b>" +
-        '<p class="small muted" style="margin:8px 0 4px">โดย ' + esc(p.seller_name) + " · ขายแล้ว " + p.sold + " ชิ้น</p>" +
-        '<hr class="divider" style="margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:center">' +
-        '<b class="xen-price">' + fmtN(p.price) + ' ' + CURRENCY + '</b><span class="hint">เริ่มต้นสัญญาใช้ส่วนตัว</span></div></a>'
-      ).join("")
+      ? products.map((p) => {
+        const ownedList = String(p.owned_licenses || "").split(",").map((s) => s.trim()).filter(Boolean);
+        const desc = String(p.description || "");
+        return '<a class="panel market-card" href="#/product/' + p.id + '" style="text-decoration:none;color:inherit;display:block">' +
+          '<div class="market-card-top">' +
+          '<span class="badge b-ai">' + PRODUCT_TYPE_LABEL[p.type] + "</span>" +
+          '<span class="market-card-icon" aria-hidden="true">' + productCoverIcon(p.type) + "</span>" +
+          (p.rating ? '<span class="small">' + starsHtml(p.rating) + " " + p.rating + "</span>" : '<span class="small muted">ยังไม่มีรีวิว</span>') + "</div>" +
+          '<b class="market-card-title">' + esc(p.title) + "</b>" +
+          '<p class="small muted" style="margin:6px 0 4px">โดย ' + esc(p.seller_name) + " · ขายแล้ว " + p.sold + " ชิ้น</p>" +
+          (desc ? '<p class="market-card-desc">' + esc(desc.slice(0, 120)) + (desc.length > 120 ? "…" : "") + "</p>" : "") +
+          '<hr class="divider" style="margin:12px 0"><div class="market-card-foot">' +
+          '<b class="xen-price">' + fmtN(p.price) + " " + CURRENCY + "</b>" +
+          (ownedList.length
+            ? '<span class="owned-btn">✓ อยู่ในคลังแล้ว</span>'
+            : '<span class="hint">เริ่มต้นสัญญาใช้ส่วนตัว</span>') +
+          "</div></a>";
+      }).join("")
       : '<div class="empty" style="grid-column:1/-1">ไม่พบสินค้า ลองค้นหาคำอื่น หรือเป็นคนแรกที่ลงขาย!</div>') +
     "</div>";
   el.querySelector("#marketSearchBtn").addEventListener("click", () => {
@@ -2066,12 +2628,19 @@ ROUTES.product = async (el, id) => {
   document.title = p.title + " — LEVEL UP";
   await refreshMe();
   const isMine = p.seller_id === me.user.id;
-  let selected = "personal";
-  const licenseRow = (code, name, mult, desc) => {
-    const price = Math.round(p.price * mult);
-    return '<button class="license-option' + (code === selected ? " selected" : "") + '" data-license="' + code + '">' +
-      '<span class="lo-main"><b>' + name + " · " + fmtN(price) + ' ' + CURRENCY + '</b><small>' + desc + " (x" + mult + ')</small></span></button>';
+  const licenseOptions = productLicenseOptions(p);
+  const ownedSet = new Set((data.my_purchases || []).map((x) => x.license_type));
+  let selected = licenseOptions[0];
+  const licenseRow = (code) => {
+    const info = LICENSE_INFO.find((l) => l[0] === code) || [code, code, 1, ""];
+    const price = Math.round(p.price * info[2]);
+    const owned = ownedSet.has(code);
+    return '<button type="button" class="license-option' + (code === selected ? " selected" : "") + (owned ? " is-owned" : "") + '" data-license="' + code + '">' +
+      '<span class="lo-main"><b>' + esc(info[1]) + " · " + fmtN(price) + " " + CURRENCY + '</b><small>' + esc(info[3]) + " (x" + info[2] + ")</small></span>" +
+      (owned ? '<span class="owned-badge">✓ อยู่ในคลังแล้ว</span>' : "") +
+      "</button>";
   };
+  const toc = parseTocList(p);
   el.innerHTML =
     '<div class="page-head"><div><a class="small" href="#/market" class="backlink">← กลับมาร์เก็ตเพลส</a>' +
     '<h1 class="page-title" style="margin-top:6px">' + esc(p.title) + "</h1></div></div>" +
@@ -2082,20 +2651,23 @@ ROUTES.product = async (el, id) => {
     '<span class="badge b-evidence">ขายแล้ว ' + p.sold + " ชิ้น</span></div>" +
     '<p style="line-height:1.8">' + esc(p.description) + "</p>" +
     (p.outline ? '<hr class="divider"><b class="small">เค้าโครงเนื้อหา</b><p class="small muted" style="margin-top:6px;line-height:1.8">' + esc(p.outline) + "</p>" : "") +
+    (toc.length ? '<hr class="divider"><b class="small">สารบัญ</b><ol class="product-toc">' +
+      toc.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ol>" : "") +
     '<hr class="divider"><div class="kv"><span>ผู้ขาย</span><b>' + esc(p.seller_name) + " (LV " + p.seller_level + ')</b></div>' +
     '<div class="kv"><span>ลงขายเมื่อ</span><b>' + fmtDT(p.created_at) + "</b></div>" +
-    '<div class="kv"><span>ราคาพื้นฐาน</span><b class="xen-price">' + fmtN(p.price) + " " + CURRENCY + "</b></div></div>" +
+    '<div class="kv"><span>ราคาพื้นฐาน (XEN เท่านั้น)</span><b class="xen-price">' + fmtN(p.price) + " " + CURRENCY + "</b></div></div>" +
     '<div class="panel"><div class="panel-title">เลือกสัญญาอนุญาตแล้วซื้อ</div>' +
     (isMine
       ? '<div class="ai-note">นี่คือสินค้าของคุณเอง ติดตามยอดขายได้ที่<a href="#/creator" class="backlink"> แดชบอร์ดผู้สร้าง</a></div>'
       : '<div class="license-options" id="licenseList">' +
-        LICENSE_INFO.map((l) => licenseRow(l[0], l[1], l[2], l[3])).join("") +
+        licenseOptions.map(licenseRow).join("") +
         '</div><div class="ai-note" style="margin-top:14px">ยอดของคุณ: <b>◈ ' + fmtN(me.user.xen) + " " + CURRENCY + "</b> · ซื้อแล้วรีวิวได้ทันที" +
-        (me.user.verified ? "" : ' · <b>ต้องยืนยันตัวตนก่อนซื้อ</b> (<a href="#/settings">ไปยืนยัน →</a>)') + '</div>' +
-        '<button class="btn btn-primary btn-lg" style="width:100%;margin-top:16px" id="buyBtn">ยืนยันการซื้อ (' + fmtN(p.price) + " " + CURRENCY + ")</button>") +
+        (me.user.verified ? "" : ' · <b>ต้องยืนยันตัวตนก่อนซื้อ</b> (<a href="#/settings">ไปยืนยัน →</a>)') + "</div>" +
+        '<button class="btn btn-primary btn-lg" style="width:100%;margin-top:16px" id="buyBtn" type="button">ยืนยันการซื้อ</button>' +
+        '<div id="purchaseMsg" class="purchase-msg"></div>') +
     (data.my_purchases.length
       ? '<hr class="divider"><b class="small">สัญญาที่คุณซื้อแล้ว:</b><div class="chip-row" style="margin-top:10px;margin-bottom:0">' +
-        data.my_purchases.map((x) => '<span class="chip active" style="cursor:default">' + (LICENSE_INFO.find((l) => l[0] === x.license_type) || ["", x.license_type])[1] + " · " + fmtN(x.price_paid) + " " + CURRENCY + "</span>").join("") + "</div>"
+        data.my_purchases.map((x) => '<span class="chip active" style="cursor:default">' + esc(licenseName(x.license_type)) + " · " + fmtN(x.price_paid) + " " + CURRENCY + "</span>").join("") + "</div>"
       : "") +
     "</div></div>" +
     '<div class="panel" style="margin-top:18px"><div class="panel-title">รีวิว (' + p.reviews + ")</div>" +
@@ -2117,10 +2689,23 @@ ROUTES.product = async (el, id) => {
       : '<div class="ai-note">ซื้อสินค้านี้ก่อนจึงจะรีวิวได้ (รีวิวจริงจากผู้ซื้อจริงเท่านั้น)</div>') +
     "</div>";
   if (!isMine) {
+    const buyBtn = el.querySelector("#buyBtn");
+    const msgBox = el.querySelector("#purchaseMsg");
     const updateBuyBtn = () => {
-      const info = LICENSE_INFO.find((l) => l[0] === selected);
-      el.querySelector("#buyBtn").textContent = "ยืนยันการซื้อ (" + fmtN(Math.round(p.price * info[2])) + " " + CURRENCY + ")";
+      const info = LICENSE_INFO.find((l) => l[0] === selected) || [selected, selected, 1, ""];
+      const price = Math.round(p.price * info[2]);
+      const owned = ownedSet.has(selected);
+      buyBtn.disabled = owned;
+      buyBtn.classList.toggle("is-owned", owned);
+      buyBtn.textContent = owned ? "อยู่ในคลังแล้ว" : "ยืนยันการซื้อ (" + fmtN(price) + " " + CURRENCY + ")";
+      if (!owned && me.user.xen < price) {
+        msgBox.innerHTML = '<div class="ai-note warn">XEN ไม่พอ ต้องใช้ ' + fmtN(price) + " " + CURRENCY +
+          " (มีอยู่ " + fmtN(me.user.xen) + " " + CURRENCY + ")</div>";
+      } else {
+        msgBox.innerHTML = "";
+      }
     };
+    updateBuyBtn();
     el.querySelectorAll(".license-option").forEach((opt) => {
       opt.addEventListener("click", () => {
         selected = opt.dataset.license;
@@ -2128,14 +2713,22 @@ ROUTES.product = async (el, id) => {
         updateBuyBtn();
       });
     });
-    el.querySelector("#buyBtn").addEventListener("click", async () => {
+    buyBtn.addEventListener("click", async () => {
+      if (ownedSet.has(selected)) return;
+      buyBtn.disabled = true;
+      msgBox.innerHTML = "";
       try {
         const r = await api("/products/" + id + "/purchase", { method: "POST", body: { license: selected } });
         await refreshMe();
         updateNav();
-        toast("ซื้อสำเร็จ! ใช้ " + fmtN(r.price_paid) + " " + CURRENCY + " ไปรีวิวได้เลย");
+        ownedSet.add(selected);
+        toast("ซื้อสำเร็จ! เพิ่ม " + licenseName(selected) + " ลงคลังแล้ว (-" + fmtN(r.price_paid) + " " + CURRENCY + ")");
         ROUTES.product(el, id);
-      } catch (err) { toast(err.message, true); }
+      } catch (err) {
+        msgBox.innerHTML = '<div class="ai-note warn">' + esc(err.message) + "</div>";
+        toast(err.message, true);
+        buyBtn.disabled = ownedSet.has(selected);
+      }
     });
   }
   const reviewBtn = el.querySelector("#reviewBtn");
@@ -2232,65 +2825,143 @@ ROUTES.creator = async (el) => {
   });
 };
 
+const walletState = { tab: "wallet" };
+
 ROUTES.wallet = async (el) => {
-  document.title = "กระเป๋า " + CURRENCY + " — LEVEL UP";
+  document.title = "กระเป๋า XEN และคลังความรู้ — LEVEL UP";
   await refreshMe();
   const [w, purchases] = await Promise.all([api("/wallet"), api("/purchases")]);
+  const u = me.user;
+  const library = (w.library && w.library.length ? w.library : purchases) || [];
+  const activeTab = walletState.tab === "library" ? "library" : "wallet";
+  const ledgerRows = (w.ledger || []).map((t) => {
+    const txId = t.tx_id != null ? t.tx_id : t.id;
+    const typeCode = t.allowed_source || t.type || "-";
+    const amount = Number(t.amount || 0);
+    const srcParts = [];
+    if (t.note) srcParts.push("<div>" + esc(t.note) + "</div>");
+    if (t.source_ref) srcParts.push('<small class="muted">อ้างอิง #' + esc(t.source_ref) + "</small>");
+    const sourceHtml = srcParts.length ? srcParts.join("") : '<span class="muted">-</span>';
+    return "<tr>" +
+      '<td class="tx-id">#' + esc(txId) + "</td>" +
+      '<td><b class="small">' + esc(XEN_SOURCE_LABEL[typeCode] || typeCode) + '</b><br><small class="muted tx-code">' + esc(typeCode) + "</small></td>" +
+      '<td class="' + (amount >= 0 ? "tx-plus" : "tx-minus") + '">' + (amount >= 0 ? "+" : "") + fmtN(amount) + " " + CURRENCY + "</td>" +
+      "<td>" + sourceHtml + "</td>" +
+      '<td class="small muted tx-time">' + fmtDT(t.created_at || t.timestamp) + "</td>" +
+    "</tr>";
+  }).join("");
+
+  const ledgerHtml = (w.ledger || []).length
+    ? '<div class="table-wrap"><table class="table wallet-ledger-table">' +
+      "<thead><tr><th>tx_id</th><th>type</th><th>amount</th><th>source</th><th>timestamp</th></tr></thead>" +
+      "<tbody>" + ledgerRows + "</tbody></table></div>"
+    : '<div class="empty">ยังไม่มีธุรกรรม XEN</div>';
+
+  const monthly = w.monthly || { approved_this_month: 0, required: 3 };
+  const anniv = w.anniversary || { days_since_join: 0, required_days: 365 };
+  const transfer = w.transfer || { min: 1, max_per_transfer: 1000, max_out_per_day: 2000, sent_today: 0 };
+
+  const heroHtml =
+    '<section class="wallet-hero panel">' +
+      '<div class="wallet-balance-box">' +
+        '<span class="wallet-label">ยอด XEN คงเหลือ</span>' +
+        '<div class="wallet-xen-big">◈ ' + xenHtml(w.balance) + "</div>" +
+        '<p class="hint">XEN เป็นสกุลเงินภายในระบบ ใช้ซื้อสินค้าในมาร์เก็ตเพลสและโอนให้เพื่อน</p>' +
+      "</div>" +
+      '<div class="wallet-sep" aria-hidden="true"></div>' +
+      '<div class="wallet-exp-box">' +
+        '<span class="wallet-label">EXP (ความก้าวหน้า — แยกจาก XEN)</span>' +
+        '<b class="wallet-exp-value">LV ' + u.level + " · " + fmtN(u.exp) + " EXP</b>" +
+        '<p class="hint">EXP ได้จากการทำเควสเท่านั้น และไม่สามารถใช้ซื้อสินค้าแทน XEN ได้</p>' +
+      "</div>" +
+    "</section>";
+
+  const tabsHtml =
+    '<div class="tab-bar wallet-tabs" role="tablist" aria-label="กระเป๋าและคลัง">' +
+      '<button type="button" class="tab' + (activeTab === "wallet" ? " active" : "") + '" data-wtab="wallet" role="tab" aria-selected="' + (activeTab === "wallet") + '">💳 กระเป๋า XEN &amp; รายการ</button>' +
+      '<button type="button" class="tab' + (activeTab === "library" ? " active" : "") + '" data-wtab="library" role="tab" aria-selected="' + (activeTab === "library") + '">📚 คลัง e-book / เอกสารของฉัน <span class="tab-count">' + library.length + "</span></button>" +
+    "</div>";
+
+  const walletTabHtml =
+    '<div class="panel wallet-ledger-panel"><div class="panel-title">บัญชีแยกประเภท XEN (Ledger) <span class="hint">บันทึกถาวรทุกธุรกรรม</span></div>' +
+      ledgerHtml +
+    "</div>" +
+    '<div class="grid-2" style="margin-top:18px">' +
+      '<div class="panel"><div class="panel-title">รางวัลและสิทธิประโยชน์ XEN</div>' +
+        '<div class="grid-2">' +
+          '<div><b class="small">รางวัลกิจกรรมรายเดือน</b>' +
+            '<p class="hint" style="margin:6px 0">เควสผ่านเดือนนี้ ' + (monthly.approved_this_month || 0) + "/" + (monthly.required || 3) + " อัน</p>" +
+            (monthly.claimed ? '<span class="badge s-approved">รับเดือนนี้แล้ว</span>'
+              : monthly.eligible ? '<button class="btn btn-primary btn-sm" id="claimMonthly">รับรางวัลรายเดือน</button>'
+              : '<span class="badge s-inprogress">ยังไม่ผ่านเงื่อนไข</span>') + "</div>" +
+          '<div><b class="small">รางวัลครบรอบ 1 ปี</b>' +
+            '<p class="hint" style="margin:6px 0">เป็นสมาชิกแล้ว ' + (anniv.days_since_join || 0) + "/" + (anniv.required_days || 365) + " วัน</p>" +
+            (anniv.claimed ? '<span class="badge s-approved">รับแล้ว</span>'
+              : anniv.eligible ? '<button class="btn btn-primary btn-sm" id="claimAnniv">รับรางวัล 1,000 ' + CURRENCY + "</button>"
+              : '<span class="badge s-inprogress">ยังไม่ครบกำหนด</span>') + "</div>" +
+        "</div>" +
+        '<hr class="divider">' +
+        '<div class="kv"><span>ทำเควสได้อะไร</span><b>EXP เท่านั้น — ห้ามให้ XEN จากเควสเด็ดขาด</b></div>' +
+        '<div class="kv"><span>XEN มาจากไหน</span><b>รางวัลรายเดือน · ครบรอบ 1 ปี · ขายของในมาร์เก็ตเพลส · แอดมินมอบ</b></div>' +
+        '<div class="kv"><span>บัญชีแยกประเภท</span><b>append-only + idempotency key กันธุรกรรมซ้ำ</b></div>' +
+      "</div>" +
+      '<div class="panel"><div class="panel-title">โอน XEN ให้เพื่อน (P2P Transfer)</div>' +
+        '<p class="hint" style="margin-bottom:12px">ระบบเปิด (Open Ecosystem) — โอนได้เฉพาะบัญชีที่ผ่านการยืนยันตัวตนทั้งสองฝ่าย · ต่อครั้ง ' + fmtN(transfer.min) + "-" + fmtN(transfer.max_per_transfer) + " " + CURRENCY + " · ต่อวันสูงสุด " + fmtN(transfer.max_out_per_day) + " " + CURRENCY + " (วันนี้โอนไปแล้ว " + fmtN(transfer.sent_today) + ")</p>" +
+        '<form id="transferForm">' +
+          '<div class="field"><label>ชื่อผู้ใช้ผู้รับ</label><input type="text" id="toUsername" placeholder="เช่น nat" required></div>' +
+          '<div class="grid-2"><div class="field"><label>จำนวน (' + CURRENCY + ')</label><input type="number" id="transferAmount" min="' + transfer.min + '" max="' + transfer.max_per_transfer + '" required></div>' +
+          '<div class="field"><label>โน้ต (ไม่บังคับ)</label><input type="text" id="transferNote" maxlength="200" placeholder="ทักทายเพื่อนสักหน่อย"></div></div>' +
+          '<button class="btn btn-primary" type="submit">โอน ' + CURRENCY + " ทันที</button></form>" +
+        '<div id="transferResult" style="margin-top:12px"></div>' +
+      "</div>" +
+    "</div>";
+
+  const libraryHtml =
+    '<div class="panel wallet-library-panel">' +
+      '<div class="panel-title">คลัง e-book / เอกสารของฉัน <span class="badge b-ai">' + library.length + " รายการ</span></div>" +
+      (library.length
+        ? '<div class="library-grid">' +
+          library.map((item, idx) => {
+            const desc = String(item.description || "");
+            const tocCount = parseTocList(item).length;
+            const chapterCount = parseChaptersList(item).length;
+            return '<article class="library-card">' +
+              '<div class="library-cover" aria-hidden="true">' + productCoverIcon(item.type) +
+                "<span>" + esc(PRODUCT_TYPE_LABEL[item.type] || item.type) + "</span></div>" +
+              '<div class="library-body">' +
+                '<div class="library-badges">' +
+                  '<span class="badge ' + (LICENSE_CHIP_CLASS[item.license_type] || "") + '">สัญญา: ' + esc(licenseName(item.license_type)) + "</span>" +
+                  '<span class="badge b-easy">อยู่ในคลังแล้ว</span>' +
+                "</div>" +
+                '<h3 class="library-title">' + esc(item.title) + "</h3>" +
+                '<p class="small muted">โดย ' + esc(item.seller_name || "-") + " · ซื้อเมื่อ " + fmtDT(item.created_at) +
+                  " · " + fmtN(item.price_paid) + " " + CURRENCY + "</p>" +
+                (desc ? '<p class="library-desc">' + esc(desc.slice(0, 150)) + (desc.length > 150 ? "…" : "") + "</p>" : "") +
+                '<div class="library-meta"><span>สารบัญ ' + tocCount + " หัวข้อ</span><span>ตัวอย่าง " + chapterCount + " บท</span></div>" +
+                '<button type="button" class="btn btn-primary btn-sm reader-open-btn" data-lib-idx="' + idx + '">เปิดอ่านตัวอย่าง</button>' +
+              "</div>" +
+            "</article>";
+          }).join("") +
+          "</div>"
+        : '<div class="empty">ยังไม่มี e-book หรือเอกสารในคลัง — <a href="#/market" style="color:var(--accent)">ไปเลือกซื้อในมาร์เก็ตเพลส →</a></div>') +
+    "</div>";
+
   el.innerHTML =
-    '<div class="page-head"><div><h1 class="page-title">กระเป๋า ' + CURRENCY + '</h1>' +
-    '<p class="page-sub">สกุลเงินภายในเดียวของระบบ: ' + CURRENCY + " — แยกจาก EXP สมบูรณ์ (เควสไม่เคยให้ " + CURRENCY + ")</p></div></div>" +
+    '<div class="page-head"><div><h1 class="page-title">กระเป๋า XEN &amp; คลังความรู้</h1>' +
+    '<p class="page-sub">XEN คือสกุลเงินภายใน แยกจาก EXP อย่างชัดเจน — ทุกธุรกรรมถูกบันทึกในบัญชีแยกประเภท</p></div></div>' +
     (w.verified
       ? ""
       : '<div class="ai-note warn verify-banner">🔒 <b>ยังไม่ได้ยืนยันตัวตน:</b> การโอน ' + CURRENCY + ' ให้เพื่อน (P2P) และการซื้อขายในมาร์เก็ตเพลส ต้องผ่านการยืนยันตัวตนก่อน <a href="#/settings">ไปยืนยันตัวตน →</a></div>') +
-    '<div class="grid-2"><div class="panel" style="text-align:center">' +
-    '<div class="muted small">ยอด ' + CURRENCY + " ของคุณ</div>" +
-    '<div class="xen-big">◈ ' + xenHtml(w.balance) + "</div>" +
-    '<hr class="divider"><div class="grid-2">' +
-    '<div><b class="small">รางวัลกิจกรรมรายเดือน</b>' +
-    '<p class="hint" style="margin:6px 0">เควสผ่านเดือนนี้ ' + w.monthly.approved_this_month + "/" + w.monthly.required + " อัน</p>" +
-    (w.monthly.claimed ? '<span class="badge s-approved">รับเดือนนี้แล้ว</span>'
-      : w.monthly.eligible ? '<button class="btn btn-primary btn-sm" id="claimMonthly">รับรางวัลรายเดือน</button>'
-      : '<span class="badge s-inprogress">ยังไม่ผ่านเงื่อนไข</span>') + "</div>" +
-    '<div><b class="small">รางวัลครบรอบ 1 ปี</b>' +
-    '<p class="hint" style="margin:6px 0">เป็นสมาชิกแล้ว ' + w.anniversary.days_since_join + "/" + w.anniversary.required_days + " วัน</p>" +
-    (w.anniversary.claimed ? '<span class="badge s-approved">รับแล้ว</span>'
-      : w.anniversary.eligible ? '<button class="btn btn-primary btn-sm" id="claimAnniv">รับรางวัล 1,000 ' + CURRENCY + "</button>"
-      : '<span class="badge s-inprogress">ยังไม่ครบกำหนด</span>') + "</div></div></div>" +
-    '<div class="panel"><div class="panel-title">โอน ' + CURRENCY + ' ให้เพื่อน (P2P Transfer)</div>' +
-    '<p class="hint" style="margin-bottom:12px">ระบบเปิด (Open Ecosystem) — โอนได้เฉพาะบัญชีที่ผ่านการยืนยันตัวตนทั้งสองฝ่าย · ต่อครั้ง ' + fmtN(w.transfer.min) + "-" + fmtN(w.transfer.max_per_transfer) + " " + CURRENCY + " · ต่อวันสูงสุด " + fmtN(w.transfer.max_out_per_day) + " " + CURRENCY + " (วันนี้โอนไปแล้ว " + fmtN(w.transfer.sent_today) + ")</p>" +
-    '<form id="transferForm">' +
-    '<div class="field"><label>ชื่อผู้ใช้ผู้รับ</label><input type="text" id="toUsername" placeholder="เช่น nat" required></div>' +
-    '<div class="grid-2"><div class="field"><label>จำนวน (' + CURRENCY + ')</label><input type="number" id="transferAmount" min="' + w.transfer.min + '" max="' + w.transfer.max_per_transfer + '" required></div>' +
-    '<div class="field"><label>โน้ต (ไม่บังคับ)</label><input type="text" id="transferNote" maxlength="200" placeholder="ทักทายเพื่อนสักหน่อย"></div></div>' +
-    '<button class="btn btn-primary" type="submit">โอน ' + CURRENCY + " ทันที</button></form>" +
-    '<div id="transferResult" style="margin-top:12px"></div>' +
-    '<hr class="divider"><div class="panel-title" style="font-size:.95rem">กติกาเศรษฐกิจ ' + CURRENCY + "</div>" +
-    '<div class="kv"><span>ทำเควสได้อะไร</span><b>EXP เท่านั้น — ห้ามให้ ' + CURRENCY + " จากเควสเด็ดขาด</b></div>" +
-    '<div class="kv"><span>' + CURRENCY + ' มาจากไหน</span><b>รางวัลรายเดือน · ครบรอบ 1 ปี · ขายของในมาร์เก็ตเพลส · แอดมินมอบ (บันทึกทุกครั้ง)</b></div>' +
-    '<div class="kv"><span>โอน P2P</span><b>ได้ เมื่อยืนยันตัวตนทั้งสองฝ่าย + บันทึก ledger + audit</b></div>' +
-    '<div class="kv"><span>บัญชีแยกประเภท</span><b>append-only + idempotency key กันธุรกรรมซ้ำ</b></div>' +
-    "</div></div>" +
-    '<div class="grid-2" style="margin-top:18px">' +
-    '<div class="panel"><div class="panel-title">บัญชีแยกประเภท ' + CURRENCY + ' (Ledger)</div><div class="table-wrap"><table class="table">' +
-    "<tr><th>วันที่</th><th>รายการ</th><th>จำนวน</th></tr>" +
-    (w.ledger.length
-      ? w.ledger.map((t) =>
-        "<tr><td class='small'>" + fmtDT(t.created_at) + "</td><td>" + esc(XEN_SOURCE_LABEL[t.allowed_source] || t.allowed_source) +
-        (t.note ? "<br><small class='muted'>" + esc(t.note) + "</small>" : "") + "</td><td class='" +
-        (t.amount >= 0 ? "tx-plus" : "tx-minus") + "'>" + (t.amount >= 0 ? "+" : "") + fmtN(t.amount) + " " + CURRENCY + "</td></tr>"
-      ).join("")
-      : "<tr><td colspan='3'>ยังไม่มีธุรกรรม</td></tr>") +
-    "</table></div></div>" +
-    '<div class="panel"><div class="panel-title">สินค้าที่ซื้อแล้ว (' + purchases.length + ")</div><div class='item-rows'>" +
-    (purchases.length
-      ? purchases.map((x) =>
-        '<a class="item-row" href="#/product/' + x.product_id + '" style="text-decoration:none;color:inherit">' +
-        '<div class="item-main"><div class="item-title">' + esc(x.title) + "</div>" +
-        '<div class="item-sub">' + (LICENSE_INFO.find((l) => l[0] === x.license_type) || ["", x.license_type])[1] + " · " + fmtDT(x.created_at) + "</div></div>" +
-        '<div class="item-side"><span class="tx-minus">-' + fmtN(x.price_paid) + " " + CURRENCY + "</span></div></a>"
-      ).join("")
-      : '<div class="empty">ยังไม่ได้ซื้ออะไรเลย ลองไปดูมาร์เก็ตเพลสดูสิ</div>') +
-    "</div></div></div>";
+    heroHtml +
+    tabsHtml +
+    (activeTab === "library" ? libraryHtml : walletTabHtml);
+
+  el.querySelectorAll("[data-wtab]").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      walletState.tab = tab.dataset.wtab;
+      ROUTES.wallet(el);
+    });
+  });
   const cm = el.querySelector("#claimMonthly");
   if (cm) {
     cm.addEventListener("click", async () => {
@@ -2339,6 +3010,12 @@ ROUTES.wallet = async (el) => {
       }
     });
   }
+  el.querySelectorAll(".reader-open-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const item = library[Number(btn.dataset.libIdx)];
+      if (item) openReaderModal(item);
+    });
+  });
 };
 
 ROUTES.achievements = async (el) => {

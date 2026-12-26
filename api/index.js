@@ -151,7 +151,230 @@ const SEED_POSTS = [
 ];
 const PRODUCT_TYPES = ["summary", "material", "template", "guide", "ebook", "course"];
 const LICENSES = { personal: 1, educational: 1.5, commercial: 3, extended: 5 };
-const THEMES = ["nebula", "aurora", "sunset", "ocean"];
+const DEMO_MARKET_ITEMS = [
+  {
+    title: "พื้นฐานการเงินสำหรับนักผจญภัยมือใหม่",
+    type: "ebook",
+    seller_id: 2,
+    price: 180,
+    description: "คู่มือเริ่มต้นจัดการเงินสำหรับนักเรียน นักศึกษา และคนทำงานก้าวแรก เรียนรู้อุปกรณ์การเงินส่วนบุคคลตั้งแต่การทำบัญชีรายรับรายจ่าย การตั้งกองทุนฉุกเฉิน กฎ 50/30/20 ไปจนถึงการแยกหนี้ดีกับหนี้ร้ายและการลงทุนอย่างมีสติ อ่านจบแล้วลงมือทำตามได้ทันที",
+    outline: "บทที่ 1 รู้จักเงินของคุณ · บทที่ 2 กฎ 50/30/20 · บทที่ 3 กองทุนฉุกเฉิน · บทที่ 4 หนี้สินและดอกเบี้ย · บทที่ 5 เริ่มลงทุนอย่างมีสติ",
+    toc: [
+      "บทที่ 1 รู้จักเงินของคุณก่อนเริ่มเก็บ",
+      "บทที่ 2 กฎ 50/30/20 ฉบับปรับใช้กับรายได้น้อย",
+      "บทที่ 3 กองทุนฉุกเฉินเท่าไหร่ถึงจะพอ",
+      "บทที่ 4 แยกหนี้ดีกับหนี้ร้ายและวิธีปลดหนี้",
+      "บทที่ 5 เริ่มลงทุนอย่างมีสติด้วยเงินก้อนเล็ก",
+      "บทส่งท้าย แผนเงิน 30 วันแรกของคุณ",
+    ],
+    chapters: [
+      {
+        title: "บทที่ 1 รู้จักเงินของคุณก่อนเริ่มเก็บ",
+        content: "หลายคนเริ่มอยากออมเงินเพราะรู้สึกว่าเงินหมดเร็ว แต่ยังไม่รู้ว่าเงินหายไปไหน การเริ่มต้นที่ดีที่สุดจึงไม่ใช่การหักห้ามใจ แต่คือการมองเห็นตัวเลขจริงของตัวเอง ลองย้อนดูรายการเดินบัญชีหรือบันทึกค่าใช้จ่ายย้อนหลัง 7 วัน แล้วแบ่งออกเป็นสามกลุ่ม: จำเป็นต้องจ่าย อยากจ่าย และจ่ายไปโดยไม่รู้ตัว\n\nเมื่อเห็นภาพชัดแล้ว ให้ตั้งเป้าหมายเล็กที่วัดได้ เช่น ออมวันละ 20 บาท หรือเก็บค่าขนมเหลือ 10% ทุกสัปดาห์ เป้าหมายที่เล็กพอทำได้ทุกวันจะสร้างชัยชนะเล็ก ๆ ให้สมองรู้สึกว่าการเก็บเงินไม่ใช่การลงโทษตัวเอง แต่คือการสะสม EXP ของชีวิต\n\nแบบฝึกหัดท้ายบท: เขียนรายรับรายจ่ายจริง 7 วัน แล้ววงรายการที่จ่ายไปโดยไม่รู้ตัวอย่างน้อย 3 รายการ",
+      },
+      {
+        title: "บทที่ 2 กฎ 50/30/20 ฉบับปรับใช้กับรายได้น้อย",
+        content: "กฎ 50/30/20 แนะนำให้แบ่งรายได้เป็น 50% สำหรับความจำเป็น 30% สำหรับความสุข และ 20% สำหรับการออมหรือชำระหนี้ อย่างไรก็ตาม นักเรียนหรือคนที่เพิ่งเริ่มทำงานอาจยังไม่สามารถแบ่งครบ 20% ได้ทันที จึงควรเริ่มจากสัดส่วนที่ทำได้จริงก่อน เช่น 60/30/10 แล้วค่อยขยับเป้าหมายการออมขึ้นเมื่อรายได้เพิ่ม\n\nเคล็ดลับสำคัญคือให้แยกเงินออมออกจากบัญชีใช้จ่ายทันทีที่ได้รับรายได้ อย่ารอให้เหลือก่อนแล้วค่อยเก็บ เพราะเงินที่เหลือมักจะไม่เคยเหลือจริง การโอนเงินออมอัตโนมัติเล็ก ๆ ทุกสัปดาห์ช่วยลดการต่อสู้กับตัวเองได้มาก\n\nแบบฝึกหัดท้ายบท: คำนวณรายได้ต่อเดือนของคุณ แล้วเขียนสัดส่วนที่คุณจะใช้จริงในเดือนหน้า พร้อมระบุจำนวนเงินออมขั้นต่ำ",
+      },
+    ],
+  },
+  {
+    title: "Deep Work Playbook: โฟกัสลึกในโลกที่สมาธิสั้น",
+    type: "ebook",
+    seller_id: 1,
+    price: 320,
+    description: "คู่มือฝึกโฟกัสระดับลึกสำหรับคนที่ทำงานหรือเรียนท่ามกลางสิ่งรบกวนตลอดวัน ตั้งแต่การออกแบบสภาพแวดล้อม การแบ่งช่วงเวลาทำงานแบบไม่วอกแวก ไปจนถึงพิธีกรรมเริ่มงานและปิดงานที่ทำให้คุณกลับเข้าสู่โหมดลึกได้เร็วขึ้นทุกวัน",
+    outline: "บทที่ 1 ต้นทุนของการสลับงาน · บทที่ 2 จัดห้องทำงานและมือถือ · บทที่ 3 ช่วงเวลาโฟกัส 90 นาที · บทที่ 4 พิธีกรรมเริ่มและจบงาน · บทที่ 5 ดูแลพลังงานสมอง",
+    toc: [
+      "บทที่ 1 ต้นทุนแอบแฝงของการสลับงาน",
+      "บทที่ 2 ออกแบบพื้นที่และอุปกรณ์ให้สมองสงบ",
+      "บทที่ 3 ช่วงเวลาโฟกัส 90 นาทีที่ทำได้จริง",
+      "บทที่ 4 พิธีกรรม শুরুและปิดงาน",
+      "บทที่ 5 ดูแลพลังงานสมองหลังเลิกงาน",
+      "ภาคผนวก ตารางติดตามชั่วโมงโฟกัส 7 วัน",
+    ],
+    chapters: [
+      {
+        title: "บทที่ 1 ต้นทุนแอบแฝงของการสลับงาน",
+        content: "ทุกครั้งที่คุณหยิบมือถือขึ้นมาระหว่างอ่านหรือทำงาน สมองไม่ได้กลับมาที่เดิมทันที แต่ต้องใช้เวลาหลายนาทีในการโหลดบริบทเดิมกลับมา นี่คือต้นทุนการสลับงานที่มองไม่เห็น แต่สะสมจนทำให้งานที่ควรเสร็จในหนึ่งชั่วโมงกลายเป็นทั้งบ่าย\n\nลองบันทึกหนึ่งวันทำงานปกติของคุณว่ามีกี่ครั้งที่คุณสลับไปเช็กแชตหรือเปิดแท็บใหม่โดยไม่ตั้งใจ ตัวเลขนี้ไม่ใช่เพื่อตำหนิตัวเอง แต่เพื่อให้เห็นว่าการฝึกโฟกัสคือการลดจำนวนครั้งที่สมองถูกขัดจังหวะ ไม่ใช่การบังคับให้คิดเก่งขึ้น\n\nแบบฝึกหัดท้ายบท: นับจำนวนการขัดจังหวะตัวเองเป็นเวลา 2 ชั่วโมง แล้วจดว่าอะไรคือตัวกระตุ้นที่พบบ่อยที่สุด",
+      },
+      {
+        title: "บทที่ 2 ออกแบบพื้นที่และอุปกรณ์ให้สมองสงบ",
+        content: "สภาพแวดล้อมที่ดีลดการตัดสินใจเล็ก ๆ ที่กินพลังสมองได้มากกว่าที่คิด เริ่มจากโต๊ะที่มีของใช้เฉพาะงานปัจจุบัน วางโทรศัพท์ให้ห่างจากระยะมือเอื้อม หรือเปิดโหมดห้ามรบกวนพร้อมวางคว่ำหน้าจอ ตั้งน้ำดื่มและหูฟังไว้ล่วงหน้าเพื่อไม่ต้องลุกบ่อย\n\nสำหรับงานดิจิทัล ให้ปิดแท็บที่ไม่ใช้ ปิดการแจ้งเตือนทุกแอป และเตรียมรายการงานไว้หนึ่งใบก่อนเริ่ม ถ้าคุณทำงานคนเดียวในห้องที่มีเสียงรบกวน ลองใช้เสียงธรรมชาติหรือเพลงไม่มีเนื้อร้องเป็นสัญญาณว่าถึงเวลาโฟกัส\n\nแบบฝึกหัดท้ายบท: ปรับโต๊ะทำงาน 10 นาที แล้วเขียนรายการสิ่งที่คุณจะย้ายออกจากพื้นที่ทำงานก่อนเริ่มงานถัดไป",
+      },
+    ],
+  },
+  {
+    title: "คู่มือ AI Prompting ฉบับใช้จริงในชีวิตประจำวัน",
+    type: "guide",
+    seller_id: 1,
+    price: 280,
+    description: "รวมเทคนิคการเขียนคำสั่งให้ AI ทำงานได้ตรงใจ ตั้งแต่โครงสร้างบทบาท เป้าหมาย ข้อมูล และรูปแบบผลลัพธ์ พร้อมตัวอย่างใช้งานจริงสำหรับการเรียน การทำงาน การสรุปเอกสาร และการ brainstorming ไอเดียใหม่ ๆ อย่างมีวิจารณญาณ",
+    outline: "บทที่ 1 โครงสร้างคำสั่ง 4 ส่วน · บทที่ 2 ถามให้ได้คำตอบที่ใช้ได้ · บทที่ 3 สรุปและแปลงเอกสาร · บทที่ 4 ตรวจสอบข้อผิดพลาด · บทที่ 5 จริยธรรมและความเป็นส่วนตัว",
+    toc: [
+      "บทที่ 1 โครงสร้างคำสั่ง 4 ส่วนที่ขาดไม่ได้",
+      "บทที่ 2 ถามต่อให้ได้คำตอบที่ใช้งานได้จริง",
+      "บทที่ 3 สรุป แปลง และจัดระเบียบเอกสารยาว",
+      "บทที่ 4 ตรวจสอบข้อเท็จจริงและลดการมโนของ AI",
+      "บทที่ 5 ความเป็นส่วนตัว ลิขสิทธิ์ และจริยธรรม",
+      "ภาคผนวก คลังคำสั่งพร้อมใช้ 12 แบบ",
+    ],
+    chapters: [
+      {
+        title: "บทที่ 1 โครงสร้างคำสั่ง 4 ส่วนที่ขาดไม่ได้",
+        content: "คำสั่งที่ดีมักประกอบด้วยสี่ส่วน: บทบาทที่คุณอยากให้ AI เป็น เป้าหมายที่ต้องการ ข้อมูลหรือเงื่อนไขที่มี และรูปแบบผลลัพธ์ที่อยากได้ การระบุทั้งสี่ส่วนช่วยลดคำตอบกว้าง ๆ ที่ต้องแก้หลายรอบ เช่น แทนที่จะถามว่า ช่วยเขียนสรุปหน่อย ให้ระบุว่าต้องการสรุปสำหรับใคร ยาวเท่าไหร่ และเน้นประเด็นใด\n\n مثالโครงสร้าง: คุณคือผู้ช่วยสอนวิทยาศาสตร์ระดับมัธยม สรุปเนื้อหาเรื่องระบบสุริยะสำหรับนักเรียน ม.1 ความยาว 250 คำ แบ่งเป็น 3 หัวข้อ และปิดท้ายด้วยคำถามทบทวน 2 ข้อ\n\nแบบฝึกหัดท้ายบท: เลือกงานหนึ่งอย่างที่คุณทำบ่อย แล้วเขียนคำสั่งใหม่ให้ครบทั้งสี่ส่วน",
+      },
+      {
+        title: "บทที่ 2 ถามต่อให้ได้คำตอบที่ใช้งานได้จริง",
+        content: "คำตอบแรกของ AI มักเป็นร่างเริ่มต้น การถามต่อเป็นทักษะสำคัญที่สุดในการใช้งานจริง ลองขอให้ตรวจทานความถูกต้อง ขอตัวอย่างเพิ่ม ขอให้อธิบายง่ายลง หรือขอให้เสนอทางเลือกสามแบบพร้อมข้อดีข้อเสีย การถามต่อทีละประเด็นทำให้คุณคุมทิศทางงานได้ดีกว่าการเขียนคำสั่งยาว ๆ ครั้งเดียว\n\nอีกเทคนิคคือขอให้ AI แสดงสมมติฐานของตัวเองก่อนตอบ เพื่อให้คุณเห็นว่ามันตีความคำถามอย่างไร หากสมมติฐานผิดคุณแก้ได้ทันทีตั้งแต่ต้น ถ้าเป็นเรื่องสำคัญ ควรตรวจสอบข้อเท็จจริงกับแหล่งข้อมูลต้นทางเสมอ\n\nแบบฝึกหัดท้ายบท: นำคำตอบจาก AI หนึ่งชิ้นมาถามต่อ 3 รอบ โดยแต่ละรอบเน้นการปรับความชัดเจน ความถูกต้อง และการนำไปใช้",
+      },
+    ],
+  },
+  {
+    title: "บันทึก System Design ฉบับเข้าใจง่าย",
+    type: "ebook",
+    seller_id: 1,
+    price: 420,
+    description: "พาคุณเดินทางจากระบบเล็ก ๆ ไปสู่สถาปัตยกรรมที่รองรับผู้ใช้จำนวนมาก อธิบายแนวคิดโหลดบาลานเซอร์ แคช คิว ฐานข้อมูลแบบกระจาย และการออกแบบให้ทนทานต่อความล้มเหลว ด้วยภาษาไทยที่อ่านง่ายและภาพจำจากชีวิตประจำวัน",
+    outline: "บทที่ 1 เริ่มจากระบบหนึ่งเครื่อง · บทที่ 2 แยกส่วนหน้าและหลัง · บทที่ 3 แคชและคิว · บทที่ 4 ฐานข้อมูลและการทำสำเนา · บทที่ 5 ความล้มเหลวและการเฝ้าระวัง",
+    toc: [
+      "บทที่ 1 เริ่มจากระบบหนึ่งเครื่องบนกระดานดำ",
+      "บทที่ 2 แยกส่วนหน้า ส่วนหลัง และ API",
+      "บทที่ 3 แคชและคิวเพื่อรับมือคนเยอะ",
+      "บทที่ 4 ฐานข้อมูล การทำสำเนา และการแบ่งข้อมูล",
+      "บทที่ 5 ออกแบบให้ทนต่อความล้มเหลว",
+      "บทส่งท้าย วิธีเล่าเรื่องสถาปัตยกรรมในการสัมภาษณ์",
+    ],
+    chapters: [
+      {
+        title: "บทที่ 1 เริ่มจากระบบหนึ่งเครื่องบนกระดานดำ",
+        content: "ก่อนจะพูดถึงระบบขนาดใหญ่ ลองเริ่มจากเว็บแอปง่าย ๆ ที่มีผู้ใช้ไม่กี่คนก่อน: เบราว์เซอร์ส่งคำขอไปยังเซิร์ฟเวอร์ เซิร์ฟเวอร์ประมวลผลและอ่านหรือเขียนข้อมูลในฐานข้อมูล แล้วส่งคำตอบกลับมา เมื่อมีคนใช้มากขึ้น จุดแรกที่มักตึงคือเซิร์ฟเวอร์และฐานข้อมูล จึงต้องรู้ว่าคอขวดอยู่ตรงไหนก่อนเพิ่มอุปกรณ์\n\nการวาดภาพรวมก่อนลงรายละเอียดช่วยให้เห็นความสัมพันธ์ของส่วนต่าง ๆ เช่น ผู้ใช้ เซิร์ฟเวอร์แอปพลิเคชัน ฐานข้อมูล และบริการภายนอก เมื่อวาดเสร็จให้ทำเครื่องหมายจุดที่ข้อมูลไหลผ่านบ่อยที่สุด นั่นคือจุดที่ควรพิจารณาแคชหรือเพิ่มกำลังประมวลผล\n\nแบบฝึกหัดท้ายบท: วาดระบบลงทะเบียนเรียนง่าย ๆ ตั้งแต่หน้าจอจนถึงฐานข้อมูล แล้วระบุจุดที่คิดว่าจะช้าที่สุดเมื่อมีนักเรียน 10,000 คนเข้าพร้อมกัน",
+      },
+      {
+        title: "บทที่ 2 แยกส่วนหน้า ส่วนหลัง และ API",
+        content: "เมื่อระบบโตขึ้น การแยกส่วนหน้าที่แสดงผลออกจากส่วนหลังที่จัดการข้อมูลและกฎธุรกิจทำให้ทีมพัฒนาและ deploy ได้อิสระต่อกัน ส่วนหน้าเรียกใช้ข้อมูลผ่าน API ซึ่งมีสัญญาที่ชัดเจนเรื่องรูปแบบข้อมูลและสถานะการตอบกลับ เมื่อสัญญาเปลี่ยนต้องสื่อสารให้ทุกฝ่ายรู้\n\nAPI ที่ดีควรมีชื่อทรัพยากรที่อ่านง่าย ใช้เมธอดให้ตรงความหมาย และส่งรหัสสถานะที่ถูกต้อง เช่น 201 เมื่อสร้างสำเร็จ 400 เมื่อข้อมูลไม่ครบ 404 เมื่อไม่พบ และ 409 เมื่อเกิดความขัดแย้ง การออกแบบข้อผิดพลาดให้มีข้อความที่ช่วยให้ผู้เรียกแก้ไขได้จะลดเวลาดีบักอย่างมาก\n\nแบบฝึกหัดท้ายบท: ออกแบบ API สำหรับระบบจองห้องเรียน 3 เส้นทาง พร้อมระบุเมธอด รูปแบบคำขอ และรหัสสถานะที่อาจเกิดขึ้น",
+      },
+    ],
+  },
+  {
+    title: "สร้าง Personal Branding ให้เป็นที่จดจำ",
+    type: "guide",
+    seller_id: 2,
+    price: 240,
+    description: "คู่มือสร้างแบรนด์ส่วนตัวแบบจริงใจและยั่งยืน เริ่มจากการรู้จุดแข็งของคุณ กำหนดข้อความหลักที่อยากให้คนจดจำ เลือกช่องทางให้เหมาะกับเป้าหมาย และเล่าเรื่องผ่านผลงานอย่างสม่ำเสมอโดยไม่ต้องเสแสร้ง",
+    outline: "บทที่ 1 ค้นหาจุดแข็งและเรื่องเล่าของคุณ · บทที่ 2 ข้อความหลักหนึ่งประโยค · บทที่ 3 เลือกช่องทางและรูปแบบเนื้อหา · บทที่ 4 โปรไฟล์และพอร์ตโฟลิโอ · บทที่ 5 ความสม่ำเสมอและชื่อเสียง",
+    toc: [
+      "บทที่ 1 ค้นหาจุดแข็งและเรื่องเล่าที่เป็นคุณ",
+      "บทที่ 2 เขียนข้อความหลักให้คนจำได้ในหนึ่งประโยค",
+      "บทที่ 3 เลือกช่องทางและรูปแบบเนื้อหาให้เหมาะ",
+      "บทที่ 4 จัดโปรไฟล์และพอร์ตโฟลิโอให้น่าเชื่อถือ",
+      "บทที่ 5 สร้างความสม่ำเสมอโดยไม่หมดไฟ",
+      "ภาคผนวก ตารางวางแผนโพสต์ 4 สัปดาห์",
+    ],
+    chapters: [
+      {
+        title: "บทที่ 1 ค้นหาจุดแข็งและเรื่องเล่าที่เป็นคุณ",
+        content: "แบรนด์ส่วนตัวไม่ใช่การสร้างภาพคนอื่น แต่คือการทำให้คนเข้าใจว่าคุณเก่งอะไร ชอบแก้อะไร และทำงานอย่างไร ลองเขียนเหตุการณ์สามช่วงที่คุณรู้สึกภูมิใจหรือสนุกกับงานจนลืมเวลา แล้วมองหาความสามารถร่วมที่ซ่อนอยู่ เช่น การอธิบายเรื่องยากให้เข้าใจง่าย หรือการจัดระเบียบงานยุ่งให้เป็นระบบ\n\nจากนั้นลองถามคนใกล้ตัวสองสามคนว่าพวกเขามักขอความช่วยเหลือจากคุณเรื่องอะไร คำตอบมักตรงกับจุดแข็งที่คุณมองข้ามเพราะคุ้นเคยจนคิดว่าใครก็ทำได้\n\nแบบฝึกหัดท้ายบท: เขียนแผนที่จุดแข็ง 3 ข้อ พร้อมหลักฐานผลงานหรือเรื่องเล่าสั้น ๆ อย่างละ 1 ตัวอย่าง",
+      },
+      {
+        title: "บทที่ 2 เขียนข้อความหลักให้คนจำได้ในหนึ่งประโยค",
+        content: "ข้อความหลักหรือ positioning statement ช่วยให้คนอื่นเล่าต่อเกี่ยวกับคุณได้ง่าย ลองใช้โครงร่าง: ฉันช่วย [กลุ่มเป้าหมาย] ให้ [ผลลัพธ์ที่ต้องการ] ด้วย [วิธีหรือจุดแข็งเฉพาะตัว] เช่น ฉันช่วยนักเรียนมัธยมเขียนสรุปวิชาวิทยาศาสตร์ให้เข้าใจง่ายด้วยภาพและเรื่องเล่า\n\nข้อความหลักไม่ต้องเป็นสโลแกนสวยหรู แต่ต้องจริงและตรวจสอบได้จากผลงานของคุณ เมื่อได้ประโยคแล้ว ให้นำไปใช้ให้สอดคล้องกันในโปรไฟล์ ประวัติย่อ และคำบรรยายผลงาน เพื่อให้คนเห็นภาพเดียวกันทุกครั้งที่เจอคุณ\n\nแบบฝึกหัดท้ายบท: ร่างข้อความหลัก 3 แบบ แล้วเลือกหนึ่งแบบที่คุณกล้าพูดแนะนำตัวเองจริง ๆ",
+      },
+    ],
+  },
+  {
+    title: "นิสัยสุขภาพดี 21 วัน ทำได้จริงไม่ต้องฝืน",
+    type: "guide",
+    seller_id: 2,
+    price: 150,
+    description: "แผนฝึกนิสัยสุขภาพดีแบบทีละก้าวสำหรับคนไม่มีเวลาออกกำลังกายมาก เริ่มจากการนอน การดื่มน้ำ การขยับตัว และการกินที่สมดุล พร้อมตาราง 21 วันที่ปรับตามชีวิตจริงและวิธีเริ่มใหม่เมื่อหลุด streaks โดยไม่รู้สึกผิด",
+    outline: "วันที่ 1-7 ตั้งฐานการนอนและน้ำ · วันที่ 8-14 ขยับตัววันละ 10 นาที · วันที่ 15-21 กินสมดุลและจัดการความเครียด · บทส่งท้าย ทำต่อเนื่องแบบไม่ burned out",
+    toc: [
+      "บทนำ เริ่มจากนิสัยเดียวที่เล็กที่สุด",
+      "สัปดาห์ที่ 1 นอนเป็นเวลาและดื่มน้ำให้พอ",
+      "สัปดาห์ที่ 2 ขยับร่างกายวันละ 10 นาที",
+      "สัปดาห์ที่ 3 อาหารสมดุลและพักสายตา",
+      "บทส่งท้าย เมื่อหลุด streak ให้เริ่มอย่างไร",
+      "ภาคผนวก ตารางติดตาม 21 วัน",
+    ],
+    chapters: [
+      {
+        title: "สัปดาห์ที่ 1 นอนเป็นเวลาและดื่มน้ำให้พอ",
+        content: "พลังงานที่ดีเริ่มจากสองเรื่องง่าย ๆ ที่ไม่ต้องใช้อุปกรณ์: การนอนให้เป็นเวลาและดื่มน้ำให้พอ ในสัปดาห์แรกไม่ต้องเปลี่ยนทุกอย่างพร้อมกัน ให้เลือกเวลาเข้านอนที่ทำได้จริงแม้วันยุ่ง แล้วพยายามตื่นเวลาเดียวกันทุกวัน รวมถึงวันหยุดด้วยต่างกันไม่เกินหนึ่งชั่วโมง\n\nสำหรับการดื่มน้ำ ให้วางขวดน้ำไว้บนโต๊ะเรียนหรือโต๊ะทำงาน และตั้งกฎง่าย ๆ ว่าดื่มหนึ่งแก้วทุกครั้งที่ลุกหรือหลังมื้ออาหาร หากดื่มน้อยเพราะไม่รู้สึกกระหาย ให้ใช้สัญญาณเตือนในโทรศัพท์วันละสองครั้งก่อน\n\nแบบฝึกหัดท้ายบท: บันทึกเวลาเข้านอนและจำนวนแก้วน้ำ 7 วัน โดยไม่ต้องตัดสินตัวเอง แค่สังเกตและปรับทีละอย่าง",
+      },
+      {
+        title: "สัปดาห์ที่ 2 ขยับร่างกายวันละ 10 นาที",
+        content: "การออกกำลังกายไม่จำเป็นต้องเริ่มที่หนึ่งชั่วโมงในฟิตเนส การขยับตัว 10 นาทีทุกวัน فقطพอที่จะทำให้ร่างกายคุ้นเคยกับการเคลื่อนไหวและสร้างโมเมนตัม เลือกกิจกรรมที่สนุกหรือทำได้ทันที เช่น เดินเร็ว ยืดกล้ามเนื้อ เต้นตามเพลง หรือขึ้นบันไดแทนลิฟต์\n\nถ้าวันไหนเวลาน้อย ให้ใช้กฎสองนาที: เริ่มแค่สองนาทีก่อน เช่น ใส่รองเท้าแล้วเดินรอบบ้านหนึ่งรอบ เมื่อเริ่มแล้วมักทำต่อได้ง่ายกว่าที่คิด บันทึกแค่เครื่องหมายถูกในตาราง ไม่ต้องวัดระยะทางหรือแคลอรี่ในช่วงแรก\n\nแบบฝึกหัดท้ายบท: เลือกการขยับตัว 2 แบบที่ทำได้ในห้องหรือใกล้บ้าน แล้วทำอย่างน้อยวันละ 10 นาทีครบ 7 วัน",
+      },
+    ],
+  },
+  {
+    title: "Creative Writing Lab: เขียนให้คนอยากอ่านจนจบ",
+    type: "ebook",
+    seller_id: 2,
+    price: 210,
+    description: "ห้องปฏิบัติการเขียนสร้างสรรค์ที่พาคุณฝึกตั้งแต่การจับไอเดียให้เป็นเรื่อง การสร้างตัวละครที่มีแรงจูงใจ การเปิดเรื่องที่ดึงคนอ่าน ไปจนถึงการขัดเกลาประโยคและการแก้ร่างอย่างมีวิธี เหมาะกับทั้งเรื่องสั้น บทความ และเนื้อหาออนไลน์",
+    outline: "บทที่ 1 เมล็ดเรื่องและคำถามนำ · บทที่ 2 ตัวละครที่อยากได้อะไร · บทที่ 3 เปิดเรื่องและจังหวะ · บทที่ 4 บทสนทนาที่มีชีวิต · บทที่ 5 ขัดเกลาและแก้ร่าง",
+    toc: [
+      "บทที่ 1 เมล็ดเรื่องและคำถามนำที่ทำให้อยากเขียน",
+      "บทที่ 2 สร้างตัวละครที่มีความต้องการชัดเจน",
+      "บทที่ 3 เปิดเรื่องให้คนอยากอ่านบรรทัดถัดไป",
+      "บทที่ 4 เขียนบทสนทนาให้เหมือนคนพูดจริง",
+      "บทที่ 5 ขัดเกลาประโยคและแก้ว่างอย่างมีเป้าหมาย",
+      "ภาคผนวก แบบฝึกเขียน 10 นาที 15 ชุด",
+    ],
+    chapters: [
+      {
+        title: "บทที่ 1 เมล็ดเรื่องและคำถามนำที่ทำให้อยากเขียน",
+        content: "เรื่องที่ดีมักเริ่มจากเมล็ดเล็ก ๆ หนึ่งอย่าง ไม่ว่าจะเป็นภาพหนึ่งภาพ ความกลัวหนึ่งอย่าง หรือคำถามที่ยังไม่มีคำตอบ ลองเขียนเมล็ดเรื่องออกมาห้าประโยคโดยไม่ต้องตัดสินว่าดีหรือไม่ แล้วเลือกหนึ่งประโยคที่ทำให้คุณอยากรู้ว่าต่อไปจะเกิดอะไรขึ้น\n\nเปลี่ยนเมล็ดเรื่องให้เป็นคำถามนำ เช่น ตัวละครจะทำอย่างไรเมื่อพบว่าความลับที่เก็บไว้กำลังจะถูกเปิดเผย คำถามนำช่วยให้คุณรู้ว่าฉากนั้นต้องเคลื่อนเรื่องไปทางไหน และช่วยให้คนอ่านอยากตามไปหาคำตอบด้วย\n\nแบบฝึกหัดท้ายบท: เขียนเมล็ดเรื่อง 5 แบบ และคำถามนำของแต่ละเรื่องในหนึ่งประโยค",
+      },
+      {
+        title: "บทที่ 2 สร้างตัวละครที่มีความต้องการชัดเจน",
+        content: "คนอ่านมักผูกพันกับตัวละครที่อยากได้บางสิ่งและมีอุปสรรคขวางอยู่ ลองตอบคำถามสามข้อเกี่ยวกับตัวละครของคุณ: เขาอยากได้อะไร เขาจะทำอย่างไรเพื่อให้ได้สิ่งนั้น และอะไรที่ทำให้เขายังไม่กล้าหรือทำไม่ได้ คำตอบเหล่านี้จะกลายเป็นแรงขับของเรื่องโดยอัตโนมัติ\n\nรายละเอียดเล็ก ๆ เช่น วิธีพูด ข้าวของที่พกติดตัว หรือนิสัยเวลากังวล ทำให้ตัวละครดูมีชีวิตมากกว่าประวัติยาว ๆ ลองเลือกหนึ่งรายละเอียดที่ขัดกับภาพจำเดิมของตัวละคร เพื่อให้เขาดูเป็นคนจริงที่มีความขัดแย้งในตัวเอง\n\nแบบฝึกหัดท้ายบท: เขียนแนะนำตัวละครหนึ่งคนความยาว 150 คำ โดยระบุความต้องการ ความกลัว และรายละเอียดเฉพาะตัวหนึ่งอย่าง",
+      },
+    ],
+  },
+  {
+    title: "Negotiation Guide: เจรจาแบบชนะทั้งสองฝ่าย",
+    type: "guide",
+    seller_id: 1,
+    price: 360,
+    description: "คู่มือเจรจาต่อรองที่ใช้ได้ทั้งขอส่วนลด คุยเรื่องเงินเดือน จัดการความขัดแย้งในทีม และตกลงงานกับลูกค้า เรียนรู้การเตรียมทางเลือก BATNA การถามเพื่อเข้าใจความต้องการอีกฝ่าย และการหาข้อตกลงที่ทั้งสองฝ่ายรู้สึกว่าคุ้ม",
+    outline: "บทที่ 1 เตรียมตัวก่อนเปิดปาก · บทที่ 2 แยกคนออกจากปัญหา · บทที่ 3 ถามและฟังให้เห็นความต้องการ · บทที่ 4 สร้างทางเลือกและเกณฑ์ร่วม · บทที่ 5 ปิดข้อตกลงและรักษาความสัมพันธ์",
+    toc: [
+      "บทที่ 1 เตรียมตัวก่อนเปิดปากเจรจา",
+      "บทที่ 2 แยกคนออกจากปัญหาและรักษาความสัมพันธ์",
+      "บทที่ 3 ถามและฟังให้เห็นความต้องการจริง",
+      "บทที่ 4 สร้างทางเลือกและใช้เกณฑ์ที่เป็นธรรม",
+      "บทที่ 5 ปิดข้อตกลงและทบทวนหลังการเจรจา",
+      "ภาคผนวก สคริปต์เจรจา 6 สถานการณ์",
+    ],
+    chapters: [
+      {
+        title: "บทที่ 1 เตรียมตัวก่อนเปิดปากเจรจา",
+        content: "การเจรจาที่ดีเริ่มก่อนการนั่งโต๊ะ เตรียมสามสิ่งให้ชัด: สิ่งที่คุณอยากได้ เป้าหมายขั้นต่ำที่ยังยอมรับได้ และทางเลือกที่ดีที่สุดถ้าต่อรองไม่สำเร็จหรือ BATNA เมื่อคุณรู้ทางเลือกของตัวเอง ความกังวลจะลดลงและคุณจะถามคำถามได้มั่นใจขึ้น\n\nจากนั้นลองคิดถึงความต้องการและแรงกดดันของอีกฝ่ายอย่างจริงใจ เช่น เขาอาจมีงบจำกัดหรือเวลาส่งงานที่แน่นอน การเข้าใจข้อจำกัดของเขาไม่ได้หมายถึงยอมแพ้ แต่ช่วยให้คุณเสนอทางออกที่ตอบโจทย์ทั้งสองฝ่ายได้ตรงจุดกว่า\n\nแบบฝึกหัดท้ายบท: เขียนเป้าหมาย ขั้นต่ำ และ BATNA ของการเจรจาหนึ่งเรื่องที่คุณกำลังจะทำ พร้อมสมมติความต้องการของอีกฝ่าย 2 ข้อ",
+      },
+      {
+        title: "บทที่ 2 แยกคนออกจากปัญหาและรักษาความสัมพันธ์",
+        content: "เมื่อรู้สึกว่าอีกฝ่ายปฏิเสธข้อเสนอ เรามักตีความว่าเขาปฏิเสธเรา ทำให้การสนทนาตึงเครียดง่ายขึ้น วิธีลดแรงปะทะคือพูดถึงปัญหาและผลกระทบแทนการตำหนิตัวบุคคล เช่น บอกว่างบประมาณส่วนนี้จำกัดทำให้ต้องหาทางเลือกอื่น ดีกว่าพูดว่าคุณตั้งราคาแพงเกินไป\n\nใช้ประโยคที่เชิญให้อีกฝ่ายเล่ามุมมอง เช่น ช่วยเล่าให้ฟังหน่อยว่าทางฝ่ายคุณมีข้อจำกัดอะไรบ้าง แล้วสรุปสิ่งที่ได้ยินกลับไปก่อนเสนอทางออก เมื่อเขารู้สึกว่าถูกฟัง การหาข้อตกลงจะง่ายขึ้นมาก\n\nแบบฝึกหัดท้ายบท: เขียนประโยคเปิดการเจรจา 3 แบบที่เน้นปัญหาและเชิญให้อีกฝ่ายเล่ามุมมอง โดยไม่กล่าวโทษใคร",
+      },
+    ],
+  },
+].map((item) => ({
+  ...item,
+  table_of_contents: JSON.stringify(item.toc),
+  sample_chapters: JSON.stringify(item.chapters),
+  license_options: "personal,educational,commercial,extended",
+}));
+const THEMES = ["default", "nebula", "aurora", "sunset", "ocean"];
+const PROFILE_THEMES = ["default", "aurora", "sunset", "ocean"];
+const PROFILE_VISIBILITIES = ["public", "members_only", "private"];
+const AVATAR_PRESET_IDS = ["nova", "comet", "orbit", "luna", "pulse", "ember", "tide", "leaf"];
+function normalizeProfileTheme(raw) {
+  const t = String(raw || "").trim().toLowerCase();
+  if (!t || t === "nebula" || !PROFILE_THEMES.includes(t)) return "default";
+  return t;
+}
 const POST_TYPES = ["general", "flex", "discussion", "question", "article", "poll", "photo", "video", "idea", "review", "challenge"];
 const POST_CATEGORIES = [...SKILL_DOMAINS];
 const GROUP_VISIBILITIES = ["public", "private"];
@@ -435,6 +658,9 @@ const SCHEMA = [
     outline TEXT DEFAULT '',
     price INTEGER NOT NULL,
     status TEXT DEFAULT 'active',
+    table_of_contents TEXT DEFAULT '',
+    sample_chapters TEXT DEFAULT '',
+    license_options TEXT DEFAULT 'personal,educational,commercial,extended',
     created_at TEXT DEFAULT (datetime('now'))
   )`,
   `CREATE TABLE IF NOT EXISTS purchases (
@@ -443,6 +669,7 @@ const SCHEMA = [
     buyer_id INTEGER NOT NULL,
     license_type TEXT NOT NULL,
     price_paid INTEGER NOT NULL,
+    idempotency_key TEXT,
     created_at TEXT DEFAULT (datetime('now'))
   )`,
   `CREATE TABLE IF NOT EXISTS reviews (
@@ -712,6 +939,47 @@ async function ensureSeedPosts() {
   await env.DB.prepare("UPDATE groups SET domain = 'technology', visibility = 'public' WHERE id = 2 AND name = 'กิลด์โค้ดเดอร์'").run();
 }
 
+// Seed 8 คู่มือ/อีบุ๊กตัวอย่างในมาร์เก็ตเพลส (idempotent ทั้งฐานใหม่และฐานเดิม)
+async function ensureSeedMarket() {
+  for (const item of DEMO_MARKET_ITEMS) {
+    const found = await env.DB.prepare("SELECT id FROM products WHERE title = ? LIMIT 1")
+      .bind(item.title).first();
+    if (found) {
+      await env.DB.prepare(
+        `UPDATE products SET seller_id = ?, type = ?, description = ?, outline = ?, price = ?,
+         status = 'active', table_of_contents = ?, sample_chapters = ?, license_options = ?
+         WHERE id = ?`
+      ).bind(
+        item.seller_id, item.type, item.description, item.outline, item.price,
+        item.table_of_contents, item.sample_chapters, item.license_options, found.id
+      ).run();
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO products (seller_id, title, type, description, outline, price, status,
+         table_of_contents, sample_chapters, license_options, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, datetime('now'))`
+      ).bind(
+        item.seller_id, item.title, item.type, item.description, item.outline, item.price,
+        item.table_of_contents, item.sample_chapters, item.license_options
+      ).run();
+    }
+  }
+  // เติมเนื้อหาตัวอย่างให้สินค้าเดิม (ถ้ายังว่าง) และ idempotency_key ของการซื้อเดิม
+  try {
+    await env.DB.prepare(
+      "UPDATE products SET table_of_contents = outline WHERE (table_of_contents IS NULL OR table_of_contents = '') AND outline <> ''"
+    ).run();
+    await env.DB.prepare(
+      "UPDATE products SET sample_chapters = description WHERE (sample_chapters IS NULL OR sample_chapters = '') AND description <> ''"
+    ).run();
+    await env.DB.prepare(
+      `UPDATE OR IGNORE purchases
+       SET idempotency_key = 'market:purchase:' || product_id || ':' || license_type || ':user:' || buyer_id
+       WHERE idempotency_key IS NULL OR idempotency_key = ''`
+    ).run();
+  } catch (err) {}
+}
+
 // นิยามรางวัลทั้งหมด (achievement / title / badge) — รันทุกครั้งแบบ idempotent
 const REWARD_DEFS = [
   ["first_quest", "achievement", "ภารกิจแรกสำเร็จ", "ทำเควสผ่านเป็นครั้งแรก", "", 50],
@@ -770,6 +1038,12 @@ const MIGRATIONS = [
   "ALTER TABLE posts ADD COLUMN group_id INTEGER",
   "ALTER TABLE groups ADD COLUMN domain TEXT DEFAULT 'life'",
   "ALTER TABLE groups ADD COLUMN visibility TEXT DEFAULT 'public'",
+  // คอลัมน์ใหม่สำหรับมาร์เก็ตเพลส: เนื้อหาตัวอย่าง + ตัวเลือกสัญญา + idempotency ของการซื้อ
+  "ALTER TABLE products ADD COLUMN table_of_contents TEXT DEFAULT ''",
+  "ALTER TABLE products ADD COLUMN sample_chapters TEXT DEFAULT ''",
+  "ALTER TABLE products ADD COLUMN license_options TEXT DEFAULT 'personal,educational,commercial,extended'",
+  "ALTER TABLE purchases ADD COLUMN idempotency_key TEXT",
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_purchases_idempotency ON purchases (idempotency_key)",
 ];
 
 // การย้ายข้อมูลเดิม (run ทุกครั้งแบบ idempotent — ใช้ INSERT OR IGNORE / UPDATE แบบไม่ทับของใหม่)
@@ -884,6 +1158,7 @@ function ready() {
       await seed();
       await ensureSeedQuests();
       await ensureSeedPosts();
+      await ensureSeedMarket();
       await backfill();
     })();
   }
@@ -1262,6 +1537,186 @@ app.get("/api/me", requireAuth, async (req, res) => {
   });
 });
 
+// โปรไฟล์ส่วนตัว (owner-only) — ใช้ในหน้า #/profile เท่านั้น ไม่ใช่ endpoint สาธารณะ
+app.get("/api/profile", requireAuth, async (req, res) => {
+  const profile = await env.DB.prepare(
+    "SELECT display_name, username, active_title_id, avatar_url, visibility, bio, world_theme FROM profiles WHERE user_id = ?"
+  ).bind(req.user.id).first();
+  const ident = await env.DB.prepare(
+    "SELECT verification_status, verified_at FROM user_identities WHERE user_id = ?"
+  ).bind(req.user.id).first();
+  const titles = await env.DB.prepare(
+    `SELECT rc.id, rc.name, rc.description, ur.unlocked_at
+     FROM user_rewards ur JOIN rewards_catalog rc ON rc.id = ur.reward_id
+     WHERE ur.user_id = ? AND rc.reward_type = 'title'
+     ORDER BY ur.unlocked_at DESC, rc.id`
+  ).bind(req.user.id).all();
+  res.json({
+    profile: {
+      display_name: (profile && (profile.display_name || profile.username)) || req.user.display_name || req.user.username,
+      username: (profile && profile.username) || req.user.username,
+      bio: (profile && profile.bio) || req.user.bio || "",
+      avatar_url: (profile && profile.avatar_url) || "",
+      visibility: (profile && profile.visibility) || "public",
+      world_theme: normalizeProfileTheme((profile && profile.world_theme) || req.user.world_theme),
+      active_title_id: (profile && profile.active_title_id) || null,
+    },
+    titles: titles.results,
+    account: {
+      email: req.user.email || "",
+      role: req.user.role,
+      verification_status: (ident && ident.verification_status) || "unverified",
+      verified_at: (ident && ident.verified_at) || null,
+      generation: genOf(ageFrom(req.user.birthdate)),
+      created_at: req.user.created_at,
+      level: req.user.level,
+      exp: req.user.exp,
+      xen: await getXenBalance(req.user.id),
+      security: {
+        password_configured: !!req.user.password_hash,
+        account_status: req.user.status || "active",
+      },
+    },
+  });
+});
+
+// แก้ไขโปรไฟล์ตัวละคร — อนุญาตเฉพาะ field สาธารณะที่ระบุด้านล่าง
+// ห้ามแก้ EXP / level / XEN / verification_status / role จาก endpoint นี้เด็ดขาด
+app.put("/api/profile", requireAuth, async (req, res) => {
+  const body = req.body || {};
+  const current = await env.DB.prepare(
+    "SELECT display_name, username, active_title_id, avatar_url, visibility, bio, world_theme FROM profiles WHERE user_id = ?"
+  ).bind(req.user.id).first();
+  const base = current || {
+    display_name: req.user.display_name || req.user.username,
+    username: req.user.username,
+    active_title_id: null,
+    avatar_url: "",
+    visibility: "public",
+    bio: req.user.bio || "",
+    world_theme: req.user.world_theme || "nebula",
+  };
+
+  const displayName = body.display_name !== undefined
+    ? String(body.display_name).trim()
+    : String(base.display_name || req.user.display_name || req.user.username).trim();
+  if (displayName.length < 1 || displayName.length > 32) {
+    return res.status(400).json({ error: "ชื่อที่แสดงต้องมี 1-32 ตัวอักษร" });
+  }
+
+  const username = body.username !== undefined
+    ? String(body.username).trim()
+    : String(base.username || req.user.username).trim();
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+    return res.status(400).json({ error: "ชื่อผู้ใช้ต้องเป็น a-z, 0-9 หรือ _ ความยาว 3-20 ตัว" });
+  }
+  if (username !== req.user.username) {
+    const taken = await env.DB.prepare("SELECT id FROM users WHERE username = ? AND id <> ?")
+      .bind(username, req.user.id).first();
+    if (taken) return res.status(409).json({ error: "ชื่อผู้ใช้นี้ถูกใช้งานแล้ว" });
+  }
+
+  const bio = body.bio !== undefined ? String(body.bio) : String(base.bio || "");
+  if (Array.from(bio).length > 160) {
+    return res.status(400).json({ error: "แนะนำตัวต้องไม่เกิน 160 ตัวอักษร" });
+  }
+
+  const visibility = body.visibility !== undefined
+    ? String(body.visibility).trim()
+    : String(base.visibility || "public");
+  if (!PROFILE_VISIBILITIES.includes(visibility)) {
+    return res.status(400).json({ error: "ตัวเลือกการมองเห็นไม่ถูกต้อง" });
+  }
+
+  const worldTheme = normalizeProfileTheme(body.world_theme !== undefined ? body.world_theme : base.world_theme);
+
+  let avatar = String(base.avatar_url || "");
+  if (body.avatar_url !== undefined) {
+    avatar = String(body.avatar_url || "").trim();
+    if (avatar) {
+      if (avatar.startsWith("preset:")) {
+        const presetId = avatar.slice(7);
+        if (!AVATAR_PRESET_IDS.includes(presetId)) {
+          return res.status(400).json({ error: "ไม่พบอวาตาร์ preset ที่เลือก" });
+        }
+      } else if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(avatar)) {
+        if (avatar.length > 800000) {
+          return res.status(400).json({ error: "รูปอวาตาร์ใหญ่เกินไป กรุณาเลือกรูปที่เล็กลง" });
+        }
+      } else if (/^https?:\/\//i.test(avatar)) {
+        if (avatar.length > 500) {
+          return res.status(400).json({ error: "ลิงก์รูปอวาตาร์ยาวเกินไป" });
+        }
+      } else {
+        return res.status(400).json({ error: "รูปแบบอวาตาร์ไม่ถูกต้อง" });
+      }
+    }
+  }
+
+  let activeTitleId = base.active_title_id || null;
+  if (body.active_title_id !== undefined) {
+    if (body.active_title_id === null || body.active_title_id === "") {
+      activeTitleId = null;
+    } else {
+      const candidate = parseInt(body.active_title_id, 10);
+      if (!Number.isInteger(candidate)) {
+        return res.status(400).json({ error: "ยศที่เลือกไม่ถูกต้อง" });
+      }
+      const owned = await env.DB.prepare(
+        `SELECT rc.id FROM user_rewards ur JOIN rewards_catalog rc ON rc.id = ur.reward_id
+         WHERE ur.user_id = ? AND rc.reward_type = 'title' AND rc.id = ?`
+      ).bind(req.user.id, candidate).first();
+      if (!owned) return res.status(400).json({ error: "คุณยังไม่มียศนี้ (เลือกได้เฉพาะยศที่ปลดล็อกแล้ว)" });
+      activeTitleId = owned.id;
+    }
+  }
+
+  await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE users SET display_name = ?, username = ?, bio = ?, world_theme = ? WHERE id = ?"
+    ).bind(displayName, username, bio, worldTheme, req.user.id),
+    env.DB.prepare(
+      `INSERT INTO profiles (user_id, display_name, username, active_title_id, avatar_url, visibility, bio, world_theme, interests)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]')
+       ON CONFLICT(user_id) DO UPDATE SET
+         display_name = excluded.display_name,
+         username = excluded.username,
+         active_title_id = excluded.active_title_id,
+         avatar_url = excluded.avatar_url,
+         visibility = excluded.visibility,
+         bio = excluded.bio,
+         world_theme = excluded.world_theme`
+    ).bind(req.user.id, displayName, username, activeTitleId, avatar, visibility, bio, worldTheme),
+  ]);
+  await auditLog(req.user.id, "profile_updated", "user", req.user.id, {
+    changed: {
+      display_name: displayName !== String(base.display_name || ""),
+      username: username !== String(req.user.username || ""),
+      bio: bio !== String(base.bio || ""),
+      avatar_url: avatar !== String(base.avatar_url || ""),
+      visibility: visibility !== String(base.visibility || "public"),
+      world_theme: worldTheme !== normalizeProfileTheme(base.world_theme),
+      active_title_id: activeTitleId !== (base.active_title_id || null),
+    },
+    visibility,
+    world_theme: worldTheme,
+  });
+  const updated = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(req.user.id).first();
+  res.json({
+    ok: true,
+    user: await shapeUser(updated),
+    profile: {
+      display_name: displayName,
+      username,
+      bio,
+      avatar_url: avatar,
+      visibility,
+      world_theme: worldTheme,
+      active_title_id: activeTitleId,
+    },
+  });
+});
+
 // รายละเอียดมิติความก้าวหน้า (การ์ด 4 ใบบนแดชบอร์ด)
 app.get("/api/me/progress", requireAuth, async (req, res) => {
   const dims = await dimensionSummary(req.user.id);
@@ -1324,8 +1779,28 @@ app.get("/api/profiles/:username", requireAuth, async (req, res) => {
       .bind(profile.active_title_id).first();
   }
   const verified = await isVerifiedUser(u.id);
-  const skills = await env.DB.prepare("SELECT COUNT(*) c FROM user_skills WHERE user_id = ?")
+  const skillCount = await env.DB.prepare("SELECT COUNT(*) c FROM user_skills WHERE user_id = ?")
     .bind(u.id).first();
+  const topSkills = await env.DB.prepare(
+    `SELECT s.name, s.category, s.tier, us.unlocked_at
+     FROM user_skills us JOIN skills s ON s.id = us.skill_id
+     WHERE us.user_id = ? ORDER BY s.tier DESC, us.unlocked_at DESC LIMIT 3`
+  ).bind(u.id).all();
+  const badges = await env.DB.prepare(
+    `SELECT rc.name, rc.icon_url, rc.description, ur.unlocked_at
+     FROM user_rewards ur JOIN rewards_catalog rc ON rc.id = ur.reward_id
+     WHERE ur.user_id = ? AND rc.reward_type = 'badge'
+     ORDER BY ur.unlocked_at DESC, rc.id LIMIT 6`
+  ).bind(u.id).all();
+  const achievements = await env.DB.prepare(
+    `SELECT rc.name, rc.description, ur.unlocked_at
+     FROM user_rewards ur JOIN rewards_catalog rc ON rc.id = ur.reward_id
+     WHERE ur.user_id = ? AND rc.reward_type = 'achievement'
+     ORDER BY ur.unlocked_at DESC, rc.id LIMIT 6`
+  ).bind(u.id).all();
+  const completed = await env.DB.prepare(
+    "SELECT COUNT(*) c FROM quest_submissions WHERE user_id = ? AND status = 'approved'"
+  ).bind(u.id).first();
   const rewards = await rewardsSummary(u.id);
   res.json({
     username: u.username,
@@ -1335,7 +1810,11 @@ app.get("/api/profiles/:username", requireAuth, async (req, res) => {
     level: u.level,
     active_title: activeTitle ? activeTitle.name : null,
     verified,
-    unlocked_skills: skills.c,
+    unlocked_skills: skillCount.c,
+    top_skills: topSkills.results,
+    badges: badges.results,
+    achievements: achievements.results,
+    completed_quests: completed.c,
     rewards,
     created_at: u.created_at,
   });
@@ -2518,9 +2997,10 @@ app.get("/api/products", requireAuth, async (req, res) => {
   let sql = `SELECT p.*, u.display_name seller_name, u.username seller_username, u.level seller_level,
     (SELECT ROUND(AVG(rating), 1) FROM reviews r WHERE r.product_id = p.id) rating,
     (SELECT COUNT(*) FROM reviews r WHERE r.product_id = p.id) reviews,
-    (SELECT COUNT(*) FROM purchases x WHERE x.product_id = p.id) sold
+    (SELECT COUNT(*) FROM purchases x WHERE x.product_id = p.id) sold,
+    (SELECT GROUP_CONCAT(DISTINCT x.license_type) FROM purchases x WHERE x.product_id = p.id AND x.buyer_id = ?) owned_licenses
   FROM products p JOIN users u ON u.id = p.seller_id WHERE p.status = 'active'`;
-  const binds = [];
+  const binds = [req.user.id];
   if (q) {
     sql += " AND p.title LIKE ?";
     binds.push(`%${q}%`);
@@ -2585,9 +3065,25 @@ app.get("/api/products/mine", requireAuth, async (req, res) => {
 
 app.get("/api/purchases", requireAuth, async (req, res) => {
   const rows = await env.DB.prepare(
-    `SELECT x.*, p.title, p.type, p.status, u.display_name seller_name FROM purchases x
-    JOIN products p ON p.id = x.product_id JOIN users u ON u.id = p.seller_id
-    WHERE x.buyer_id = ? ORDER BY x.id DESC`
+    `SELECT x.*, p.title, p.type, p.status, p.description, p.outline, p.price,
+       p.table_of_contents, p.sample_chapters, p.license_options, u.display_name seller_name
+     FROM purchases x
+     JOIN products p ON p.id = x.product_id JOIN users u ON u.id = p.seller_id
+     WHERE x.buyer_id = ? ORDER BY x.id DESC`
+  ).bind(req.user.id).all();
+  res.json(rows.results);
+});
+
+app.get("/api/library", requireAuth, async (req, res) => {
+  const rows = await env.DB.prepare(
+    `SELECT x.id AS purchase_id, x.product_id, x.license_type, x.price_paid, x.idempotency_key, x.created_at,
+       p.title, p.type, p.description, p.outline, p.price, p.status,
+       p.table_of_contents, p.sample_chapters, p.license_options,
+       u.display_name seller_name
+     FROM purchases x
+     JOIN products p ON p.id = x.product_id
+     JOIN users u ON u.id = p.seller_id
+     WHERE x.buyer_id = ? ORDER BY x.id DESC`
   ).bind(req.user.id).all();
   res.json(rows.results);
 });
@@ -2625,42 +3121,92 @@ app.post("/api/products/:id/purchase", requireAuth, async (req, res) => {
   if (!(await isVerifiedUser(product.seller_id))) {
     return res.status(403).json({ error: "ผู้ขายรายนี้ยังไม่ผ่านการยืนยันตัวตน ระบบจึงไม่อนุญาตให้ทำธุรกรรม" });
   }
+  const suppliedKey = String((req.body || {}).idempotency_key || "").trim().slice(0, 120);
+  const idempotencyKey = suppliedKey || `market:purchase:${product.id}:${license}:user:${req.user.id}`;
+  const dup = await env.DB.prepare(
+    `SELECT 1 FROM purchases
+     WHERE (product_id = ? AND buyer_id = ? AND license_type = ?) OR idempotency_key = ? LIMIT 1`
+  ).bind(product.id, req.user.id, license, idempotencyKey).first();
+  if (dup) {
+    return res.status(409).json({
+      error: "คุณซื้อสินค้านี้ด้วยสัญญานี้ไปแล้ว (อยู่ในคลังของคุณแล้ว)",
+      code: "DUPLICATE_PURCHASE",
+      idempotency_key: idempotencyKey,
+    });
+  }
   const balance = await getXenBalance(req.user.id);
   if (balance < price) {
-    return res.status(400).json({ error: `XEN ไม่พอ ต้องใช้ ${price} XEN (มีอยู่ ${balance} XEN)` });
+    return res.status(400).json({
+      error: `XEN ไม่พอ ต้องใช้ ${price} XEN (มีอยู่ ${balance} XEN)`,
+      code: "INSUFFICIENT_XEN",
+      required: price,
+      balance,
+    });
   }
-  const dup = await env.DB.prepare(
-    "SELECT 1 FROM purchases WHERE product_id = ? AND buyer_id = ? AND license_type = ?"
-  ).bind(product.id, req.user.id, license).first();
-  if (dup) return res.status(409).json({ error: "คุณซื้อสินค้านี้ด้วยสัญญานี้ไปแล้ว" });
-  const result = await env.DB.prepare(
-    "INSERT INTO purchases (product_id, buyer_id, license_type, price_paid) VALUES (?, ?, ?, ?)"
-  ).bind(product.id, req.user.id, license, price).run();
-  const purchaseId = result.meta.last_row_id;
+  await ensureWallet(req.user.id);
+  await ensureWallet(product.seller_id);
   const now = nowSql();
+  const buyerLedgerKey = `xen:market_purchase:${product.id}:${license}:user:${req.user.id}`;
+  const sellerLedgerKey = `xen:market_sale:${product.id}:${license}:user:${req.user.id}`;
+  // D1 batch = ทรานแซกชันเดียว: ตัด XEN + เพิ่มเข้าคลัง (purchases) + ledger + audit สำเร็จหรือย้อนกลับทั้งหมด
   try {
     await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO xen_ledger_entries (user_id, amount, allowed_source, source_ref, idempotency_key, note, created_at) VALUES (?, ?, 'marketplace_purchase', ?, ?, ?, ?)"
-      ).bind(req.user.id, -price, String(purchaseId), KEYS.purchase(purchaseId, "buyer"), `ซื้อ: ${product.title} (${license})`, now),
       env.DB.prepare("UPDATE xen_wallets SET balance = balance - ?, updated_at = ? WHERE user_id = ?")
         .bind(price, now, req.user.id),
       env.DB.prepare(
-        "INSERT INTO xen_ledger_entries (user_id, amount, allowed_source, source_ref, idempotency_key, note, created_at) VALUES (?, ?, 'marketplace_sale', ?, ?, ?, ?)"
-      ).bind(product.seller_id, price, String(purchaseId), KEYS.purchase(purchaseId, "seller"), `ขาย: ${product.title} (${license})`, now),
+        "INSERT INTO purchases (product_id, buyer_id, license_type, price_paid, idempotency_key, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+      ).bind(product.id, req.user.id, license, price, idempotencyKey, now),
+      env.DB.prepare(
+        `INSERT INTO xen_ledger_entries (user_id, amount, allowed_source, source_ref, idempotency_key, note, created_at)
+         VALUES (?, ?, 'marketplace_purchase',
+           COALESCE((SELECT CAST(id AS TEXT) FROM purchases WHERE idempotency_key = ?), ''), ?, ?, ?)`
+      ).bind(req.user.id, -price, idempotencyKey, buyerLedgerKey, `ซื้อ: ${product.title} (${license})`, now),
+      env.DB.prepare(
+        `INSERT INTO xen_ledger_entries (user_id, amount, allowed_source, source_ref, idempotency_key, note, created_at)
+         VALUES (?, ?, 'marketplace_sale',
+           COALESCE((SELECT CAST(id AS TEXT) FROM purchases WHERE idempotency_key = ?), ''), ?, ?, ?)`
+      ).bind(product.seller_id, price, idempotencyKey, sellerLedgerKey, `ขาย: ${product.title} (${license})`, now),
       env.DB.prepare("UPDATE xen_wallets SET balance = balance + ?, updated_at = ? WHERE user_id = ?")
         .bind(price, now, product.seller_id),
       env.DB.prepare(
         "INSERT INTO audit_logs (actor_id, action, target_type, target_id, metadata_json) VALUES (?, 'xen.marketplace_purchase', 'product', ?, ?)"
-      ).bind(req.user.id, String(product.id), JSON.stringify({ purchase_id: purchaseId, price, license, buyer_id: req.user.id, seller_id: product.seller_id })),
+      ).bind(req.user.id, String(product.id), JSON.stringify({
+        idempotency_key: idempotencyKey,
+        price,
+        license,
+        buyer_id: req.user.id,
+        seller_id: product.seller_id,
+      })),
     ]);
   } catch (err) {
-    return res.status(400).json({ error: "XEN ไม่พอหรือธุรกรรมซ้ำ ลองอีกครั้ง" });
+    const msg = String((err && err.message) || "");
+    if (/UNIQUE constraint failed/i.test(msg)) {
+      return res.status(409).json({
+        error: "คุณซื้อสินค้านี้ด้วยสัญญานี้ไปแล้ว (อยู่ในคลังของคุณแล้ว)",
+        code: "DUPLICATE_PURCHASE",
+        idempotency_key: idempotencyKey,
+      });
+    }
+    if (/CHECK constraint failed/i.test(msg) || /balance/i.test(msg)) {
+      return res.status(400).json({
+        error: `XEN ไม่พอ ต้องใช้ ${price} XEN (มีอยู่ ${balance} XEN)`,
+        code: "INSUFFICIENT_XEN",
+        required: price,
+        balance,
+      });
+    }
+    return res.status(400).json({ error: "ซื้อไม่สำเร็จ ลองอีกครั้ง" });
   }
   await grantReward(req.user.id, "first_purchase");
   await grantReward(product.seller_id, "first_sale");
   await grantReward(product.seller_id, "badge_first_sale");
-  res.status(201).json({ ok: true, price_paid: price, license, balance: await getXenBalance(req.user.id) });
+  res.status(201).json({
+    ok: true,
+    price_paid: price,
+    license,
+    balance: await getXenBalance(req.user.id),
+    idempotency_key: idempotencyKey,
+  });
 });
 
 app.post("/api/products/:id/reviews", requireAuth, async (req, res) => {
@@ -2699,11 +3245,29 @@ app.get("/api/wallet", requireAuth, async (req, res) => {
   const sentToday = await env.DB.prepare(
     "SELECT COALESCE(SUM(-amount), 0) c FROM xen_ledger_entries WHERE user_id = ? AND allowed_source = 'p2p_transfer_out' AND substr(created_at, 1, 10) = date('now')"
   ).bind(req.user.id).first();
+  const library = await env.DB.prepare(
+    `SELECT x.id AS purchase_id, x.product_id, x.license_type, x.price_paid, x.idempotency_key, x.created_at,
+       p.title, p.type, p.description, p.outline, p.price, p.status,
+       p.table_of_contents, p.sample_chapters, p.license_options,
+       u.display_name seller_name
+     FROM purchases x
+     JOIN products p ON p.id = x.product_id
+     JOIN users u ON u.id = p.seller_id
+     WHERE x.buyer_id = ? ORDER BY x.id DESC`
+  ).bind(req.user.id).all();
+  const ledgerRows = ledger.results.map((e) => ({
+    ...e,
+    tx_id: e.id,
+    type: e.allowed_source,
+    source: e.source_ref || e.note || "",
+    timestamp: e.created_at,
+  }));
   res.json({
     currency: CURRENCY.code,
     balance: await getXenBalance(req.user.id),
     verified: await isVerifiedUser(req.user.id),
-    ledger: ledger.results,
+    ledger: ledgerRows,
+    library: library.results,
     monthly: {
       approved_this_month: approvedThisMonth.c,
       required: XEN_MONTHLY.min_quests,
