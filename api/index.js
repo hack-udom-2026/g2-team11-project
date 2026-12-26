@@ -19,7 +19,10 @@ import {
 } from "./config.js";
 
 const app = express();
-app.use(express.json());
+// อัปโหลดอวาตาร์เป็น data URL ได้ (ฝั่งหน้าเว็บจำกัดรูป 2MB) — ค่าเริ่มต้นของ express.json คือ 100KB
+// ซึ่งทำให้บันทึกโปรไฟล์ที่มีรูปใหญ่ขึ้นแล้วเด้ง 413/500 จึงตั้งขอบเขตให้พอดีกับที่ API รับจริง
+const JSON_BODY_LIMIT = "2mb";
+app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
 // routes here, all under /api/
 
@@ -761,13 +764,13 @@ async function seed() {
   const mintHash = await makePasswordHash("1234");
   const stmts = [
     env.DB.prepare(`INSERT INTO users (id, username, password_hash, email, status, display_name, bio, birthdate, role, world_theme, interests, exp, level, coins, skill_points, onboarded, created_at) VALUES
-      (1, 'admin', ?, NULL, 'active', 'แอดมินใหญ่', 'ผู้ดูแลระบบ LEVEL UP', '1990-05-10', 'admin', 'nebula', '[]', 120, 8, 0, 2, 1, datetime('now', '-400 days')),
+      (1, 'admin', ?, NULL, 'active', 'แอดมินใหญ่', 'ผู้ดูแลระบบ Amanah up', '1990-05-10', 'admin', 'nebula', '[]', 120, 8, 0, 2, 1, datetime('now', '-400 days')),
       (2, 'nat', ?, NULL, 'active', 'นภัส', 'นักอ่านตัวยง กำลังพิชิตต้นไม้สกิลชีวิต', '2008-03-12', 'user', 'aurora', '["academic","life","creative"]', 180, 6, 0, 1, 1, datetime('now', '-400 days')),
       (3, 'tonkla', ?, NULL, 'active', 'ต้นกล้า', 'สายเทคโนโลยี ฝึกโค้ดทุกวัน', '2003-11-02', 'user', 'nebula', '["technology","business"]', 60, 4, 0, 2, 1, datetime('now', '-30 days')),
       (4, 'mint', ?, NULL, 'active', 'มิ้นท์', 'มือใหม่หัดเล่น เป้าหมายปีนี้อ่าน 12 เล่ม', '2010-07-22', 'user', 'sunset', '["academic","social"]', 10, 3, 0, 1, 1, datetime('now', '-5 days'))`)
       .bind(adminHash, natHash, tonklaHash, mintHash),
     env.DB.prepare(`INSERT INTO profiles (user_id, display_name, username, active_title_id, avatar_url, visibility, bio, world_theme, interests) VALUES
-      (1, 'แอดมินใหญ่', 'admin', NULL, '', 'public', 'ผู้ดูแลระบบ LEVEL UP', 'nebula', '[]'),
+      (1, 'แอดมินใหญ่', 'admin', NULL, '', 'public', 'ผู้ดูแลระบบ Amanah up', 'nebula', '[]'),
       (2, 'นภัส', 'nat', NULL, '', 'public', 'นักอ่านตัวยง กำลังพิชิตต้นไม้สกิลชีวิต', 'aurora', '["academic","life","creative"]'),
       (3, 'ต้นกล้า', 'tonkla', NULL, '', 'public', 'สายเทคโนโลยี ฝึกโค้ดทุกวัน', 'nebula', '["technology","business"]'),
       (4, 'มิ้นท์', 'mint', NULL, '', 'public', 'มือใหม่หัดเล่น เป้าหมายปีนี้อ่าน 12 เล่ม', 'sunset', '["academic","social"]')`),
@@ -1393,7 +1396,7 @@ function evaluateProductAI(input, sellerLevel) {
 }
 
 app.get("/api/health", (req, res) => {
-  res.json({ ok: true, name: "LEVEL UP API" });
+  res.json({ ok: true, name: "Amanah up API" });
 });
 
 app.post("/api/auth/register", async (req, res) => {
@@ -3467,7 +3470,7 @@ async function companionReply(user, message) {
     const allGens = GENS.map((g) => `GEN ${g.gen} ${g.name} (อายุ ${g.min}-${g.max >= 120 ? "ไม่จำกัด" : g.max} ปี): ${g.label}`).join("\n");
     return {
       agent: "progression",
-      content: `ระบบพัฒนา 6 ชั่วอายุของ LEVEL UP:\n${allGens}\n${gen ? `ตอนนี้คุณอยู่ GEN ${gen.gen} (${gen.name}) — ระบบจะคัดเควสให้เหมาะกับช่วงวัยนี้อัตโนมัติ` : "กรอกวันเกิดในโปรไฟล์เพื่อให้ระบบแนะนำเควสตามช่วงพัฒนาของคุณ"}`,
+      content: `ระบบพัฒนา 6 ชั่วอายุของ Amanah up:\n${allGens}\n${gen ? `ตอนนี้คุณอยู่ GEN ${gen.gen} (${gen.name}) — ระบบจะคัดเควสให้เหมาะกับช่วงวัยนี้อัตโนมัติ` : "กรอกวันเกิดในโปรไฟล์เพื่อให้ระบบแนะนำเควสตามช่วงพัฒนาของคุณ"}`,
     };
   }
   if (/สกิล|ต้นไม้/.test(text)) {
@@ -3660,12 +3663,41 @@ app.use("/api", (req, res) => {
   res.status(404).json({ error: "ไม่พบ API นี้" });
 });
 
+function isDatabaseError(err) {
+  if (!err) return false;
+  const text = [err.name, err.message, err.cause && err.cause.name, err.cause && err.cause.message]
+    .filter(Boolean).join(" ");
+  return /\b(D1|SQLITE|no such table|no such column|constraint failed|database is locked)\b/i.test(text);
+}
+
 app.use((err, req, res, next) => {
-  if (err && err.type === "entity.parse.failed") {
+  const type = err && err.type;
+  if (type === "entity.parse.failed") {
     return res.status(400).json({ error: "รูปแบบ JSON ไม่ถูกต้อง" });
   }
-  console.error(err);
-  res.status(500).json({ error: "เกิดข้อผิดพลาดในเซิร์ฟเวอร์" });
+  if (type === "entity.too.large") {
+    return res.status(413).json({ error: "ข้อมูลที่ส่งมีขนาดใหญ่เกินไป (สูงสุด 2MB)" });
+  }
+  const status = Number((err && (err.status || err.statusCode)) || 500);
+  const dbError = isDatabaseError(err);
+  // log รายละเอียดจริงไว้ฝั่งเซิร์ฟเวอร์เท่านั้น (ไม่ log body เพราะอาจมีรหัสผ่าน/โทเคน)
+  console.error("[api-error]", JSON.stringify({
+    method: req.method,
+    path: req.originalUrl || req.url,
+    status,
+    name: (err && err.name) || null,
+    code: (err && err.code) || null,
+    message: (err && err.message) || String(err),
+    stack: status >= 500 && err && err.stack ? String(err.stack).split("\n").slice(0, 8).join("\n") : undefined,
+  }));
+  if (res.headersSent) return next(err);
+  const clientStatus = status >= 400 && status < 600 ? status : 500;
+  const message = clientStatus < 500
+    ? "คำขอไม่ถูกต้อง"
+    : dbError
+      ? "ฐานข้อมูลขัดข้อง กรุณาลองใหม่อีกครั้ง"
+      : "เกิดข้อผิดพลาดในเซิร์ฟเวอร์";
+  res.status(clientStatus).json({ error: message });
 });
 
 createServer(app).listen(8080);

@@ -626,7 +626,7 @@ async function render() {
   if (!name) {
     landing.hidden = false;
     app.hidden = true;
-    document.title = "LEVEL UP — เปลี่ยนชีวิตจริงให้เป็นเกม RPG";
+    document.title = "Amanah up — เปลี่ยนชีวิตจริงให้เป็นเกม RPG";
     return;
   }
   landing.hidden = true;
@@ -662,7 +662,7 @@ function authShell(inner, title, sub) {
 }
 
 ROUTES.login = async (el) => {
-  document.title = "เข้าสู่ระบบ — LEVEL UP";
+  document.title = "เข้าสู่ระบบ — Amanah up";
   el.innerHTML = authShell(
     '<form id="loginForm">' +
     '<div class="field"><label>ชื่อผู้ใช้</label><input type="text" id="username" autocomplete="username" required></div>' +
@@ -692,7 +692,7 @@ ROUTES.login = async (el) => {
 };
 
 ROUTES.register = async (el) => {
-  document.title = "สมัครสมาชิก — LEVEL UP";
+  document.title = "สมัครสมาชิก — Amanah up";
   el.innerHTML = authShell(
     '<form id="regForm">' +
     '<div class="field"><label>ชื่อผู้ใช้ (ภาษาอังกฤษ/ตัวเลข 3-20 ตัว)</label><input type="text" id="username" autocomplete="username" required></div>' +
@@ -722,7 +722,7 @@ ROUTES.register = async (el) => {
 };
 
 ROUTES.onboarding = async (el) => {
-  document.title = "เริ่มต้นใช้งาน — LEVEL UP";
+  document.title = "เริ่มต้นใช้งาน — Amanah up";
   const u = me.user;
   const cats = Object.keys(SKILL_CATEGORY_LABEL);
   el.innerHTML =
@@ -796,7 +796,7 @@ function activityIcon(e) {
 }
 
 ROUTES.dashboard = async (el) => {
-  document.title = "แดชบอร์ด — LEVEL UP";
+  document.title = "แดชบอร์ด — Amanah up";
   await refreshMe();
   const [progress, activity, quests, skillData, rewardsData] = await Promise.all([
     api("/me/progress"),
@@ -1021,7 +1021,7 @@ ROUTES.dashboard = async (el) => {
 const questFilter = { type: null, mine: false, domain: null };
 
 ROUTES.quests = async (el) => {
-  document.title = "ศูนย์เควส — LEVEL UP";
+  document.title = "ศูนย์เควส — Amanah up";
   const params = new URLSearchParams();
   if (questFilter.type) params.set("type", questFilter.type);
   if (questFilter.mine) params.set("filter", "created");
@@ -1082,7 +1082,7 @@ ROUTES.quests = async (el) => {
 ROUTES.quest = async (el, id) => {
   const data = await api("/quests/" + id);
   const q = data.quest;
-  document.title = q.title + " — LEVEL UP";
+  document.title = q.title + " — Amanah up";
   const a = data.my_submission;
   const verifyHint = {
     self_check: "เควสง่าย — กดยืนยันด้วยตัวเอง (self-check) ได้เลย ไม่ต้องรอใครตรวจ",
@@ -1197,7 +1197,7 @@ ROUTES.quest = async (el, id) => {
 };
 
 ROUTES["quest-create"] = async (el) => {
-  document.title = "สร้างเควส — LEVEL UP";
+  document.title = "สร้างเควส — Amanah up";
   const diffInfo = {
     easy: "ง่าย · ได้ 50 EXP · ผู้ทำยืนยันด้วยตนเอง (self-check)",
     medium: "กลาง · ได้ 100 EXP · ส่งหลักฐานรอผู้สร้างเควส/แอดมินตรวจ (manual review)",
@@ -1256,7 +1256,7 @@ ROUTES["quest-create"] = async (el) => {
 };
 
 ROUTES.skills = async (el) => {
-  document.title = "ต้นไม้สกิล — LEVEL UP";
+  document.title = "ต้นไม้สกิล — Amanah up";
   await refreshMe();
   const data = await api("/skills");
   const u = me.user;
@@ -1315,7 +1315,7 @@ ROUTES.skills = async (el) => {
 };
 
 ROUTES.profile = async (el) => {
-  document.title = "โปรไฟล์ตัวละคร — LEVEL UP";
+  document.title = "โปรไฟล์ตัวละคร — Amanah up";
   await refreshMe();
   const u = me.user;
   const [profileData, publicData, progress] = await Promise.all([
@@ -1681,12 +1681,12 @@ ROUTES.profile = async (el) => {
 };
 
 ROUTES.companion = async (el) => {
-  document.title = "Nova AI คอมพาเนียน — LEVEL UP";
+  document.title = "Nova AI คอมพาเนียน — Amanah up";
   const history = await api("/companion");
   const quickQs = ["แนะนำเควสหน่อย", "สกิลไหนปลดล็อกได้บ้าง", "ทำยังไงให้มี XEN", "อยากขายคอร์สต้องทำยังไง", "กติกาการยืนยันเควส"];
   el.innerHTML =
     '<div class="page-head"><div><h1 class="page-title">Nova · AI คอมพาเนียน</h1>' +
-    '<p class="page-sub">เพื่อนคู่ใจตลอด 24 ชั่วโมง ถามได้ทุกเรื่องในโลก LEVEL UP</p></div></div>' +
+    '<p class="page-sub">เพื่อนคู่ใจตลอด 24 ชั่วโมง ถามได้ทุกเรื่องในโลก Amanah up</p></div></div>' +
     '<div class="grid-2"><div class="panel">' +
     '<div class="chat-box" id="chatBox">' +
     (history.length
@@ -1732,7 +1732,7 @@ ROUTES.companion = async (el) => {
 };
 
 ROUTES.world = async (el) => {
-  document.title = "My World — LEVEL UP";
+  document.title = "My World — Amanah up";
   await refreshMe();
   const u = me.user;
   const [skills, achievements] = await Promise.all([api("/skills"), api("/achievements")]);
@@ -1950,7 +1950,7 @@ function postCardHtml(p, comments) {
 function placeholderHtml(key) {
   const map = {
     showcase: { icon: "🏆", title: "Showcase ผลงาน", desc: "พื้นที่จัดแสดงความสำเร็จส่วนตัว — ดึงเควสที่ผ่าน สกิลที่ปลดล็อก ความสำเร็จ และผลงานจากบัญชีจริงของคุณมาจัดแสดง โดยคุณเลือกเองว่าจะแชร์อะไร", hint: "จะเปิดในเฟส 3 พร้อมผูกกับระบบเควส ต้นไม้สกิล และความสำเร็จที่มีอยู่แล้ว", cta: "" },
-    challenges: { icon: "⚔️", title: "ชาเลนจ์ชุมชน", desc: "กิจกรรมแข่งขันรายสัปดาห์ รายเดือน และเป้าหมายกลุ่ม — ผูกกับระบบเควสเดิมของ LEVEL UP พร้อมการอนุมัติแบบเดียวกัน", hint: "จะเปิดในเฟส 3 อย่าลืมสะสม EXP จากเควสไปพลาง ๆ นะ", cta: "" },
+    challenges: { icon: "⚔️", title: "ชาเลนจ์ชุมชน", desc: "กิจกรรมแข่งขันรายสัปดาห์ รายเดือน และเป้าหมายกลุ่ม — ผูกกับระบบเควสเดิมของ Amanah up พร้อมการอนุมัติแบบเดียวกัน", hint: "จะเปิดในเฟส 3 อย่าลืมสะสม EXP จากเควสไปพลาง ๆ นะ", cta: "" },
   };
   const m = map[key] || { icon: "🚧", title: "เร็ว ๆ นี้", desc: "", hint: "", cta: "" };
   return '<div class="panel"><div class="ph-box">' +
@@ -2509,7 +2509,7 @@ async function communityClickHandler(e) {
 }
 
 ROUTES.community = async (el) => {
-  document.title = "ชุมชน — LEVEL UP";
+  document.title = "ชุมชน — Amanah up";
   if (!el.dataset.communityBound) {
     el.addEventListener("click", communityClickHandler);
     el.dataset.communityBound = "1";
@@ -2526,7 +2526,7 @@ ROUTES.community = async (el) => {
 };
 
 ROUTES.messages = async (el) => {
-  document.title = "ข้อความ — LEVEL UP";
+  document.title = "ข้อความ — Amanah up";
   el.innerHTML =
     '<div class="page-head"><div><h1 class="page-title">ข้อความ</h1>' +
     '<p class="page-sub">แชทส่วนตัวและแชทกลุ่มของนักผจญภัย</p></div></div>' +
@@ -2542,7 +2542,7 @@ ROUTES.messages = async (el) => {
 let lbTab = "global";
 
 ROUTES.leaderboard = async (el) => {
-  document.title = "กระดานผู้นำ — LEVEL UP";
+  document.title = "กระดานผู้นำ — Amanah up";
   const data = await api("/leaderboard");
   const tabs = [
     ["global", "ยศทั่วโลก (EXP)"],
@@ -2576,7 +2576,7 @@ ROUTES.leaderboard = async (el) => {
 const marketState = { q: "", type: null };
 
 ROUTES.market = async (el) => {
-  document.title = "มาร์เก็ตเพลสความรู้ — LEVEL UP";
+  document.title = "มาร์เก็ตเพลสความรู้ — Amanah up";
   await refreshMe();
   const params = new URLSearchParams();
   if (marketState.q) params.set("q", marketState.q);
@@ -2630,7 +2630,7 @@ ROUTES.market = async (el) => {
 ROUTES.product = async (el, id) => {
   const data = await api("/products/" + id);
   const p = data.product;
-  document.title = p.title + " — LEVEL UP";
+  document.title = p.title + " — Amanah up";
   await refreshMe();
   const isMine = p.seller_id === me.user.id;
   const licenseOptions = productLicenseOptions(p);
@@ -2752,7 +2752,7 @@ ROUTES.product = async (el, id) => {
 };
 
 ROUTES.creator = async (el) => {
-  document.title = "แดชบอร์ดผู้สร้าง — LEVEL UP";
+  document.title = "แดชบอร์ดผู้สร้าง — Amanah up";
   const data = await api("/products/mine");
   const revenue = data.products.reduce((s, p) => s + (p.revenue || 0), 0);
   const sold = data.products.reduce((s, p) => s + (p.sold || 0), 0);
@@ -2833,7 +2833,7 @@ ROUTES.creator = async (el) => {
 const walletState = { tab: "wallet" };
 
 ROUTES.wallet = async (el) => {
-  document.title = "กระเป๋า XEN และคลังความรู้ — LEVEL UP";
+  document.title = "กระเป๋า XEN และคลังความรู้ — Amanah up";
   await refreshMe();
   const [w, purchases] = await Promise.all([api("/wallet"), api("/purchases")]);
   const u = me.user;
@@ -3024,7 +3024,7 @@ ROUTES.wallet = async (el) => {
 };
 
 ROUTES.achievements = async (el) => {
-  document.title = "รางวัลและความสำเร็จ — LEVEL UP";
+  document.title = "รางวัลและความสำเร็จ — Amanah up";
   await refreshMe();
   const data = await api("/rewards");
   const groups = [
@@ -3071,7 +3071,7 @@ ROUTES.achievements = async (el) => {
 };
 
 ROUTES.settings = async (el) => {
-  document.title = "ตั้งค่า — LEVEL UP";
+  document.title = "ตั้งค่า — Amanah up";
   await refreshMe();
   const u = me.user;
   el.innerHTML =
@@ -3164,7 +3164,7 @@ ROUTES.settings = async (el) => {
 let adminTab = "attempts";
 
 ROUTES.admin = async (el) => {
-  document.title = "ห้องแอดมิน — LEVEL UP";
+  document.title = "ห้องแอดมิน — Amanah up";
   const stats = await api("/admin/stats");
   const tabs = [["attempts", "รอตรวจเควส"], ["users", "ผู้ใช้"], ["products", "สินค้า"], ["audit", "Audit Logs"]];
   let body = "";

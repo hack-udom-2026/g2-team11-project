@@ -5,7 +5,7 @@ import { bootWorker } from "./helpers/worker.mjs";
 
 const RUN = Date.now().toString(36);
 
-test("LEVEL UP — invariant หลักของระบบ (XEN / EXP / ตัวตน / เควส / audit)", async (t) => {
+test("Amanah up — invariant หลักของระบบ (XEN / EXP / ตัวตน / เควส / audit)", async (t) => {
   const worker = await bootWorker();
   const { api } = worker;
   t.after(() => worker.dispose());

@@ -216,8 +216,19 @@ button:focus-visible {
   height: 18px;
 }
 
+.logo-text {
+  font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Noto Serif Thai", serif;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: none;
+}
+
 .logo-text em {
   font-style: normal;
+  font-weight: 800;
+  text-transform: lowercase;
   background: var(--grad);
   -webkit-background-clip: text;
   background-clip: text;
