@@ -188,6 +188,13 @@ function expBarHtml(exp, need) {
     '</span><span>' + pct + '%</span></div><div class="exp-track"><div class="exp-fill" style="width:' + pct + '%"></div></div></div>';
 }
 
+function miniProgressHtml(label, value, pct) {
+  const safePct = Math.max(0, Math.min(100, Number(pct) || 0));
+  return '<div class="mini-progress">' +
+    '<div class="mini-progress-head"><span>' + esc(label) + "</span><b>" + esc(value) + "</b></div>" +
+    '<div class="mini-track"><div class="mini-fill" style="width:' + safePct + '%"></div></div></div>';
+}
+
 function attemptBadge(status) {
   const map = {
     approved: ["s-approved", "ผ่านแล้ว"],
@@ -443,68 +450,213 @@ function activityIcon(e) {
 ROUTES.dashboard = async (el) => {
   document.title = "แดชบอร์ด — LEVEL UP";
   await refreshMe();
-  const [progress, activity, quests] = await Promise.all([api("/me/progress"), api("/me/activity"), api("/quests")]);
+  const [progress, activity, quests, skillData, rewardsData] = await Promise.all([
+    api("/me/progress"),
+    api("/me/activity"),
+    api("/quests"),
+    api("/skills"),
+    api("/rewards"),
+  ]);
   const u = me.user;
+  const overall = progress.dimensions.overall_level;
+  const skillDim = progress.dimensions.skill;
+  const learning = progress.dimensions.learning;
+  const overallPct = Math.min(100, Math.round((overall.exp / overall.next_level_exp) * 100));
+  const overallRemain = Math.max(0, overall.next_level_exp - overall.exp);
+  const learningPct = Math.min(100, Math.round((learning.exp / learning.next_level_exp) * 100));
   const active = quests.filter((q) => q.my_submission && ["in_progress", "submitted"].includes(q.my_submission.status));
   const recommended = quests.filter((q) => !q.my_submission).slice(0, 3);
   const timeline = activity.slice(0, 8);
+
+  const ringSvg = (pct) => {
+    const safe = Math.max(0, Math.min(100, Number(pct) || 0));
+    const r = 26;
+    const c = 2 * Math.PI * r;
+    const dash = (safe / 100) * c;
+    return '<svg class="progress-ring-svg" viewBox="0 0 64 64" role="img" aria-label="' + safe + '%">' +
+      '<circle class="ring-bg" cx="32" cy="32" r="' + r + '"></circle>' +
+      '<circle class="ring-fg" cx="32" cy="32" r="' + r + '" stroke-dasharray="' + dash.toFixed(2) + " " + c.toFixed(2) + '" transform="rotate(-90 32 32)"></circle>' +
+      '<text x="32" y="37" text-anchor="middle" class="ring-text">' + safe + "%</text></svg>";
+  };
+
+  const avatarInner = u.avatar_url
+    ? '<img src="' + esc(u.avatar_url) + '" alt="" loading="lazy">'
+    : esc(String(u.display_name || "?").trim().charAt(0).toUpperCase());
+
+  // ---------- 1. Top Profile Hero Bar ----------
+  const verifiedTick = u.verified
+    ? '<i class="v-tick" title="ผ่านการยืนยันตัวตนแล้ว">✓</i>'
+    : '<span class="verified-chip no sm" title="ยังไม่ยืนยันตัวตน">ยังไม่ยืนยัน</span>';
+  const titleBadge = u.active_title
+    ? '<span class="title-chip">👑 ' + esc(u.active_title.name) + "</span>"
+    : '<span class="title-chip title-empty">ยังไม่มียศ</span>';
+  const heroHtml =
+    '<section class="dash-hero">' +
+      '<div class="dash-hero-left">' +
+        '<div class="dash-avatar">' + avatarInner + "</div>" +
+        '<div class="dash-identity">' +
+          '<div class="dash-name-row">' +
+            '<span class="dash-name">' + esc(u.display_name) + "</span>" +
+            verifiedTick + titleBadge +
+            '<span class="dash-lv-pill">LV ' + overall.level + "</span>" +
+          "</div>" +
+          '<div class="dash-exp-bar">' +
+            '<div class="dash-exp-meta"><span>EXP</span><span>' + fmtN(overall.exp) + " / " + fmtN(overall.next_level_exp) + " · " + overallPct + '%</span></div>' +
+            '<div class="exp-track"><div class="exp-fill" style="width:' + overallPct + '%"></div></div>' +
+          "</div>" +
+        "</div>" +
+      "</div>" +
+      '<div class="dash-hero-right">' +
+        '<div class="xen-pill">◈ ' + xenHtml(u.xen) + "</div>" +
+        '<span class="xen-note">สกุลเงินภายใน — แยกกระเป๋าต่างหาก</span>' +
+      "</div>" +
+    "</section>";
+
+  // ---------- 2. Middle Row: Unified 4-Card Grid ----------
+  const overallCard =
+    '<div class="dash-card">' +
+      '<div class="dash-card-label">Overall Level</div>' +
+      '<div class="dash-card-value">LV ' + overall.level + "</div>" +
+      '<div class="dash-skill-row">' +
+        '<div class="dash-skill-row-top"><span>Mastery</span><span>' + overallPct + "%</span></div>" +
+        '<div class="dash-bar"><i style="width:' + overallPct + '%"></i></div>' +
+      "</div>" +
+      '<div class="dash-card-foot">เหลืออีก ' + fmtN(overallRemain) + " EXP ไปเลเวล " + (overall.level + 1) + "</div>" +
+    "</div>";
+
+  const allSkills = skillData.skills || [];
+  const unlockedSkills = allSkills.filter((s) => s.unlocked);
+  const focusSkills = unlockedSkills.concat(allSkills.filter((s) => !s.unlocked)).slice(0, 4);
+  const maxTierByCat = {};
+  for (const s of allSkills) {
+    maxTierByCat[s.category] = Math.max(maxTierByCat[s.category] || 3, s.tier);
+  }
+  const skillRows = focusSkills.length
+    ? focusSkills.map((s) => {
+      const maxTier = maxTierByCat[s.category] || 3;
+      const pct = s.unlocked ? Math.round((s.tier / maxTier) * 100) : 0;
+      const value = s.unlocked ? "Tier " + s.tier + "/" + maxTier : "ต้อง LV " + s.req_level;
+      return '<div class="dash-skill-row">' +
+        '<div class="dash-skill-row-top"><span>' + esc(s.name) + "</span><span>" + esc(value) + "</span></div>" +
+        '<div class="dash-bar"><i style="width:' + pct + '%"></i></div></div>';
+    }).join("")
+    : '<div class="empty">ยังไม่มีสกิล</div>';
+  const skillCard =
+    '<div class="dash-card">' +
+      '<div class="dash-card-label">Skill Tree</div>' +
+      '<div class="dash-card-value">' + unlockedSkills.length + "/" + allSkills.length + "</div>" +
+      skillRows +
+      '<div class="dash-card-foot">แต้มสกิล ' + u.skill_points + "</div>" +
+      '<a class="dash-card-link" href="#/skills">ไปต้นไม้สกิล →</a>' +
+    "</div>";
+
+  const rewardList = rewardsData.rewards || [];
+  const achBadgeList = rewardList.filter((r) => r.reward_type === "achievement" || r.reward_type === "badge");
+  const earnedAchBadge = achBadgeList.filter((r) => r.earned_at);
+  const badgeList = rewardList.filter((r) => r.reward_type === "badge").slice(0, 6);
+  const badgeRow = badgeList.map((r) =>
+    '<span class="dash-badge-dot' + (r.earned_at ? " earned" : "") + '" title="' + esc(r.name) + (r.earned_at ? " · ปลดล็อกแล้ว" : " · ยังไม่ปลดล็อก") + '">' +
+    esc(r.icon_url || "🎖️") + "</span>"
+  ).join("");
+  const nextReward = rewardList.find((r) => !r.earned_at && (r.reward_type === "achievement" || r.reward_type === "badge")) ||
+    rewardList.find((r) => !r.earned_at);
+  const nextMilestone = nextReward
+    ? "<b>" + esc(nextReward.name) + "</b> — " + esc(nextReward.description || "")
+    : "ปลดล็อกรางวัลครบทุกชิ้นแล้ว!";
+  const achievementCard =
+    '<div class="dash-card">' +
+      '<div class="dash-card-label">Achievements &amp; Badges</div>' +
+      '<div class="dash-card-value">' + earnedAchBadge.length + "/" + achBadgeList.length + "</div>" +
+      '<div class="dash-badge-row">' + (badgeRow || '<span class="muted small">ยังไม่มีเบดจ์</span>') + "</div>" +
+      '<div class="dash-next"><b>เป้าหมายถัดไป:</b> ' + nextMilestone + "</div>" +
+      '<a class="dash-card-link" href="#/achievements">ดูรางวัลทั้งหมด →</a>' +
+    "</div>";
+
+  const trackProgress = (type) => {
+    const set = quests.filter((q) => q.type === type);
+    const done = set.filter((q) => q.my_submission && q.my_submission.status === "approved").length;
+    return { done, total: set.length, pct: set.length ? Math.round((done / set.length) * 100) : 0 };
+  };
+  const tracks = [
+    ["เส้นทางการเรียนรู้", trackProgress("learning")],
+    ["นิสัยรายวัน", trackProgress("daily")],
+    ["เป้าหมายระยะยาว", trackProgress("longterm")],
+  ];
+  const trackRows = tracks.map(([label, p]) =>
+    '<div class="dash-skill-row">' +
+      '<div class="dash-skill-row-top"><span>' + esc(label) + "</span><span>" + p.done + "/" + p.total + "</span></div>" +
+      '<div class="dash-bar"><i style="width:' + p.pct + '%"></i></div></div>'
+  ).join("");
+  const learningCard =
+    '<div class="dash-card">' +
+      '<div class="dash-card-label">Learning Progress</div>' +
+      '<div class="dash-ring-wrap">' +
+        ringSvg(learningPct) +
+        '<div><div class="dash-card-value">' + learningPct + "%</div>" +
+        '<div class="dash-card-foot">LV ' + learning.level + " · EXP " + fmtN(learning.exp) + " / " + fmtN(learning.next_level_exp) + "</div></div>" +
+      "</div>" +
+      trackRows +
+      '<div class="dash-card-foot">เควสการเรียนรู้ที่ผ่าน ' + progress.extra.learning.approved_learning_quests + " · สกิล LV " + skillDim.level + "</div>" +
+    "</div>";
+
+  const middleHtml =
+    '<section class="dash-grid-4">' +
+      overallCard + skillCard + achievementCard + learningCard +
+    "</section>";
+
+  // ---------- 3. Bottom Row: Active Quests (2fr) + Activity Timeline (1fr) ----------
+  const activeRows = active.map((q) =>
+    "<tr>" +
+      "<td><b>" + esc(q.title) + '</b><div class="muted small">' + (QUEST_TYPE_LABEL[q.type] || q.type) + "</div></td>" +
+      '<td><div class="quest-tags">' +
+        '<span class="badge b-dur">' + (QUEST_DURATION_LABEL[q.duration_type] || q.duration_type || "-") + "</span>" +
+        '<span class="badge b-dom">' + (DOMAIN_LABEL[q.dev_domain] || q.dev_domain || "-") + "</span>" +
+        '<span class="badge b-' + esc(q.difficulty) + '">' + (DIFF_LABEL[q.difficulty] || q.difficulty) + "</span>" +
+      "</div></td>" +
+      '<td><span class="exp-chip">+' + q.exp_reward + " EXP</span></td>" +
+      '<td><div class="quest-action-cell">' + attemptBadge(q.my_submission.status) +
+        '<a class="btn btn-ghost btn-sm" href="#/quest/' + q.id + '">ไปที่เควส</a></div></td>' +
+    "</tr>"
+  ).join("");
+  const questsHtml =
+    '<div class="dash-panel dash-quests-panel">' +
+      '<div class="dash-panel-head"><div class="dash-card-label">Active Quests</div>' +
+        '<a class="dash-card-link" href="#/quests">ดูเควสทั้งหมด →</a></div>' +
+      '<div class="table-wrap"><table class="table quest-table dash-quest-table">' +
+        "<thead><tr><th>เควส</th><th>ระยะเวลา / โดเมน / ความยาก</th><th>รางวัล (EXP / Badge)</th><th>สถานะ / การจัดการ</th></tr></thead>" +
+        "<tbody>" +
+          (activeRows ||
+            '<tr><td colspan="4"><div class="empty">ยังไม่มีเควสที่กำลังทำ — <a href="#/quests" style="color:var(--accent)">รับเควสแรกเลย!</a></div></td></tr>') +
+        "</tbody>" +
+      "</table></div>" +
+      (recommended.length
+        ? '<div class="dash-reco"><b class="small">แนะนำสำหรับคุณ:</b> ' +
+          recommended.map((q) => '<a class="chip" href="#/quest/' + q.id + '">' + esc(q.title) + " · +" + q.exp_reward + " EXP</a>").join(" ") +
+          "</div>"
+        : "") +
+    "</div>";
+
+  const timelineHtml =
+    '<div class="dash-panel dash-timeline-panel">' +
+      '<div class="dash-panel-head"><div class="dash-card-label">Activity Timeline</div></div>' +
+      (timeline.length
+        ? '<div class="dash-timeline">' + timeline.map((e) =>
+          '<div class="dash-tl-item"><div>' + activityIcon(e) + " " +
+          (e.kind === "quest"
+            ? "ผ่านเควส <b>" + esc(e.quest_title || "-") + "</b>"
+            : "ปลดล็อกรางวัล <b>" + esc(e.reward_name || "-") + "</b> (" + (REWARD_TYPE_LABEL[e.reward_type] || e.reward_type) + ")") +
+          (e.dimension_type !== "overall_level" ? ' · มิติ' + ({ skill: "สกิล", learning: "การเรียนรู้", achievement: "ความสำเร็จ" }[e.dimension_type] || e.dimension_type) : "") +
+          '</div><div class="dash-tl-time">+' + fmtN(e.delta_exp) + " EXP · " + fmtDT(e.created_at) + "</div></div>"
+        ).join("") + "</div>"
+        : '<div class="empty">ยังไม่มีกิจกรรม — ทำเควสแรกให้ผ่านสิ!</div>') +
+    "</div>";
+
   el.innerHTML =
-    // ---------- ส่วนบน: โปรไฟล์ + EXP (แยกจาก XEN ชัดเจน) ----------
-    '<div class="panel dash-hero">' +
-    '<div class="dash-id">' +
-    avatarHtml(u.display_name, u.avatar_url) +
-    '<div><div class="dash-name">' + esc(u.display_name) +
-    (u.verified ? ' <i class="v-tick big" title="ผ่านการยืนยันตัวตนแล้ว">✓</i>' : "") + "</div>" +
-    '<div class="dash-sub">@' + esc(u.username) + (u.active_title ? ' · <span class="title-chip">👑 ' + esc(u.active_title.name) + "</span>" : "") + "</div>" +
-    '<div class="dash-sub muted">อายุในเกม ' + (u.age ?? "-") + " ปี · ร่วมผจญภัยเมื่อ " + fmtDT(u.created_at) + "</div>" +
-    "</div></div>" +
-    '<div class="dash-mid">' +
-    '<div class="dash-level"><small>OVERALL LV</small><b>' + u.level + "</b></div>" +
-    '<div class="dash-exp">' + dimBarHtml({ exp: u.exp, level: u.level, next_level_exp: me.next_level_exp }) + "</div>" +
-    "</div>" +
-    '<div class="dash-side">' +
-    '<div class="xen-pill big" title="สกุลเงินภายใน XEN — แยกจาก EXP สมบูรณ์">◈ ' + xenHtml(u.xen) + "</div>" +
-    '<a class="stat-mini" href="#/wallet"><span>แต้มสกิล</span><b>' + u.skill_points + "</b></a>" +
-    '<a class="stat-mini" href="#/leaderboard"><span>อันดับทั่วโลก</span><b>#' + me.global_rank + "</b></a>" +
-    "</div></div>" +
-    // ---------- แถวกลาง: การ์ด 4 มิติ (Option A) ----------
-    '<h2 class="dash-sec">ความก้าวหน้า 4 มิติ ในระบบเดียว</h2>' +
-    '<div class="dim-grid">' +
-    DIMENSION_ORDER.map((k) => dimensionCardHtml(k, progress.dimensions[k], progress.extra[k], u)).join("") +
-    "</div>" +
-    // ---------- ส่วนล่าง: เควสที่กำลังทำ (EXP เท่านั้น) + Activity Timeline ----------
-    '<div class="grid-2 dash-bottom">' +
-    '<div class="panel"><div class="panel-title">เควสที่กำลังทำอยู่ <span class="muted small">(รางวัลจากเควส = EXP เท่านั้น ไม่มี XEN)</span></div>' +
-    (active.length
-      ? '<div class="table-wrap"><table class="table quest-table"><tr><th>เควส</th><th>ระยะเวลา</th><th>ความยาก</th><th>รางวัล</th><th>สถานะ</th><th></th></tr>' +
-        active.map((q) =>
-          "<tr><td><b>" + esc(q.title) + "</b><br><small class='muted'>" + QUEST_TYPE_LABEL[q.type] + " · " + (DOMAIN_LABEL[q.dev_domain] || q.dev_domain) + "</small></td>" +
-          "<td>" + (QUEST_DURATION_LABEL[q.duration_type] || q.duration_type) + "</td>" +
-          '<td><span class="badge b-' + esc(q.difficulty) + '">' + DIFF_LABEL[q.difficulty] + "</span></td>" +
-          '<td><span class="exp-chip">+' + q.exp_reward + " EXP</span></td>" +
-          "<td>" + attemptBadge(q.my_submission.status) + "</td>" +
-          '<td><a class="btn btn-ghost btn-sm" href="#/quest/' + q.id + '">ไปที่เควส</a></td></tr>'
-        ).join("") + "</table></div>"
-      : '<div class="empty">ยังไม่มีเควสที่กำลังทำ — <a href="#/quests" style="color:var(--accent)">รับเควสแรกเลย!</a></div>') +
-    (recommended.length
-      ? '<div class="dash-reco"><b class="small">แนะนำสำหรับคุณ:</b> ' +
-        recommended.map((q) => '<a class="chip" href="#/quest/' + q.id + '">' + esc(q.title) + " · +" + q.exp_reward + " EXP</a>").join(" ") +
-        "</div>"
-      : "") +
-    "</div>" +
-    '<div class="panel"><div class="panel-title">กิจกรรมล่าสุด (Activity Timeline)</div>' +
-    (timeline.length
-      ? '<div class="tl-list">' + timeline.map((e) =>
-        '<div class="tl-item"><span class="tl-dot">' + activityIcon(e) + "</span>" +
-        '<div><div class="tl-text">' +
-        (e.kind === "quest"
-          ? "ผ่านเควส <b>" + esc(e.quest_title || "-") + "</b>"
-          : "ปลดล็อกรางวัล <b>" + esc(e.reward_name || "-") + "</b> (" + (REWARD_TYPE_LABEL[e.reward_type] || e.reward_type) + ")") +
-        (e.dimension_type !== "overall_level" ? ' · มิติ' + ({ skill: "สกิล", learning: "การเรียนรู้", achievement: "ความสำเร็จ" }[e.dimension_type] || e.dimension_type) : "") +
-        '</div><div class="tl-sub muted">+' + fmtN(e.delta_exp) + " EXP · " + fmtDT(e.created_at) + "</div></div></div>"
-      ).join("") + "</div>"
-      : '<div class="empty">ยังไม่มีกิจกรรม — ทำเควสแรกให้ผ่านสิ!</div>') +
-    "</div></div>";
+    '<div class="dash-shell">' +
+      heroHtml +
+      middleHtml +
+      '<section class="dash-bottom">' + questsHtml + timelineHtml + "</section>" +
+    "</div>";
 };
 
 const questFilter = { type: null, mine: false, domain: null };
