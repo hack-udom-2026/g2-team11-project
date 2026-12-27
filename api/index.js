@@ -3667,7 +3667,7 @@ function isDatabaseError(err) {
   if (!err) return false;
   const text = [err.name, err.message, err.cause && err.cause.name, err.cause && err.cause.message]
     .filter(Boolean).join(" ");
-  return /\b(D1|SQLITE|no such table|no such column|constraint failed|database is locked)\b/i.test(text);
+  return /D1_ERROR|D1Error|SQLITE|no such table|no such column|constraint failed|database is locked/i.test(text);
 }
 
 app.use((err, req, res, next) => {
@@ -3688,6 +3688,7 @@ app.use((err, req, res, next) => {
     name: (err && err.name) || null,
     code: (err && err.code) || null,
     message: (err && err.message) || String(err),
+    cause: err && err.cause ? { name: err.cause.name || null, message: err.cause.message || String(err.cause) } : undefined,
     stack: status >= 500 && err && err.stack ? String(err.stack).split("\n").slice(0, 8).join("\n") : undefined,
   }));
   if (res.headersSent) return next(err);
