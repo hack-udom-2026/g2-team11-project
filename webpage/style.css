@@ -540,8 +540,6 @@ button:focus-visible {
   display: flex;
   justify-content: center;
   padding: 34px 0 46px;
-  transition: transform 0.4s ease-out;
-  will-change: transform;
 }
 
 .orb-wrap {
@@ -589,7 +587,6 @@ button:focus-visible {
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
   box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.75), 0 0 60px -18px rgba(79, 70, 229, 0.35);
-  animation: cardFloat 6s ease-in-out infinite;
 }
 
 .pc-head {
@@ -750,7 +747,6 @@ button:focus-visible {
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.65), 0 0 30px -8px rgba(34, 211, 238, 0.4);
-  animation: toastFloat 5s ease-in-out infinite;
 }
 
 .toast-icon {
@@ -5421,18 +5417,19 @@ body {
   background-image:
     radial-gradient(ellipse 70% 45% at 80% -10%, rgb(var(--accent-rgb) / 0.10), transparent 60%),
     radial-gradient(ellipse 50% 35% at 0% 15%, rgb(var(--accent-rgb) / 0.05), transparent 60%);
-  background-attachment: fixed;
+  background-attachment: scroll;
   color: var(--text);
   font-family: var(--font);
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+  text-rendering: auto;
 }
 body::before, body::after { display: none !important; }
 .bg-grid, .bg-glow-2, .bg-glow-3 { display: none !important; }
 .bg-glow-1 {
   display: block; position: fixed; width: 520px; height: 520px; top: -300px; right: -160px; left: auto;
-  background: var(--accent); opacity: 0.1; filter: blur(120px); animation: none; pointer-events: none; z-index: -1;
+  background: radial-gradient(circle, rgb(var(--accent-rgb) / 0.5) 0%, rgb(var(--accent-rgb) / 0.2) 38%, transparent 70%);
+  opacity: 0.1; filter: none; animation: none; pointer-events: none; z-index: -1;
 }
 ::selection { background: rgb(var(--accent-rgb) / 0.3); color: var(--text); }
 a { color: var(--accent); text-underline-offset: 3px; }
@@ -5447,8 +5444,8 @@ a { color: var(--accent); text-underline-offset: 3px; }
 /* ---------- Glass (Liquid Glass: nav, tab bar, popup, toast only) ---------- */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .navbar, .bottom-tabs, .um-panel, .reader-modal, .modal, .toast, .fx-levelup, .fx-skill, .nav-links.open {
-    -webkit-backdrop-filter: blur(22px) saturate(170%);
-    backdrop-filter: blur(22px) saturate(170%);
+    -webkit-backdrop-filter: blur(14px) saturate(145%);
+    backdrop-filter: blur(14px) saturate(145%);
   }
 }
 .navbar {
@@ -6727,7 +6724,7 @@ body[data-mode="light"] .profile-theme-btn, body[data-mode="light"] .theme-card 
 }
 @media (max-width: 420px) {
   .hero-title { font-size: 2.05rem; }
-  .float-toast { right: 0; bottom: 4px; transform: scale(0.92); transform-origin: bottom right; }
+  .float-toast { right: 0; bottom: 4px; scale: 0.92; transform-origin: bottom right; }
   .player-card { padding: 18px; }
   .pc-stats { grid-template-columns: repeat(4, 1fr); gap: 5px; }
   .pc-stat { padding: 8px 4px; }
@@ -7285,12 +7282,12 @@ html[data-nav-motion="switch"]::view-transition-new(root) { animation: vtInSwitc
 /* Hero pointer + scroll parallax compose on separate transform channels */
 .hero-art {
   translate: calc(var(--px, 0) * 10px) calc(var(--py, 0) * 10px + var(--scroll-par, 0px));
-  transition: translate 90ms linear;
+  transition: none;
 }
 .hero-text { translate: 0 calc(var(--scroll-par, 0px) * 0.45); }
 .hero-visual .player-card {
   transform: perspective(1100px) rotateX(calc(var(--rx, 0) * 1deg)) rotateY(calc(var(--ry, 0) * 1deg));
-  transition: transform 120ms linear;
+  transition: none;
   transform-style: preserve-3d;
 }
 .hero-visual .float-toast { translate: calc(var(--px, 0) * -6px) calc(var(--py, 0) * -6px); }
@@ -7500,12 +7497,24 @@ summary.um-menu-btn:hover { border-color: rgb(var(--accent-rgb) / 0.35); backgro
 }
 
 /* Theme swap color crossfade */
-html.theme-anim *,
-html.theme-anim *::before,
-html.theme-anim *::after {
-  transition: background-color 360ms var(--ease-out), border-color 360ms var(--ease-out),
-    color 240ms var(--ease-out), fill 280ms var(--ease-out), stroke 280ms var(--ease-out),
-    box-shadow 360ms var(--ease-out) !important;
+html.theme-anim body,
+html.theme-anim .navbar,
+html.theme-anim .app-sidebar,
+html.theme-anim .bottom-tabs,
+html.theme-anim .footer,
+html.theme-anim .panel,
+html.theme-anim .card,
+html.theme-anim .btn,
+html.theme-anim .chip,
+html.theme-anim .tab,
+html.theme-anim input,
+html.theme-anim select,
+html.theme-anim textarea,
+html.theme-anim .exp-fill,
+html.theme-anim .mini-fill,
+html.theme-anim .dash-bar > i {
+  transition: background-color 300ms var(--ease-out), border-color 300ms var(--ease-out),
+    color 200ms var(--ease-out), box-shadow 300ms var(--ease-out) !important;
 }
 
 /* ---------- Level-up / skill unlock FX V6 ---------- */
@@ -7686,7 +7695,7 @@ body[data-mode="light"] .cursor-glow {
 .hero-replay .hero-art svg > circle:nth-of-type(3) {
   transform-box: view-box;
   transform-origin: 280px 280px;
-  animation: artNodeIn 420ms var(--ease-out) 560ms backwards, orbitSlow 46s linear 1100ms infinite;
+  animation: artNodeIn 420ms var(--ease-out) 560ms backwards;
 }
 @keyframes orbitSlow { to { transform: rotate(360deg); } }
 .hero-replay .hero-actions .btn {
@@ -7786,7 +7795,7 @@ body[data-mode="light"] .cursor-glow {
 }
 .auth-visual-art svg > circle:nth-of-type(2) {
   transform-box: view-box; transform-origin: 210px 210px;
-  animation: artNodeIn 520ms var(--ease-out) 320ms backwards, orbitSlow 52s linear 900ms infinite;
+  animation: artNodeIn 520ms var(--ease-out) 320ms backwards;
 }
 .auth-visual-copy > * { animation: authCopyIn 420ms var(--ease-out-quint) backwards; }
 .auth-visual-copy > :nth-child(1) { animation-delay: 140ms; }
@@ -7892,4 +7901,18 @@ body[data-mode="light"] .cursor-glow {
   .reveal.visible .stack-back-1 { opacity: 0.65 !important; }
   .reveal.visible .stack-back-2 { opacity: 0.4 !important; }
   .product-card:hover { transform: none !important; }
+}
+
+
+/* ============================================================
+   V8 PERFORMANCE POLISH — smoother scroll, clicks and focus
+   ============================================================ */
+html { scroll-behavior: smooth; }
+#top:focus, #app:focus { outline: none; }
+.hero-art, .hero-visual .player-card { transition: none; }
+.card, .panel, .item-row, .post-card, .market-card, .dash-card, .dim-card, .library-card, .ach-card {
+  will-change: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }

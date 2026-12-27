@@ -1,4 +1,5 @@
-let token = localStorage.getItem("lu_token") || null;
+let token = null;
+try { token = localStorage.getItem("lu_token") || null; } catch (err) {}
 let sessionCookie = false;
 let me = null;
 let adminGenPreview = null;
@@ -18,8 +19,9 @@ let currentLang = (() => {
   try { return localStorage.getItem(LANG_STORAGE_KEY) === "en" ? "en" : "th"; } catch (err) { return "th"; }
 })();
 
+const reducedMotionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 function prefersReducedMotion() {
-  return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  return !!reducedMotionQuery.matches;
 }
 
 function iconSvg(name, cls) {
@@ -190,12 +192,12 @@ Object.assign(I18N_EN, {
   "พื้นที่ทำงาน": "Workspace", "สังคมและคลัง": "Community & vault", "เปลี่ยนชีวิตจริงให้เป็นเกม RPG": "Turn real life into an RPG",
   "รางวัล": "Rewards", "กระดานผู้นำ": "Leaderboard",
 });
+const I18N_KEYS = Object.keys(I18N_EN).sort((a, b) => b.length - a.length);
 function translateText(input) {
   if (currentLang !== "en" || !input) return input;
   let out = String(input);
   if (!/[฀-๿]/.test(out)) return out;
-  const keys = Object.keys(I18N_EN).sort((a, b) => b.length - a.length);
-  for (const k of keys) {
+  for (const k of I18N_KEYS) {
     if (out.includes(k)) out = out.split(k).join(I18N_EN[k]);
   }
   out = out.replace(/Amanah up/g, "Amanah up");
@@ -237,6 +239,16 @@ function applyI18n(root) {
     }
   });
 }
+function applyI18nPage() {
+  const app = document.getElementById("app");
+  const landing = document.getElementById("landing");
+  [".navbar", "#appSidebar", "#bottomTabs", ".footer"].forEach((sel) => {
+    const el = document.querySelector(sel);
+    if (el) applyI18n(el);
+  });
+  if (app && !app.hidden) applyI18n(app);
+  if (landing && !landing.hidden) applyI18n(landing);
+}
 function syncLangUI() {
   document.documentElement.lang = currentLang === "en" ? "en" : "th";
   document.querySelectorAll("#langToggle,.lang-toggle").forEach((btn) => {
@@ -245,12 +257,12 @@ function syncLangUI() {
     btn.title = currentLang === "en" ? "ภาษาไทย" : "English";
   });
 }
-function setLanguage(lang) {
+async function setLanguage(lang) {
   currentLang = lang === "en" ? "en" : "th";
   try { localStorage.setItem(LANG_STORAGE_KEY, currentLang); } catch (err) {}
   syncLangUI();
-  render();
-  applyI18n(document.body);
+  await render();
+  applyI18nPage();
   if (document.title) document.title = currentLang === "en" ? translateText(i18nTitleOrig) : i18nTitleOrig;
 }
 let i18nTitleOrig = document.title;
@@ -262,12 +274,17 @@ function setTitle(text) {
 function syncModeUI() {
   document.body.dataset.mode = displayMode;
   const isLight = displayMode === "light";
+  const modeHtml = iconSvg(isLight ? "moon" : "sun") + "<span>" +
+    (currentLang === "en" ? (isLight ? "Dark mode" : "Light mode") : (isLight ? "โหมดมืด" : "โหมดสว่าง")) + "</span>";
+  const modeLabel = currentLang === "en"
+    ? (isLight ? "Switch to dark mode" : "Switch to light mode")
+    : (isLight ? "สลับเป็นโหมดมืด" : "สลับเป็นโหมดสว่าง");
   document.querySelectorAll(".mode-toggle").forEach((btn) => {
-    btn.innerHTML = iconSvg(isLight ? "moon" : "sun") + "<span>" +
-      (currentLang === "en" ? (isLight ? "Dark mode" : "Light mode") : (isLight ? "โหมดมืด" : "โหมดสว่าง")) + "</span>";
-    btn.setAttribute("aria-label", currentLang === "en"
-      ? (isLight ? "Switch to dark mode" : "Switch to light mode")
-      : (isLight ? "สลับเป็นโหมดมืด" : "สลับเป็นโหมดสว่าง"));
+    if (btn.dataset.syncHtml !== modeHtml) {
+      btn.innerHTML = modeHtml;
+      btn.dataset.syncHtml = modeHtml;
+    }
+    btn.setAttribute("aria-label", modeLabel);
     btn.setAttribute("aria-pressed", String(isLight));
   });
 }
@@ -308,6 +325,10 @@ function hasSession() { return !!(token || sessionCookie); }
 
 syncModeUI();
 syncLangUI();
+const langToggleEarly = document.getElementById("langToggle");
+if (langToggleEarly) {
+  langToggleEarly.addEventListener("click", () => setLanguage(currentLang === "en" ? "th" : "en"));
+}
 
 const CURRENCY = "XEN";
 const GEN_PREVIEW_LABELS = {
@@ -648,6 +669,18 @@ function go(hash) {
   location.hash = hash;
 }
 
+function scrollToTopInstant() {
+  const root = document.documentElement;
+  root.style.scrollBehavior = "auto";
+  window.scrollTo(0, 0);
+  root.style.scrollBehavior = "";
+}
+
+function scrollIntoViewIfNeeded(el, opts) {
+  if (!el) return;
+  el.scrollIntoView(Object.assign({ behavior: prefersReducedMotion() ? "auto" : "smooth" }, opts || {}));
+}
+
 function ensureFxLayer() {
   let layer = document.getElementById("fxLayer");
   if (!layer) {
@@ -660,34 +693,41 @@ function ensureFxLayer() {
   return layer;
 }
 
+let fxOutTimer = null;
+let fxClearTimer = null;
+function clearFxTimers() {
+  clearTimeout(fxOutTimer);
+  clearTimeout(fxClearTimer);
+  fxOutTimer = null;
+  fxClearTimer = null;
+}
+
 function fxLevelUp(level) {
   if (prefersReducedMotion()) return;
+  clearFxTimers();
   const layer = ensureFxLayer();
   layer.innerHTML = '<span class="fx-flash" aria-hidden="true"></span><div class="fx-levelup"><span class="fx-ring" aria-hidden="true"></span><span class="fx-ring fx-ring-2" aria-hidden="true"></span><div class="fx-burst">' +
     Array.from({ length: 16 }, (_, i) => '<i style="--i:' + i + '"></i>').join("") +
     '</div><span class="fx-kicker">LEVEL UP</span><strong class="fx-big">LV ' + esc(level) + '</strong><span class="fx-sub">เลเวลอัปแล้ว! ปลดล็อกเส้นทางใหม่ของคุณ</span></div>';
-  clearTimeout(fxLevelUp._out);
-  clearTimeout(fxLevelUp._clear);
-  fxLevelUp._out = setTimeout(() => {
+  fxOutTimer = setTimeout(() => {
     const card = layer.querySelector(".fx-levelup");
     if (card) card.classList.add("fx-out");
   }, 1820);
-  fxLevelUp._clear = setTimeout(() => { layer.innerHTML = ""; }, 2220);
+  fxClearTimer = setTimeout(() => { layer.innerHTML = ""; }, 2220);
 }
 
 function fxSkillUnlock(name) {
   if (prefersReducedMotion()) return;
+  clearFxTimers();
   const layer = ensureFxLayer();
   layer.innerHTML = '<div class="fx-skill"><span class="fx-ring" aria-hidden="true"></span><span class="fx-sparks" aria-hidden="true">' +
     Array.from({ length: 10 }, (_, i) => '<i style="--i:' + i + '"></i>').join("") +
     '</span><span class="fx-orb">' + iconSvg("tree") + '</span><div><span class="fx-kicker">SKILL UNLOCKED</span><strong>' + esc(name || "สกิลใหม่") + '</strong></div></div>';
-  clearTimeout(fxSkillUnlock._out);
-  clearTimeout(fxSkillUnlock._clear);
-  fxSkillUnlock._out = setTimeout(() => {
+  fxOutTimer = setTimeout(() => {
     const card = layer.querySelector(".fx-skill");
     if (card) card.classList.add("fx-out");
   }, 1580);
-  fxSkillUnlock._clear = setTimeout(() => { layer.innerHTML = ""; }, 1900);
+  fxClearTimer = setTimeout(() => { layer.innerHTML = ""; }, 1900);
 }
 
 
@@ -907,7 +947,8 @@ async function refreshMe() {
   me = await api("/me");
   if (me && me.user) {
     const nextTheme = normalizeProfileTheme(me.user.world_theme);
-    if (document.body.dataset.theme !== nextTheme) flashThemeTransition();
+    const prevTheme = document.body.dataset.theme;
+    if (prevTheme && prevTheme !== nextTheme) flashThemeTransition();
     document.body.dataset.theme = nextTheme;
   }
 }
@@ -916,13 +957,16 @@ function updateNav() {
   const box = document.getElementById("navAuth");
   if (!box) return;
   if (!me) {
-    box.innerHTML = '<a class="btn btn-ghost btn-sm" href="#/login">เข้าสู่ระบบ</a>' +
+    const guestHtml = '<a class="btn btn-ghost btn-sm" href="#/login">เข้าสู่ระบบ</a>' +
       '<a class="btn btn-primary btn-sm" href="#/register">สมัครสมาชิก</a>';
+    if (box._lastHtml === guestHtml) return;
+    box._lastHtml = guestHtml;
+    box.innerHTML = guestHtml;
     return;
   }
   const u = me.user;
   const adminLink = u.role === "admin" ? '<a href="#/admin">' + iconSvg("lock") + 'ห้องแอดมิน</a>' : "";
-  box.innerHTML =
+  const html =
     '<span class="xen-pill" title="ยอด XEN ในกระเป๋า (แยกจาก EXP)">◈ ' + fmtN(u.xen) + " " + CURRENCY + "</span>" +
     '<a href="#/profile" class="nav-profile-link" title="เปิดโปรไฟล์ตัวละคร" aria-label="เปิดโปรไฟล์ตัวละคร">' +
     avatarHtml(u.display_name, u.avatar_url) +
@@ -942,6 +986,9 @@ function updateNav() {
     '<a href="#/settings">ตั้งค่า</a>' + adminLink +
     '<button class="danger" id="logoutBtn">ออกจากระบบ</button>' +
     "</div></details>";
+  if (box._lastHtml === html) return;
+  box._lastHtml = html;
+  box.innerHTML = html;
 }
 
 document.getElementById("navAuth").addEventListener("click", async (e) => {
@@ -950,7 +997,7 @@ document.getElementById("navAuth").addEventListener("click", async (e) => {
     try { await api("/auth/logout", { method: "POST" }); } catch (err) {}
     token = null;
     sessionCookie = false;
-    localStorage.removeItem("lu_token");
+    try { localStorage.removeItem("lu_token"); } catch (err) {}
     me = null;
     adminGenPreview = null;
     document.body.dataset.theme = "sapphire";
@@ -1335,9 +1382,19 @@ async function render() {
     return;
   }
   if (hasSession() && !me && !["login", "register"].includes(name)) {
-    try { await refreshMe(); } catch (err) { token = null; sessionCookie = false; localStorage.removeItem("lu_token"); }
+    try { await refreshMe(); } catch (err) {
+      token = null;
+      sessionCookie = false;
+      me = null;
+      try { localStorage.removeItem("lu_token"); } catch (e) {}
+    }
   }
   if (seq !== renderSeq) return;
+  if (name && !PUBLIC_ROUTES.includes(name) && !hasSession()) {
+    toast("กรุณาเข้าสู่ระบบก่อนเข้าใช้งาน", true);
+    go("#/login");
+    return;
+  }
   if (me && !me.user.onboarded && !["onboarding", "settings", "login", "register"].includes(name)) {
     go("#/onboarding");
     return;
@@ -1371,7 +1428,7 @@ async function render() {
       landing.hidden = false;
       app.hidden = true;
       setTitle("Amanah up — เปลี่ยนชีวิตจริงให้เป็นเกม RPG");
-      applyI18n(document.body);
+      applyI18nPage();
       return true;
     }
     landing.hidden = true;
@@ -1396,9 +1453,9 @@ async function render() {
       const rawTitle = document.title;
       i18nTitleOrig = rawTitle;
       document.title = currentLang === "en" ? translateText(rawTitle) : rawTitle;
-      applyI18n(document.body);
+      applyI18nPage();
       updateSectionTabs(allowVT);
-      window.scrollTo(0, 0);
+      scrollToTopInstant();
       return true;
     } catch (err) {
       app.innerHTML = '<div class="panel" style="margin-top:20px"><div class="empty">' + esc(currentLang === "en" ? translateText(err.message) : err.message) + "</div></div>";
@@ -1523,6 +1580,9 @@ ROUTES.register = async (el) => {
   );
   el.querySelector("#regForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const btn = el.querySelector("#regForm button");
+    if (btn.disabled) return;
+    btn.disabled = true;
     try {
       const data = await api("/auth/register", {
         method: "POST",
@@ -1535,6 +1595,7 @@ ROUTES.register = async (el) => {
       go("#/onboarding");
     } catch (err) {
       toast(err.message, true);
+      btn.disabled = false;
     }
   });
 };
@@ -1559,6 +1620,9 @@ ROUTES.onboarding = async (el) => {
   });
   el.querySelector("#obForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const btn = el.querySelector("#obForm button");
+    if (btn.disabled) return;
+    btn.disabled = true;
     const interests = [...el.querySelectorAll("#interestRow .chip.active")].map((c) => c.dataset.cat);
     try {
       await api("/me/onboarding", {
@@ -1579,6 +1643,7 @@ ROUTES.onboarding = async (el) => {
       go("#/dashboard");
     } catch (err) {
       toast(err.message, true);
+      btn.disabled = false;
     }
   });
 };
@@ -2075,6 +2140,9 @@ ROUTES["quest-create"] = async (el) => {
   });
   el.querySelector("#qcForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const btn = el.querySelector("#qcForm button");
+    if (btn.disabled) return;
+    btn.disabled = true;
     try {
       const quest = await api("/quests", {
         method: "POST",
@@ -2092,7 +2160,7 @@ ROUTES["quest-create"] = async (el) => {
       });
       toast("เผยแพร่เควสแล้ว!");
       go("#/quest/" + quest.id);
-    } catch (err) { toast(err.message, true); }
+    } catch (err) { toast(err.message, true); btn.disabled = false; }
   });
 };
 
@@ -2461,6 +2529,8 @@ ROUTES.profile = async (el) => {
     if (Array.from(bio).length > 160) return fail("แนะนำตัวต้องไม่เกิน 160 ตัวอักษร");
     if (draft.avatar_url && draft.avatar_url.length > 790000) return fail("รูปอวาตาร์ใหญ่เกินไป กรุณาเลือกรูปที่เล็กลง");
     saveBtn.disabled = true;
+    const topSaveBtn = qs("#profileTopSaveBtn");
+    if (topSaveBtn) topSaveBtn.disabled = true;
     formMsg.innerHTML = "";
     try {
       await api("/profile", {
@@ -2481,6 +2551,7 @@ ROUTES.profile = async (el) => {
       ROUTES.profile(el);
     } catch (err) {
       saveBtn.disabled = false;
+      if (topSaveBtn) topSaveBtn.disabled = false;
       formMsg.innerHTML = '<div class="ai-note warn">' + esc(err.message) + "</div>";
       toast(err.message, true);
     }
@@ -3248,7 +3319,7 @@ async function communityClickHandler(e) {
         await renderMain();
       }
       const card = document.querySelector('.post-card[data-post="' + pid + '"]');
-      if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (card) scrollIntoViewIfNeeded(card, { block: "center" });
       else toast("โพสต์อยู่หน้าถัดไป ลองกดโหลดเพิ่มนะ");
     } else if (act === "edit") {
       const p = cs.posts.find((x) => x.id === Number(btn.dataset.post));
@@ -3260,7 +3331,7 @@ async function communityClickHandler(e) {
         poll_options: p.poll_options.join("\n"), visibility: p.visibility,
       };
       await renderFeedMain();
-      document.getElementById("cMain").scrollIntoView({ behavior: "smooth" });
+      scrollIntoViewIfNeeded(document.getElementById("cMain"));
     } else if (act === "del") {
       if (!confirm("ลบโพสต์นี้ไหม ลบแล้วกู้คืนไม่ได้นะ")) return;
       await api("/posts/" + btn.dataset.post, { method: "DELETE" });
@@ -4212,6 +4283,13 @@ const modeToggle = document.getElementById("modeToggle");
 if (modeToggle) modeToggle.addEventListener("click", toggleDisplayMode);
 syncModeUI();
 
+function closeMobileNav() {
+  if (!navLinks.classList.contains("open")) return;
+  navLinks.classList.remove("open");
+  navToggle.classList.remove("open");
+  navToggle.setAttribute("aria-expanded", "false");
+}
+
 navToggle.addEventListener("click", () => {
   const open = navLinks.classList.toggle("open");
   navToggle.classList.toggle("open", open);
@@ -4219,20 +4297,42 @@ navToggle.addEventListener("click", () => {
 });
 
 navLinks.addEventListener("click", (e) => {
-  if (e.target.tagName === "A") {
-    navLinks.classList.remove("open");
-    navToggle.classList.remove("open");
-    navToggle.setAttribute("aria-expanded", "false");
-  }
+  if (e.target.closest("a")) closeMobileNav();
 });
 
-window.addEventListener(
-  "scroll",
-  () => {
-    navbar.classList.toggle("scrolled", window.scrollY > 24);
-  },
-  { passive: true }
-);
+// Close open menus on outside click or Escape
+document.addEventListener("click", (e) => {
+  if (navLinks.classList.contains("open") && !navLinks.contains(e.target) && !navToggle.contains(e.target)) {
+    closeMobileNav();
+  }
+  document.querySelectorAll("details.user-menu[open]").forEach((d) => {
+    if (!d.contains(e.target)) d.removeAttribute("open");
+  });
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (navLinks.classList.contains("open")) {
+    closeMobileNav();
+    navToggle.focus();
+  }
+  document.querySelectorAll("details.user-menu[open]").forEach((d) => d.removeAttribute("open"));
+});
+
+// Skip link must move focus, not change the hash route
+const skipLink = document.querySelector(".skip-link");
+if (skipLink) {
+  skipLink.addEventListener("click", (e) => {
+    e.preventDefault();
+    const isApp = document.body.classList.contains("app-active");
+    const target = isApp ? (document.getElementById("app") || document.querySelector("main")) : document.querySelector("main");
+    if (!target) return;
+    target.setAttribute("tabindex", "-1");
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+  });
+}
+
+
 
 const io = new IntersectionObserver(
   (entries) => {
@@ -4260,10 +4360,13 @@ const counterIO = new IntersectionObserver(
       const target = Number(elx.dataset.count);
       if (prefersReducedMotion()) { elx.textContent = target.toLocaleString(currentLang === "en" ? "en-US" : "th-TH"); return; }
       const start = performance.now();
+      const loc = currentLang === "en" ? "en-US" : "th-TH";
+      let lastText = "";
       const tick = (now) => {
         const progress = Math.min((now - start) / 1050, 1);
         const eased = 1 - Math.pow(1 - progress, 4);
-        elx.textContent = Math.round(target * eased).toLocaleString(currentLang === "en" ? "en-US" : "th-TH");
+        const text = Math.round(target * eased).toLocaleString(loc);
+        if (text !== lastText) { lastText = text; elx.textContent = text; }
         if (progress < 1) requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
@@ -4298,7 +4401,8 @@ if (heroVisual && window.matchMedia("(pointer: fine)").matches && !prefersReduce
     } else { raf = null; }
   };
   window.addEventListener("pointermove", (event) => {
-    if (document.body.classList.contains("app-active")) return;
+    if (event.pointerType === "touch") return;
+    if (document.body.classList.contains("app-active") || !heroVisual.getClientRects().length) return;
     targetX = (event.clientX / window.innerWidth - 0.5) * 2;
     targetY = (event.clientY / window.innerHeight - 0.5) * 2;
     if (!raf) raf = requestAnimationFrame(renderTilt);
@@ -4330,23 +4434,31 @@ if (window.matchMedia("(hover: hover) and (pointer: fine)").matches && !prefersR
   window.addEventListener("blur", () => glow.classList.remove("is-on"));
 }
 
-// Scroll-linked hero drift (subtle, rAF-throttled)
+// Unified scroll handler (navbar state + hero parallax), rAF-throttled
 const heroLanding = document.getElementById("landing");
 const heroVisualScroll = document.getElementById("heroVisual");
-let heroScrollTicking = false;
+const heroTextScroll = heroLanding ? heroLanding.querySelector(".hero-text") : null;
+let scrollTicking = false;
+let navScrolled = null;
 function applyHeroScroll() {
-  heroScrollTicking = false;
+  scrollTicking = false;
+  const y = window.scrollY || 0;
+  const scrolled = y > 24;
+  if (scrolled !== navScrolled) {
+    navScrolled = scrolled;
+    navbar.classList.toggle("scrolled", scrolled);
+  }
   if (!heroLanding || heroLanding.hidden || prefersReducedMotion()) return;
-  const y = Math.min(window.scrollY || 0, 900);
-  if (heroVisualScroll) heroVisualScroll.style.setProperty("--scroll-par", (y * 0.12).toFixed(1) + "px");
-  const heroTextEl = heroLanding.querySelector(".hero-text");
-  if (heroTextEl) heroTextEl.style.setProperty("--scroll-par", (y * 0.06).toFixed(1) + "px");
+  const clamped = Math.min(y, 900);
+  if (heroVisualScroll) heroVisualScroll.style.setProperty("--scroll-par", (clamped * 0.12).toFixed(1) + "px");
+  if (heroTextScroll) heroTextScroll.style.setProperty("--scroll-par", (clamped * 0.06).toFixed(1) + "px");
 }
 window.addEventListener("scroll", () => {
-  if (heroScrollTicking) return;
-  heroScrollTicking = true;
+  if (scrollTicking) return;
+  scrollTicking = true;
   requestAnimationFrame(applyHeroScroll);
 }, { passive: true });
+applyHeroScroll();
 
 // Tactile ripple on main interactive controls
 document.addEventListener("pointerdown", (event) => {
@@ -4364,12 +4476,19 @@ document.addEventListener("pointerdown", (event) => {
   setTimeout(() => ripple.remove(), 580);
 }, { passive: true });
 
+let resizeTicking = false;
 window.addEventListener("resize", () => {
-  if (currentRouteName) {
-    updateBottomTabs(currentRouteName);
-    updateSidebar(currentRouteName);
-  }
-  updateSectionTabs();
+  if (resizeTicking) return;
+  resizeTicking = true;
+  requestAnimationFrame(() => {
+    resizeTicking = false;
+    if (window.innerWidth > 1023) closeMobileNav();
+    if (currentRouteName) {
+      updateBottomTabs(currentRouteName, true);
+      updateSidebar(currentRouteName, true);
+    }
+    updateSectionTabs(true);
+  });
 }, { passive: true });
 
 (async function boot() {
@@ -4390,8 +4509,6 @@ window.addEventListener("resize", () => {
   updateNav();
   syncModeUI();
   syncLangUI();
-  const langBtn = document.getElementById("langToggle");
-  if (langBtn) langBtn.addEventListener("click", () => setLanguage(currentLang === "en" ? "th" : "en"));
   await render();
-  applyI18n(document.body);
+  applyI18nPage();
 })();
