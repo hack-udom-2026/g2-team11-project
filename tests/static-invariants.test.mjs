@@ -74,3 +74,92 @@ test("ไฟล์ตั้งค่าสภาพแวดล้อมตั�
     assert.ok(!/(sk-[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{30,})/.test(text), `พบคีย์ลับฝังใน ${path.relative(ROOT, file)}`);
   }
 });
+
+test("UI upgrade: Anuphan, Liquid Glass แบบมี -webkit-, bottom tabs, language toggle, reduced motion", () => {
+  const css = readFileSync(path.join(ROOT, "webpage/style.css"), "utf8");
+  const html = readFileSync(path.join(ROOT, "webpage/index.html"), "utf8");
+  const js = readFileSync(path.join(ROOT, "webpage/script.js"), "utf8");
+  assert.ok(/Anuphan/.test(css), "ต้องประกาศฟอนต์ Anuphan");
+  assert.ok(/@font-face/.test(css), "ต้องมี @font-face");
+  assert.ok(/-webkit-backdrop-filter/.test(css), "ต้องมี -webkit-backdrop-filter");
+  assert.ok(/prefers-reduced-motion/.test(css), "ต้องรองรับ prefers-reduced-motion");
+  assert.ok(/id="bottomTabs"/.test(html), "ต้องมีแถบแท็บล่าง");
+  assert.ok(/id="langToggle"/.test(html), "ต้องมีปุ่มสลับภาษา");
+  assert.ok(/lang-toggle/.test(css), "ต้องมีสไตล์ปุ่มภาษา");
+  assert.ok(/prefers-color-scheme/.test(js), "โหมดสีต้องตามเครื่อง");
+  assert.ok(/\/auth\/google\/start/.test(js), "ต้องมีปุ่ม Google login");
+  assert.ok(/setLanguage|applyI18n/.test(js), "ต้องมีระบบสองภาษา");
+  assert.ok(/fxLevelUp|fxSkillUnlock/.test(js), "ต้องมีเอฟเฟกต์เลเวลอัป/ปลดล็อกสกิล");
+  assert.ok(/section-tabs/.test(js), "ต้องมีเมนูย่อย 4 กลุ่ม");
+  assert.ok(!/https?:\/\/(cdn|unpkg|cdnjs|fonts\.googleapis)/.test(html), "ห้ามใช้ CDN ภายนอกใน HTML");
+  assert.ok(/aria-label="สลับโหมดสี"|id="modeToggle"/.test(html), "ต้องมีปุ่มสลับโหมดสี");
+});
+
+test("ทุกหน้ามีปุ่ม/ลิงก์นำทางหลักครบ 4 กลุ่ม และหน้า public แสดงเฉพาะชื่อเล่น", () => {
+  const html = readFileSync(path.join(ROOT, "webpage/index.html"), "utf8");
+  for (const group of ["home", "skills", "community", "market"]) {
+    assert.ok(html.includes('data-tab-group="' + group + '"'), "missing bottom tab group " + group);
+  }
+  const api = readFileSync(path.join(ROOT, "api/index.js"), "utf8");
+  assert.ok(api.includes('/api/auth/google/start'), "missing Google OAuth start route");
+  assert.ok(api.includes('/api/admin/guardian-pending'), "missing guardian queue route");
+  assert.ok(api.includes('/api/admin/posts/:id/moderate'), "missing post moderation route");
+  assert.ok(api.includes('/api/admin/products/:id/moderate'), "missing product moderation route");
+  assert.ok(/ageZoneFrom/.test(api), "missing age zone enforcement");
+  assert.ok(/GOOGLE_CLIENT_ID/.test(api) && /GOOGLE_CLIENT_SECRET/.test(api), "missing Google secrets usage");
+});
+
+test("Motion system: view transitions, shared element names, stagger, reduced motion", () => {
+  const css = readFileSync(path.join(ROOT, "webpage/style.css"), "utf8");
+  const js = readFileSync(path.join(ROOT, "webpage/script.js"), "utf8");
+  assert.ok(/document\.startViewTransition/.test(js), "ต้องใช้ View Transitions API");
+  assert.ok(/animatePageContent/.test(js), "ต้องมี staggered entrance ต่อหน้า");
+  assert.ok(/view-transition-name/.test(css), "ต้องมี shared element names");
+  assert.ok(/--ease-spring/.test(css) && /--dur-base/.test(css), "ต้องมี motion tokens");
+  assert.ok(/rippleOut/.test(css) && /ripple/.test(js), "ต้องมี ripple micro-interaction");
+  assert.ok(/prefers-reduced-motion/.test(css), "ต้องลด motion ตามเครื่อง");
+  assert.ok(/toast-progress/.test(css) && /toast-progress/.test(js), "ต้องมี toast progress animation");
+});
+
+test("Motion V5: directional view transitions, scroll choreography, shared header, SVG line draw", () => {
+  const css = readFileSync(path.join(ROOT, "webpage/style.css"), "utf8");
+  const js = readFileSync(path.join(ROOT, "webpage/script.js"), "utf8");
+  assert.ok(/data-nav-motion="forward"/.test(css), "missing forward view transition");
+  assert.ok(/data-nav-motion="back"/.test(css), "missing back view transition");
+  assert.ok(/scroll-reveal/.test(css) && /observeScrollReveal/.test(js), "missing scroll choreography");
+  assert.ok(/view-transition-name: page-head/.test(css), "missing shared page header morph");
+  assert.ok(/drawPath/.test(css), "missing hero/auth SVG line draw animation");
+  assert.ok(/navMotionKind/.test(js), "missing route direction calculation");
+  assert.ok(/IntersectionObserver/.test(js) && /pageRevealObserver/.test(js), "missing scroll observer");
+});
+
+test("Motion V6: motion director, card morph, sliding pills, vt-pending, theme crossfade", () => {
+  const css = readFileSync(path.join(ROOT, "webpage/style.css"), "utf8");
+  const js = readFileSync(path.join(ROOT, "webpage/script.js"), "utf8");
+  const html = readFileSync(path.join(ROOT, "webpage/index.html"), "utf8");
+  assert.ok(/runMotionTransition/.test(js), "missing centralized motion director");
+  assert.ok(/prepareContent/.test(js) && /vt-pending/.test(css), "missing pending content orchestration");
+  assert.ok(/viewTransitionName = "morph-card"/.test(js) && /view-transition-group\(morph-card\)/.test(css), "missing card-to-detail shared morph");
+  assert.ok(/view-transition-name: auth-visual/.test(css) && /view-transition-name: auth-card/.test(css), "missing auth shared elements");
+  assert.ok(/view-transition-name: app-sidebar/.test(css) && /view-transition-name: mobile-tabs/.test(css), "missing persistent shell names");
+  assert.ok(/class="side-pill"/.test(html) && /side-pill/.test(css) && /side-pill/.test(js), "missing sidebar sliding pill");
+  assert.ok(/sub-pill/.test(js) && /\.sub-pill/.test(css), "missing section-tabs sliding pill");
+  assert.ok(/theme-anim/.test(js) && /html\.theme-anim/.test(css), "missing theme color crossfade");
+  assert.ok(/fx-ring/.test(js) && /\.fx-ring/.test(css), "missing level-up ring FX");
+  assert.ok(/modeIconIn/.test(css) && /fx-out/.test(css), "missing micro icon / FX exit animation");
+  assert.ok(/\.vt-pending, \.motion-item[\s\S]{0,220}animation: none/.test(css), "reduced motion must neutralize new motion");
+});
+
+test("Motion V7: surface motion signatures, ambient layers, pointer glow, richer FX and reduced motion", () => {
+  const css = readFileSync(path.join(ROOT, "webpage/style.css"), "utf8");
+  const js = readFileSync(path.join(ROOT, "webpage/script.js"), "utf8");
+  assert.ok(/motionItemIn/.test(css) && /--mot-x/.test(css) && /\.item-row\.motion-item/.test(css), "missing per-surface motion signatures");
+  assert.ok(/Math\.min\(i \* 26, 190\)/.test(js) && /Math\.min\(idx \* 32, 160\)/.test(js), "missing refined stagger timing");
+  assert.ok(/cursor-glow/.test(js) && /\.cursor-glow/.test(css), "missing pointer halo");
+  assert.ok(/glowDrift/.test(css) && /orbitSlow/.test(css) && /heroDotDrift/.test(css), "missing ambient motion layers");
+  assert.ok(/fx-flash/.test(js) && /fx-sparks/.test(js) && /fxSkillOut/.test(css), "missing richer level-up/skill FX");
+  assert.ok(/stackIn1/.test(css) && /barSheen/.test(css) && /tabIconPop/.test(css) && /authGlow/.test(css), "missing landing/auth detail choreography");
+  assert.ok(/revealPartIn/.test(css) && /actionBtnIn/.test(css) && /pointIn/.test(css), "missing hero/reveal cascades");
+  const tail = css.slice(css.lastIndexOf("V7 MOTION FINISH"));
+  assert.ok(/prefers-reduced-motion: reduce/.test(tail) && /\.cursor-glow \{ display: none/.test(tail), "V7 must respect reduced motion");
+});

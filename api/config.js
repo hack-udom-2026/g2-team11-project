@@ -89,6 +89,31 @@ export const XEN_MONTHLY = Object.freeze({
 
 export const XEN_ANNIVERSARY = Object.freeze({ reward: 1000, days: 365 });
 
+// ---------- โซนอายุ + การกำกับดูแลเนื้อหา ----------
+export const AGE_ZONES = Object.freeze({
+  UNDER_13: "under13",
+  TEEN: "13_17",
+  ADULT: "18_plus",
+});
+
+export function ageZoneFrom(age) {
+  if (age === null || age === undefined || !Number.isFinite(Number(age))) return null;
+  const a = Number(age);
+  if (a < 0) return null;
+  if (a < 13) return AGE_ZONES.UNDER_13;
+  if (a < 18) return AGE_ZONES.TEEN;
+  return AGE_ZONES.ADULT;
+}
+
+export const MODERATION = Object.freeze({
+  child_age_limit: 13,
+  minor_age_limit: 18,
+  minor_post_requires_approval: true,
+  minor_comment_requires_approval: true,
+  product_requires_approval: true,
+  guardian_consent_required_under: 13,
+});
+
 // ---------- idempotency key builders (กันให้ EXP/XEN ซ้ำ) ----------
 export const KEYS = Object.freeze({
   questSubmission: (submissionId, dimension) => `quest_submission:${submissionId}:${dimension}`,

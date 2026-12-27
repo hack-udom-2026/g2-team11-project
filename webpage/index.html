@@ -2,13 +2,16 @@
 <html lang="th">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d12">
+  <meta name="color-scheme" content="dark light">
   <title>Amanah up — เปลี่ยนชีวิตจริงให้เป็นเกม RPG</title>
   <meta name="description" content="Amanah up แพลตฟอร์มพัฒนาตนเองแบบเกม RPG รับเควสในชีวิตจริง สะสม EXP ปลดล็อกต้นไม้สกิล แลกเปลี่ยนความรู้ และเติบโตไปพร้อมชุมชน">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%232563eb'/%3E%3Cstop offset='1' stop-color='%230d9488'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='24' height='24' rx='6' fill='url(%23g)'/%3E%3Cpath d='M7 14.5l5-6 5 6' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <a class="skip-link" href="#top">ข้ามไปยังเนื้อหาหลัก</a>
   <div class="bg-grid" aria-hidden="true"></div>
   <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
   <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
@@ -32,8 +35,11 @@
         <li><a href="#/market">มาร์เก็ตเพลส</a></li>
         <li><a href="#/wallet">กระเป๋า XEN</a></li>
       </ul>
+      <div class="nav-tools">
+        <button class="lang-toggle" id="langToggle" type="button" aria-label="Switch to English" title="English">EN</button>
+        <button class="mode-toggle" id="modeToggle" type="button" aria-label="สลับโหมดสี"></button>
+      </div>
       <div class="nav-auth" id="navAuth"></div>
-      <button class="mode-toggle" id="modeToggle" type="button" aria-label="สลับโหมดสี"></button>
     </nav>
   </header>
 
@@ -60,11 +66,43 @@
           </div>
 
           <div class="hero-visual" id="heroVisual">
-            <div class="orb-wrap" aria-hidden="true">
-              <div class="orb">
-                <span class="orb-ring"></span>
-                <span class="orb-ring-2"></span>
-              </div>
+            <div class="hero-art" aria-hidden="true">
+              <svg viewBox="0 0 560 560" fill="none">
+                <defs>
+                  <linearGradient id="heroLine" x1="120" y1="430" x2="430" y2="140" gradientUnits="userSpaceOnUse">
+                    <stop style="stop-color:var(--accent)" stop-opacity="0.25"/>
+                    <stop offset="0.55" style="stop-color:var(--accent)" stop-opacity="0.9"/>
+                    <stop offset="1" style="stop-color:var(--accent)" stop-opacity="0.35"/>
+                  </linearGradient>
+                  <radialGradient id="heroAura" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(280 280) rotate(90) scale(230)">
+                    <stop style="stop-color:var(--accent)" stop-opacity="0.16"/>
+                    <stop offset="1" style="stop-color:var(--accent)" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <circle cx="280" cy="280" r="230" fill="url(#heroAura)"/>
+                <circle cx="280" cy="280" r="230" stroke="currentColor" stroke-opacity="0.12"/>
+                <circle cx="280" cy="280" r="168" stroke="currentColor" stroke-opacity="0.16" stroke-dasharray="3 12" stroke-linecap="round"/>
+                <path d="M118 430C160 340 236 382 270 302C304 222 350 176 432 142" stroke="url(#heroLine)" stroke-width="3" stroke-linecap="round"/>
+                <g fill="currentColor">
+                  <circle cx="118" cy="430" r="7"/>
+                  <circle cx="270" cy="302" r="6" fill-opacity="0.85"/>
+                  <circle cx="432" cy="142" r="7"/>
+                </g>
+                <g stroke="currentColor" stroke-width="1.5">
+                  <circle cx="118" cy="430" r="18" stroke-opacity="0.35"/>
+                  <circle cx="270" cy="302" r="16" stroke-opacity="0.3"/>
+                  <circle cx="432" cy="142" r="18" stroke-opacity="0.35"/>
+                </g>
+                <g fill="currentColor" fill-opacity="0.35">
+                  <path d="M392 256l3.2 8.8 8.8 3.2-8.8 3.2-3.2 8.8-3.2-8.8-8.8-3.2 8.8-3.2z"/>
+                  <path d="M156 198l2.4 6.6 6.6 2.4-6.6 2.4-2.4 6.6-2.4-6.6-6.6-2.4 6.6-2.4z"/>
+                  <circle cx="180" cy="300" r="4"/>
+                  <circle cx="356" cy="352" r="5"/>
+                </g>
+                <g stroke="currentColor" stroke-opacity="0.14">
+                  <path d="M280 50v36M280 474v36M50 280h36M474 280h36"/>
+                </g>
+              </svg>
             </div>
             <article class="player-card">
               <div class="pc-head">
@@ -301,6 +339,38 @@
       </section>
     </div>
 
+    <aside class="app-sidebar" id="appSidebar" aria-label="เมนูหลัก">
+      <span class="side-pill" aria-hidden="true"></span>
+      <div class="side-brand">
+        <a class="logo" href="#/dashboard" aria-label="Amanah up">
+          <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-7 6 7"/></svg></span>
+          <span class="logo-text">Amanah <em>up</em></span>
+        </a>
+        <span class="side-caption">Real-Life RPG</span>
+      </div>
+      <div class="side-group">
+        <span class="side-label">พื้นที่ทำงาน</span>
+        <a href="#/dashboard" data-side="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20a1 1 0 01-1 1h-4.5v-6h-5v6H5a1 1 0 01-1-1z"/></svg><span>แดชบอร์ด</span></a>
+        <a href="#/quests" data-side="quests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-3-6 3z"/><path d="M9 9h6M9 12.5h4"/></svg><span>เควส</span></a>
+        <a href="#/skills" data-side="skills"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-7"/><path d="M12 14l-4-3M12 14l4-3"/><path d="M12 4l3.5 4h-2l3 4h-9l3-4h-2z"/></svg><span>ต้นไม้สกิล</span></a>
+        <a href="#/profile" data-side="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.5-5.4 7-5.4s6.2 1.8 7 5.4"/></svg><span>โปรไฟล์</span></a>
+      </div>
+      <div class="side-group">
+        <span class="side-label">สังคมและคลัง</span>
+        <a href="#/community" data-side="community"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.4-3 2.5-4.7 5.5-4.7s5.1 1.7 5.5 4.7"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.6c2.4.2 4 1.7 4.4 4.4"/></svg><span>ชุมชน</span></a>
+        <a href="#/leaderboard" data-side="leaderboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 01-8 0z"/><path d="M8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8.5 20h7M9.5 17h5"/></svg><span>กระดานผู้นำ</span></a>
+        <a href="#/market" data-side="market"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9a2.5 2.5 0 005 0 2.5 2.5 0 005 0 2.5 2.5 0 005 0"/><path d="M5 11v9h14v-9M9 20v-5h6v5"/></svg><span>มาร์เก็ตเพลส</span></a>
+        <a href="#/wallet" data-side="wallet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 016.5 5H18v3"/><rect x="4" y="8" width="16" height="12" rx="2.5"/><path d="M15 14h2"/></svg><span>กระเป๋า XEN</span></a>
+      </div>
+      <div class="side-group side-secondary">
+        <span class="side-label">เครื่องมือ</span>
+        <a href="#/companion" data-side="companion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/></svg><span>Nova AI</span></a>
+        <a href="#/world" data-side="world"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M3.5 12h17"/></svg><span>My World</span></a>
+        <a href="#/achievements" data-side="achievements"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5"/><path d="M8.5 13.5L7 21l5-2.5L17 21l-1.5-7.5"/></svg><span>รางวัล</span></a>
+        <a href="#/settings" data-side="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>ตั้งค่า</span></a>
+        <a href="#/admin" data-side="admin" data-admin-only hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><span>ห้องแอดมิน</span></a>
+      </div>
+    </aside>
     <div id="app" hidden></div>
   </main>
 
@@ -325,6 +395,26 @@
     </div>
   </footer>
 
+  <nav class="bottom-tabs" id="bottomTabs" aria-label="เมนูหลัก">
+    <span class="tab-pill" aria-hidden="true"></span>
+    <a href="#/dashboard" data-tab-group="home" aria-label="แดชบอร์ดและเควส">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5V20a1 1 0 01-1 1h-4.5v-6h-5v6H5a1 1 0 01-1-1z"/></svg>
+      <span>หน้าหลัก</span>
+    </a>
+    <a href="#/skills" data-tab-group="skills" aria-label="ต้นไม้สกิลและโปรไฟล์">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-7"/><path d="M12 14l-4-3M12 14l4-3"/><path d="M12 4l3.5 4h-2l3 4h-9l3-4h-2z"/></svg>
+      <span>สกิล</span>
+    </a>
+    <a href="#/community" data-tab-group="community" aria-label="ชุมชนและกระดานผู้นำ">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.4-3 2.5-4.7 5.5-4.7s5.1 1.7 5.5 4.7"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.6c2.4.2 4 1.7 4.4 4.4"/></svg>
+      <span>ชุมชน</span>
+    </a>
+    <a href="#/market" data-tab-group="market" aria-label="มาร์เก็ตเพลสและกระเป๋า">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9a2.5 2.5 0 005 0 2.5 2.5 0 005 0 2.5 2.5 0 005 0"/><path d="M5 11v9h14v-9M9 20v-5h6v5"/></svg>
+      <span>มาร์เก็ต</span>
+    </a>
+  </nav>
+  <div id="fxLayer" class="fx-layer" aria-hidden="true"></div>
   <script src="script.js"></script>
 </body>
 </html>

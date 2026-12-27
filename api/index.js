@@ -16,6 +16,8 @@ import {
   XEN_MONTHLY,
   XEN_ANNIVERSARY,
   KEYS,
+  ageZoneFrom,
+  MODERATION,
 } from "./config.js";
 
 const app = express();
@@ -369,14 +371,15 @@ const DEMO_MARKET_ITEMS = [
   sample_chapters: JSON.stringify(item.chapters),
   license_options: "personal,educational,commercial,extended",
 }));
-const THEMES = ["default", "nebula", "aurora", "sunset", "ocean"];
-const PROFILE_THEMES = ["default", "aurora", "sunset", "ocean"];
+const THEMES = ["sapphire", "emerald", "copper"];
+const PROFILE_THEMES = ["sapphire", "emerald", "copper"];
 const PROFILE_VISIBILITIES = ["public", "members_only", "private"];
 const AVATAR_PRESET_IDS = ["nova", "comet", "orbit", "luna", "pulse", "ember", "tide", "leaf"];
 function normalizeProfileTheme(raw) {
   const t = String(raw || "").trim().toLowerCase();
-  if (!t || t === "nebula" || !PROFILE_THEMES.includes(t)) return "default";
-  return t;
+  const legacy = { "": "sapphire", default: "sapphire", nebula: "sapphire", ocean: "sapphire", aurora: "emerald", sunset: "copper" };
+  if (legacy[t]) return legacy[t];
+  return PROFILE_THEMES.includes(t) ? t : "sapphire";
 }
 const POST_TYPES = ["general", "flex", "discussion", "question", "article", "poll", "photo", "video", "idea", "review", "challenge"];
 const POST_CATEGORIES = [...SKILL_DOMAINS];
@@ -403,6 +406,71 @@ function ageFrom(birthdate) {
   const b = new Date(birthdate + "T00:00:00Z");
   if (Number.isNaN(b.getTime())) return null;
   return Math.floor((Date.now() - b.getTime()) / (365.25 * 86400000));
+}
+
+function ageZoneOf(user) {
+  return ageZoneFrom(ageFrom(user && user.birthdate));
+}
+
+// ผู้ใช้ที่ไม่มีวันเกิดถือว่าต้องถูกตรวจสอบก่อนเพื่อความปลอดภัยของเยาวชน
+function isMinorUser(user) {
+  const age = ageFrom(user && user.birthdate);
+  return age === null || age < MODERATION.minor_age_limit;
+}
+
+function needsGuardianConsent(user) {
+  const age = ageFrom(user && user.birthdate);
+  return age !== null && age < MODERATION.guardian_consent_required_under && !user.guardian_consent_at;
+}
+
+function requireGuardianConsent(req, res, next) {
+  if (needsGuardianConsent(req.user)) {
+    return res.status(403).json({
+      error: "บัญชีอายุต่ำกว่า 13 ปีต้องรอแอดมินยืนยันความยินยอมของผู้ปกครองก่อนจึงจะใช้ฟีเจอร์นี้ได้",
+      code: "GUARDIAN_CONSENT_REQUIRED",
+    });
+  }
+  next();
+}
+
+function parseCookies(req) {
+  const out = {};
+  const raw = String(req.headers.cookie || "");
+  if (!raw) return out;
+  for (const part of raw.split(";")) {
+    const i = part.indexOf("=");
+    if (i < 0) continue;
+    const k = part.slice(0, i).trim();
+    const v = part.slice(i + 1).trim();
+    if (k) { try { out[k] = decodeURIComponent(v); } catch (err) { out[k] = v; } }
+  }
+  return out;
+}
+
+function getBearerToken(req) {
+  const header = req.headers.authorization || "";
+  return header.startsWith("Bearer ") ? header.slice(7) : null;
+}
+
+function getRequestToken(req) {
+  return getBearerToken(req) || parseCookies(req).session_token || null;
+}
+
+function appendCookie(res, cookie) {
+  const prev = res.getHeader("Set-Cookie");
+  if (!prev) res.setHeader("Set-Cookie", [cookie]);
+  else if (Array.isArray(prev)) res.setHeader("Set-Cookie", [...prev, cookie]);
+  else res.setHeader("Set-Cookie", [String(prev), cookie]);
+}
+
+function setSessionCookie(res, token, req) {
+  const origin = requestOrigin(req);
+  const secure = origin.startsWith("https://") ? "; Secure" : "";
+  appendCookie(res, "session_token=" + encodeURIComponent(token) + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" + (60 * 60 * 24 * 30) + secure);
+}
+
+function clearSessionCookie(res) {
+  appendCookie(res, "session_token=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
 }
 
 async function hashPassword(password, salt) {
@@ -456,7 +524,7 @@ async function shapeUser(u) {
     display_name: (profile && (profile.display_name || profile.username)) || u.username,
     avatar_url: (profile && profile.avatar_url) || "",
     bio: (profile && profile.bio) || u.bio || "",
-    world_theme: (profile && profile.world_theme) || u.world_theme || "nebula",
+    world_theme: normalizeProfileTheme((profile && profile.world_theme) || u.world_theme),
     role: u.role,
     level: u.level,
     exp: u.exp,
@@ -476,12 +544,16 @@ const SCHEMA = [
     username TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     email TEXT,
+    google_sub TEXT,
+    email_verified INTEGER DEFAULT 0,
     status TEXT DEFAULT 'active',
+    guardian_consent_at TEXT,
+    guardian_consent_by INTEGER,
     display_name TEXT,
     bio TEXT DEFAULT '',
     birthdate TEXT,
     role TEXT DEFAULT 'user',
-    world_theme TEXT DEFAULT 'nebula',
+    world_theme TEXT DEFAULT 'sapphire',
     interests TEXT DEFAULT '[]',
     exp INTEGER DEFAULT 0,
     level INTEGER DEFAULT 1,
@@ -503,7 +575,7 @@ const SCHEMA = [
     avatar_url TEXT DEFAULT '',
     visibility TEXT DEFAULT 'public',
     bio TEXT DEFAULT '',
-    world_theme TEXT DEFAULT 'nebula',
+    world_theme TEXT DEFAULT 'sapphire',
     interests TEXT DEFAULT '[]'
   )`,
   `CREATE TABLE IF NOT EXISTS user_identities (
@@ -587,6 +659,10 @@ const SCHEMA = [
     media_url TEXT DEFAULT '',
     visibility TEXT DEFAULT 'public',
     poll_options TEXT DEFAULT '',
+    status TEXT DEFAULT 'approved',
+    moderation_note TEXT DEFAULT '',
+    moderated_by INTEGER,
+    moderated_at TEXT,
     pinned INTEGER DEFAULT 0,
     deleted INTEGER DEFAULT 0,
     edited_at TEXT,
@@ -599,6 +675,10 @@ const SCHEMA = [
     user_id INTEGER NOT NULL,
     content TEXT NOT NULL,
     parent_id INTEGER,
+    status TEXT DEFAULT 'approved',
+    moderation_note TEXT DEFAULT '',
+    moderated_by INTEGER,
+    moderated_at TEXT,
     deleted INTEGER DEFAULT 0,
     created_at TEXT DEFAULT (datetime('now'))
   )`,
@@ -1034,7 +1114,12 @@ const MIGRATIONS = [
   "ALTER TABLE quests ADD COLUMN domain TEXT DEFAULT 'general'",
   // คอลัมน์ใหม่ของ v2 (ฐานข้อมูลเดิมจะ ALTER เพิ่ม / ฐานใหม่มีอยู่แล้วใน SCHEMA)
   "ALTER TABLE users ADD COLUMN email TEXT",
+  "ALTER TABLE users ADD COLUMN google_sub TEXT",
+  "ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0",
+  "ALTER TABLE users ADD COLUMN guardian_consent_at TEXT",
+  "ALTER TABLE users ADD COLUMN guardian_consent_by INTEGER",
   "ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'active'",
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users (google_sub)",
   "ALTER TABLE quests ADD COLUMN status TEXT DEFAULT 'active'",
   "ALTER TABLE quests ADD COLUMN visibility TEXT DEFAULT 'public'",
   "ALTER TABLE quests ADD COLUMN gen_tags TEXT DEFAULT ''",
@@ -1045,6 +1130,17 @@ const MIGRATIONS = [
   "ALTER TABLE products ADD COLUMN table_of_contents TEXT DEFAULT ''",
   "ALTER TABLE products ADD COLUMN sample_chapters TEXT DEFAULT ''",
   "ALTER TABLE products ADD COLUMN license_options TEXT DEFAULT 'personal,educational,commercial,extended'",
+  "ALTER TABLE products ADD COLUMN moderation_note TEXT DEFAULT ''",
+  "ALTER TABLE products ADD COLUMN moderated_by INTEGER",
+  "ALTER TABLE products ADD COLUMN moderated_at TEXT",
+  "ALTER TABLE posts ADD COLUMN status TEXT DEFAULT 'approved'",
+  "ALTER TABLE posts ADD COLUMN moderation_note TEXT DEFAULT ''",
+  "ALTER TABLE posts ADD COLUMN moderated_by INTEGER",
+  "ALTER TABLE posts ADD COLUMN moderated_at TEXT",
+  "ALTER TABLE comments ADD COLUMN status TEXT DEFAULT 'approved'",
+  "ALTER TABLE comments ADD COLUMN moderation_note TEXT DEFAULT ''",
+  "ALTER TABLE comments ADD COLUMN moderated_by INTEGER",
+  "ALTER TABLE comments ADD COLUMN moderated_at TEXT",
   "ALTER TABLE purchases ADD COLUMN idempotency_key TEXT",
   "CREATE UNIQUE INDEX IF NOT EXISTS idx_purchases_idempotency ON purchases (idempotency_key)",
 ];
@@ -1173,13 +1269,14 @@ app.use((req, res, next) => {
 });
 
 async function currentUser(req) {
-  const header = req.headers.authorization || "";
-  if (!header.startsWith("Bearer ")) return null;
-  const token = header.slice(7);
+  const token = getRequestToken(req);
+  if (!token) return null;
   const row = await env.DB.prepare(
     "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?"
   ).bind(token).first();
-  return row || null;
+  if (!row) return null;
+  if (row.status && row.status !== "active") return null;
+  return row;
 }
 
 function requireAuth(req, res, next) {
@@ -1424,6 +1521,7 @@ app.post("/api/auth/register", async (req, res) => {
   const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first();
   const token = makeToken();
   await env.DB.prepare("INSERT INTO sessions (token, user_id) VALUES (?, ?)").bind(token, user.id).run();
+  setSessionCookie(res, token, req);
   res.status(201).json({ token, user: await shapeUser(user) });
 });
 
@@ -1432,17 +1530,148 @@ app.post("/api/auth/login", async (req, res) => {
   const user = await env.DB.prepare("SELECT * FROM users WHERE username = ?")
     .bind(String(username || "")).first();
   if (!user) return res.status(401).json({ error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" });
+  if (user.status && user.status !== "active") return res.status(403).json({ error: "บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อแอดมิน" });
   const ok = await verifyPassword(String(password || ""), user.password_hash);
   if (!ok) return res.status(401).json({ error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" });
   const token = makeToken();
   await env.DB.prepare("INSERT INTO sessions (token, user_id) VALUES (?, ?)").bind(token, user.id).run();
+  setSessionCookie(res, token, req);
   res.json({ token, user: await shapeUser(user) });
 });
 
 app.post("/api/auth/logout", requireAuth, async (req, res) => {
-  const token = (req.headers.authorization || "").slice(7);
-  await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
+  const token = getRequestToken(req);
+  if (token) await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
+  clearSessionCookie(res);
   res.status(204).end();
+});
+
+function requestOrigin(req) {
+  if (env.APP_ORIGIN) return String(env.APP_ORIGIN).replace(/\/+$/, "");
+  const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "http").split(",")[0].trim();
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "localhost:8787").split(",")[0].trim();
+  return proto + "://" + host;
+}
+
+function googleConfig() {
+  const clientId = env.GOOGLE_CLIENT_ID || "";
+  const clientSecret = env.GOOGLE_CLIENT_SECRET || "";
+  return { clientId, clientSecret, configured: !!(clientId && clientSecret) };
+}
+
+function randomPasswordHash() {
+  return makePasswordHash(crypto.randomUUID() + ":" + crypto.randomUUID());
+}
+
+async function uniqueUsernameFromEmail(email, name) {
+  const raw = String(email || "").split("@")[0] || String(name || "user");
+  let base = raw.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 16);
+  if (base.length < 3) base = "user" + base;
+  let candidate = base.slice(0, 20);
+  let n = 1;
+  while (await env.DB.prepare("SELECT 1 FROM users WHERE username = ?").bind(candidate).first()) {
+    candidate = (base + n).slice(0, 20);
+    n += 1;
+  }
+  return candidate;
+}
+
+// Google OAuth 2.0 Authorization Code Flow — ความลับอยู่ใน Cloudflare Secrets เท่านั้น
+app.get("/api/auth/google/start", (req, res) => {
+  const cfg = googleConfig();
+  if (!cfg.configured) {
+    return res.status(503).json({ error: "ยังไม่ได้ตั้งค่า Google OAuth (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)", code: "GOOGLE_NOT_CONFIGURED" });
+  }
+  const origin = requestOrigin(req);
+  const redirectUri = origin + "/api/auth/google/callback";
+  const state = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
+  const secure = origin.startsWith("https://") ? "; Secure" : "";
+  appendCookie(res, "oauth_state=" + state + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=600" + secure);
+  const params = new URLSearchParams({
+    client_id: cfg.clientId,
+    redirect_uri: redirectUri,
+    response_type: "code",
+    scope: "openid email profile",
+    state,
+    prompt: "select_account",
+    access_type: "online",
+  });
+  res.redirect("https://accounts.google.com/o/oauth2/v2/auth?" + params.toString());
+});
+
+app.get("/api/auth/google/callback", async (req, res) => {
+  const cfg = googleConfig();
+  const origin = requestOrigin(req);
+  const fail = (code) => res.redirect(origin + "/#/login?google_error=" + encodeURIComponent(code));
+  if (!cfg.configured) return fail("not_configured");
+  const { code, state, error } = req.query || {};
+  if (error || !code || !state) return fail("cancelled");
+  const cookies = parseCookies(req);
+  appendCookie(res, "oauth_state=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
+  if (!cookies.oauth_state || cookies.oauth_state !== String(state)) return fail("state");
+  const redirectUri = origin + "/api/auth/google/callback";
+  let profile;
+  try {
+    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code: String(code),
+        client_id: cfg.clientId,
+        client_secret: cfg.clientSecret,
+        redirect_uri: redirectUri,
+        grant_type: "authorization_code",
+      }).toString(),
+    });
+    const tokenData = await tokenRes.json();
+    if (!tokenRes.ok || !tokenData.access_token) return fail("token");
+    const infoRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+      headers: { Authorization: "Bearer " + tokenData.access_token },
+    });
+    profile = await infoRes.json();
+    if (!infoRes.ok || !profile.sub) return fail("profile");
+  } catch (err) {
+    return fail("network");
+  }
+  const email = String(profile.email || "").trim().toLowerCase();
+  const emailVerified = profile.email_verified === true || profile.email_verified === "true";
+  const googleSub = String(profile.sub);
+  let user = await env.DB.prepare("SELECT * FROM users WHERE google_sub = ?").bind(googleSub).first();
+  if (!user && email && emailVerified) {
+    user = await env.DB.prepare("SELECT * FROM users WHERE lower(email) = ? AND (google_sub IS NULL OR google_sub = '') ORDER BY id LIMIT 1")
+      .bind(email).first();
+    if (user) {
+      await env.DB.prepare("UPDATE users SET google_sub = ?, email_verified = 1 WHERE id = ?").bind(googleSub, user.id).run();
+      user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(user.id).first();
+    }
+  }
+  if (!user) {
+    const username = await uniqueUsernameFromEmail(email, profile.name);
+    const pwHash = await randomPasswordHash();
+    const displayName = String(profile.name || username).trim().slice(0, 32) || username;
+    const result = await env.DB.prepare(
+      "INSERT INTO users (username, password_hash, email, google_sub, email_verified, status, display_name, world_theme) VALUES (?, ?, ?, ?, 1, 'active', ?, 'sapphire')"
+    ).bind(username, pwHash, email || null, googleSub, displayName).run();
+    const userId = result.meta.last_row_id;
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO profiles (user_id, display_name, username) VALUES (?, ?, ?)").bind(userId, displayName, username),
+      env.DB.prepare("INSERT INTO user_identities (user_id, verification_status) VALUES (?, 'unverified')").bind(userId),
+      env.DB.prepare("INSERT INTO xen_wallets (user_id, balance) VALUES (?, 0)").bind(userId),
+      env.DB.prepare("INSERT INTO user_progress_dimensions (user_id, dimension_type, ref_id, exp, level) VALUES (?, 'overall_level', 0, 0, 1)").bind(userId),
+    ]);
+    user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first();
+  }
+  if (user.status && user.status !== "active") return fail("suspended");
+  const token = makeToken();
+  await env.DB.prepare("INSERT INTO sessions (token, user_id) VALUES (?, ?)").bind(token, user.id).run();
+  setSessionCookie(res, token, req);
+  res.redirect(origin + "/#/dashboard");
+});
+
+app.get("/api/auth/session", async (req, res) => {
+  const user = await currentUser(req);
+  if (!user) return res.json({ authenticated: false, user: null, google_enabled: googleConfig().configured });
+  res.json({ authenticated: true, user: await shapeUser(user), google_enabled: googleConfig().configured });
 });
 
 function parseInterests(raw) {
@@ -1537,6 +1766,9 @@ app.get("/api/me", requireAuth, async (req, res) => {
     global_rank: better.c + 1,
     friends: friends.c,
     generation: genOf(me.age),
+    age_zone: ageZoneOf(req.user),
+    guardian_consent_required: needsGuardianConsent(req.user),
+    guardian_consent_at: req.user.guardian_consent_at || null,
   });
 });
 
@@ -1578,7 +1810,11 @@ app.get("/api/profile", requireAuth, async (req, res) => {
       security: {
         password_configured: !!req.user.password_hash,
         account_status: req.user.status || "active",
+        google_linked: !!req.user.google_sub,
       },
+      age_zone: ageZoneOf(req.user),
+      guardian_consent_required: needsGuardianConsent(req.user),
+      guardian_consent_at: req.user.guardian_consent_at || null,
     },
   });
 });
@@ -1769,57 +2005,18 @@ app.get("/api/me/activity", requireAuth, async (req, res) => {
   })));
 });
 
-// โปรไฟล์สาธารณะ — ห้ามมีข้อมูลส่วนตัว (birthdate / identity_ref / email / ยอด XEN)
+// โปรไฟล์สาธารณะ — แสดงเฉพาะชื่อเล่น (nickname) และสถานะยืนยันตัวตน ไม่เปิดเผยข้อมูลส่วนตัว
 app.get("/api/profiles/:username", requireAuth, async (req, res) => {
-  const u = await env.DB.prepare("SELECT * FROM users WHERE username = ?")
+  const u = await env.DB.prepare("SELECT id, username, display_name, birthdate, status FROM users WHERE username = ?")
     .bind(String(req.params.username || "")).first();
-  if (!u) return res.status(404).json({ error: "ไม่พบผู้ใช้นี้" });
-  const profile = await env.DB.prepare("SELECT avatar_url, active_title_id FROM profiles WHERE user_id = ?")
-    .bind(u.id).first();
-  let activeTitle = null;
-  if (profile && profile.active_title_id) {
-    activeTitle = await env.DB.prepare("SELECT name FROM rewards_catalog WHERE id = ?")
-      .bind(profile.active_title_id).first();
+  if (!u || (u.status && u.status !== "active")) return res.status(404).json({ error: "ไม่พบผู้ใช้นี้" });
+  const profile = await env.DB.prepare("SELECT visibility FROM profiles WHERE user_id = ?").bind(u.id).first();
+  if (profile && profile.visibility && profile.visibility !== "public" && req.user.id !== u.id) {
+    return res.status(404).json({ error: "ไม่พบผู้ใช้นี้" });
   }
-  const verified = await isVerifiedUser(u.id);
-  const skillCount = await env.DB.prepare("SELECT COUNT(*) c FROM user_skills WHERE user_id = ?")
-    .bind(u.id).first();
-  const topSkills = await env.DB.prepare(
-    `SELECT s.name, s.category, s.tier, us.unlocked_at
-     FROM user_skills us JOIN skills s ON s.id = us.skill_id
-     WHERE us.user_id = ? ORDER BY s.tier DESC, us.unlocked_at DESC LIMIT 3`
-  ).bind(u.id).all();
-  const badges = await env.DB.prepare(
-    `SELECT rc.name, rc.icon_url, rc.description, ur.unlocked_at
-     FROM user_rewards ur JOIN rewards_catalog rc ON rc.id = ur.reward_id
-     WHERE ur.user_id = ? AND rc.reward_type = 'badge'
-     ORDER BY ur.unlocked_at DESC, rc.id LIMIT 6`
-  ).bind(u.id).all();
-  const achievements = await env.DB.prepare(
-    `SELECT rc.name, rc.description, ur.unlocked_at
-     FROM user_rewards ur JOIN rewards_catalog rc ON rc.id = ur.reward_id
-     WHERE ur.user_id = ? AND rc.reward_type = 'achievement'
-     ORDER BY ur.unlocked_at DESC, rc.id LIMIT 6`
-  ).bind(u.id).all();
-  const completed = await env.DB.prepare(
-    "SELECT COUNT(*) c FROM quest_submissions WHERE user_id = ? AND status = 'approved'"
-  ).bind(u.id).first();
-  const rewards = await rewardsSummary(u.id);
   res.json({
-    username: u.username,
     display_name: u.display_name || u.username,
-    avatar_url: (profile && profile.avatar_url) || "",
-    bio: u.bio || "",
-    level: u.level,
-    active_title: activeTitle ? activeTitle.name : null,
-    verified,
-    unlocked_skills: skillCount.c,
-    top_skills: topSkills.results,
-    badges: badges.results,
-    achievements: achievements.results,
-    completed_quests: completed.c,
-    rewards,
-    created_at: u.created_at,
+    verified: await isVerifiedUser(u.id),
   });
 });
 
@@ -1870,8 +2067,13 @@ app.post("/api/me/onboarding", requireAuth, async (req, res) => {
     env.DB.prepare("UPDATE profiles SET display_name = ?, username = ?, interests = ? WHERE user_id = ?")
       .bind(name, req.user.username, JSON.stringify(list), req.user.id),
   ]);
+  const age = ageFrom(birthdate);
+  if (age !== null && age < MODERATION.guardian_consent_required_under) {
+    await env.DB.prepare("UPDATE users SET guardian_consent_at = NULL, guardian_consent_by = NULL WHERE id = ?")
+      .bind(req.user.id).run();
+  }
   const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(req.user.id).first();
-  res.json({ user: await shapeUser(user) });
+  res.json({ user: await shapeUser(user), age_zone: ageZoneOf(user), guardian_consent_required: needsGuardianConsent(user) });
 });
 
 app.put("/api/me", requireAuth, async (req, res) => {
@@ -1928,7 +2130,7 @@ app.get("/api/quests", requireAuth, async (req, res) => {
   const age = ageFrom(req.user.birthdate);
   const previewKey = req.user.role === "admin" ? normalizeGenPreview(req.query.preview_gen) : null;
   const previewRange = previewKey ? GEN_PREVIEWS[previewKey] : null;
-  let sql = `SELECT q.*, u.display_name creator_name, u.username creator_username,
+  let sql = `SELECT q.*, u.display_name creator_name,
     (SELECT COUNT(*) FROM quest_submissions s WHERE s.quest_id = q.id) AS engagement_count
     FROM quests q LEFT JOIN users u ON u.id = q.created_by WHERE 1=1`;
   const binds = [];
@@ -2050,7 +2252,7 @@ app.get("/api/quests/:id", requireAuth, async (req, res) => {
   const quest = await env.DB.prepare("SELECT * FROM quests WHERE id = ?").bind(req.params.id).first();
   if (!quest) return res.status(404).json({ error: "ไม่พบเควสนี้" });
   const creator = quest.created_by
-    ? await env.DB.prepare("SELECT display_name, username FROM users WHERE id = ?").bind(quest.created_by).first()
+    ? await env.DB.prepare("SELECT display_name FROM users WHERE id = ?").bind(quest.created_by).first()
     : null;
   const mine = await env.DB.prepare(
     "SELECT * FROM quest_submissions WHERE user_id = ? AND quest_id = ? ORDER BY id DESC LIMIT 1"
@@ -2059,14 +2261,13 @@ app.get("/api/quests/:id", requireAuth, async (req, res) => {
   let pending = [];
   if (isOwner && normalizeVerifyMethod(quest.verification) === "manual_review") {
     const rows = await env.DB.prepare(
-      "SELECT s.*, u.display_name, u.username FROM quest_submissions s JOIN users u ON u.id = s.user_id WHERE s.quest_id = ? AND s.status = 'submitted' ORDER BY s.id"
+      "SELECT s.*, u.display_name FROM quest_submissions s JOIN users u ON u.id = s.user_id WHERE s.quest_id = ? AND s.status = 'submitted' ORDER BY s.id"
     ).bind(quest.id).all();
     pending = rows.results.map((s) => ({ ...s, ai_advice: aiEvidenceAdvice(s.evidence) }));
   }
   res.json({
     quest: questApiShape(quest),
     creator_name: quest.source === "ai" ? "AI" : (creator ? creator.display_name : "AI"),
-    creator_username: creator ? creator.username : null,
     my_submission: mine || null,
     is_owner: isOwner,
     pending,
@@ -2282,9 +2483,9 @@ app.post("/api/skills/:id/unlock", requireAuth, async (req, res) => {
   res.json({ ok: true, skill_id: skill.id, skill_points_left: req.user.skill_points - 1 });
 });
 
-const POST_SELECT = `SELECT p.*, u.display_name, u.username, u.level,
+const POST_SELECT = `SELECT p.*, u.display_name, u.level,
   (SELECT COUNT(*) FROM reactions r WHERE r.post_id = p.id) AS reactions_total,
-  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND c.deleted = 0) AS comments_total,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND c.deleted = 0 AND c.status = 'approved') AS comments_total,
   (SELECT COUNT(*) FROM post_votes v WHERE v.post_id = p.id AND v.value = 1) AS upvotes,
   (SELECT COUNT(*) FROM post_votes v WHERE v.post_id = p.id AND v.value = -1) AS downvotes,
   (SELECT COUNT(*) FROM bookmarks b WHERE b.post_id = p.id) AS bookmarks_total,
@@ -2314,6 +2515,7 @@ async function fetchPost(id, viewer) {
 
 async function canViewPost(post, viewer) {
   if (!post || post.deleted) return false;
+  if ((post.status || "approved") !== "approved" && post.user_id !== viewer) return false;
   const vis = post.visibility || "public";
   if (post.group_id) {
     const group = await env.DB.prepare("SELECT * FROM groups WHERE id = ?").bind(post.group_id).first();
@@ -2344,7 +2546,6 @@ function shapePost(p, reactionCounts, pollCounts) {
   return {
     id: p.id,
     user_id: p.user_id,
-    username: p.username,
     display_name: p.display_name,
     level: p.level,
     title: p.title || "",
@@ -2354,6 +2555,8 @@ function shapePost(p, reactionCounts, pollCounts) {
     tags: String(p.tags || "").split(",").map((s) => s.trim()).filter(Boolean),
     media_url: p.media_url || "",
     visibility: p.visibility || "public",
+    status: p.status || "approved",
+    moderation_note: p.moderation_note || "",
     group_id: p.group_id || null,
     pinned: !!p.pinned,
     poll_options: String(p.poll_options || "").split("\n").map((s) => s.trim()).filter(Boolean),
@@ -2408,7 +2611,8 @@ app.get("/api/posts", requireAuth, async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const limit = Math.max(1, Math.min(20, parseInt(req.query.limit, 10) || 10));
   const binds = [viewer, viewer, viewer, viewer, viewer];
-  let sql = POST_SELECT + " WHERE p.deleted = 0 AND p.group_id IS NULL";
+  let sql = POST_SELECT + " WHERE p.deleted = 0 AND p.group_id IS NULL AND (p.status = 'approved' OR p.user_id = ?)";
+  binds.push(viewer);
   if (feed === "following") {
     sql += ` AND (p.user_id = ? OR EXISTS (SELECT 1 FROM user_follows f WHERE f.followed_id = p.user_id AND f.follower_id = ?) OR EXISTS (SELECT 1 FROM friends fr WHERE fr.status = 'accepted' AND ((fr.user_id = p.user_id AND fr.friend_id = ?) OR (fr.user_id = ? AND fr.friend_id = p.user_id))))`;
     binds.push(viewer, viewer, viewer, viewer);
@@ -2478,7 +2682,7 @@ app.get("/api/posts", requireAuth, async (req, res) => {
   res.json(posts);
 });
 
-app.post("/api/posts", requireAuth, async (req, res) => {
+app.post("/api/posts", requireAuth, requireGuardianConsent, async (req, res) => {
   const b = req.body || {};
   const type = POST_TYPES.includes(b.type) ? b.type : "general";
   const visibility = VISIBILITIES.includes(b.visibility) ? b.visibility : "public";
@@ -2507,10 +2711,11 @@ app.post("/api/posts", requireAuth, async (req, res) => {
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     pollOptions = parsed.options.join("\n");
   }
+  const modStatus = isMinorUser(req.user) ? "pending" : "approved";
   const result = await env.DB.prepare(
-    "INSERT INTO posts (user_id, title, content, type, category, tags, media_url, visibility, poll_options) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-  ).bind(req.user.id, title, content, type, category, tags.join(","), media, visibility, pollOptions).run();
-  await grantReward(req.user.id, "first_post");
+    "INSERT INTO posts (user_id, title, content, type, category, tags, media_url, visibility, poll_options, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  ).bind(req.user.id, title, content, type, category, tags.join(","), media, visibility, pollOptions, modStatus).run();
+  if (modStatus === "approved") await grantReward(req.user.id, "first_post");
   const row = await fetchPost(result.meta.last_row_id, req.user.id);
   res.status(201).json(shapePost(row, {}, {}));
 });
@@ -2518,10 +2723,11 @@ app.post("/api/posts", requireAuth, async (req, res) => {
 app.get("/api/posts/:id", requireAuth, async (req, res) => {
   const p = await fetchPost(req.params.id, req.user.id);
   if (!p) return res.status(404).json({ error: "ไม่พบโพสต์นี้" });
-  if (!(await canViewPost(p, req.user.id))) return res.status(403).json({ error: "โพสต์นี้ไม่เปิดให้คุณเข้าถึง" });
+  const viewable = await canViewPost(p, req.user.id);
+  if (!viewable && req.user.role !== "admin") return res.status(403).json({ error: "โพสต์นี้ไม่เปิดให้คุณเข้าถึง" });
   const comments = await env.DB.prepare(
-    "SELECT c.*, u.display_name, u.username, u.level FROM comments c JOIN users u ON u.id = c.user_id WHERE c.post_id = ? AND c.deleted = 0 ORDER BY c.id"
-  ).bind(p.id).all();
+    "SELECT c.*, u.display_name, u.level FROM comments c JOIN users u ON u.id = c.user_id WHERE c.post_id = ? AND c.deleted = 0 AND (c.status = 'approved' OR c.user_id = ?) ORDER BY c.id"
+  ).bind(p.id, req.user.id).all();
   const { reactionMap, pollMap } = await reactionAndPollCounts([p.id]);
   res.json({ post: shapePost(p, reactionMap[p.id], pollMap[p.id]), comments: comments.results });
 });
@@ -2561,9 +2767,10 @@ app.put("/api/posts/:id", requireAuth, async (req, res) => {
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     pollOptions = parsed.options.join("\n");
   }
+  const nextStatus = isMinorUser(req.user) || post.status === "rejected" ? "pending" : (post.status || "approved");
   await env.DB.prepare(
-    "UPDATE posts SET title = ?, content = ?, category = ?, tags = ?, media_url = ?, visibility = ?, poll_options = ?, edited_at = ? WHERE id = ?"
-  ).bind(title, content, category, tags.join(","), media, visibility, pollOptions, nowSql(), post.id).run();
+    "UPDATE posts SET title = ?, content = ?, category = ?, tags = ?, media_url = ?, visibility = ?, poll_options = ?, status = ?, moderation_note = '', moderated_by = NULL, moderated_at = NULL, edited_at = ? WHERE id = ?"
+  ).bind(title, content, category, tags.join(","), media, visibility, pollOptions, nextStatus, nowSql(), post.id).run();
   const row = await fetchPost(post.id, req.user.id);
   const { reactionMap, pollMap } = await reactionAndPollCounts([post.id]);
   res.json(shapePost(row, reactionMap[post.id], pollMap[post.id]));
@@ -2579,7 +2786,7 @@ app.delete("/api/posts/:id", requireAuth, async (req, res) => {
   res.status(204).end();
 });
 
-app.post("/api/posts/:id/react", requireAuth, async (req, res) => {
+app.post("/api/posts/:id/react", requireAuth, requireGuardianConsent, async (req, res) => {
   const type = String((req.body || {}).type || "like");
   if (!REACTION_TYPES.includes(type)) return res.status(400).json({ error: "ประเภทรีแอ็กชันไม่ถูกต้อง" });
   const post = await env.DB.prepare("SELECT * FROM posts WHERE id = ?").bind(req.params.id).first();
@@ -2598,7 +2805,7 @@ app.post("/api/posts/:id/react", requireAuth, async (req, res) => {
   res.json({ my_reaction: type });
 });
 
-app.post("/api/posts/:id/like", requireAuth, async (req, res) => {
+app.post("/api/posts/:id/like", requireAuth, requireGuardianConsent, async (req, res) => {
   const post = await env.DB.prepare("SELECT * FROM posts WHERE id = ?").bind(req.params.id).first();
   if (!post || post.deleted) return res.status(404).json({ error: "ไม่พบโพสต์นี้" });
   const has = await env.DB.prepare(
@@ -2614,7 +2821,7 @@ app.post("/api/posts/:id/like", requireAuth, async (req, res) => {
   res.json({ liked: true });
 });
 
-app.post("/api/posts/:id/vote", requireAuth, async (req, res) => {
+app.post("/api/posts/:id/vote", requireAuth, requireGuardianConsent, async (req, res) => {
   const value = parseInt((req.body || {}).value, 10);
   if (value !== 1 && value !== -1) return res.status(400).json({ error: "ค่าโหวตไม่ถูกต้อง" });
   const post = await env.DB.prepare("SELECT * FROM posts WHERE id = ?").bind(req.params.id).first();
@@ -2634,7 +2841,7 @@ app.post("/api/posts/:id/vote", requireAuth, async (req, res) => {
   res.json({ my_vote: value });
 });
 
-app.post("/api/posts/:id/bookmark", requireAuth, async (req, res) => {
+app.post("/api/posts/:id/bookmark", requireAuth, requireGuardianConsent, async (req, res) => {
   const post = await env.DB.prepare("SELECT * FROM posts WHERE id = ?").bind(req.params.id).first();
   if (!post || post.deleted) return res.status(404).json({ error: "ไม่พบโพสต์นี้" });
   if (!(await canViewPost(post, req.user.id))) return res.status(403).json({ error: "โพสต์นี้ไม่เปิดให้คุณเข้าถึง" });
@@ -2647,7 +2854,7 @@ app.post("/api/posts/:id/bookmark", requireAuth, async (req, res) => {
   res.json({ bookmarked: true });
 });
 
-app.post("/api/posts/:id/poll", requireAuth, async (req, res) => {
+app.post("/api/posts/:id/poll", requireAuth, requireGuardianConsent, async (req, res) => {
   const post = await env.DB.prepare("SELECT * FROM posts WHERE id = ?").bind(req.params.id).first();
   if (!post || post.deleted) return res.status(404).json({ error: "ไม่พบโพสต์นี้" });
   if (!(await canViewPost(post, req.user.id))) return res.status(403).json({ error: "โพสต์นี้ไม่เปิดให้คุณเข้าถึง" });
@@ -2673,12 +2880,12 @@ app.get("/api/posts/:id/comments", requireAuth, async (req, res) => {
   if (!post || post.deleted) return res.status(404).json({ error: "ไม่พบโพสต์นี้" });
   if (!(await canViewPost(post, req.user.id))) return res.status(403).json({ error: "โพสต์นี้ไม่เปิดให้คุณเข้าถึง" });
   const rows = await env.DB.prepare(
-    "SELECT c.*, u.display_name, u.username, u.level FROM comments c JOIN users u ON u.id = c.user_id WHERE c.post_id = ? AND c.deleted = 0 ORDER BY c.id"
-  ).bind(post.id).all();
+    "SELECT c.*, u.display_name, u.level FROM comments c JOIN users u ON u.id = c.user_id WHERE c.post_id = ? AND c.deleted = 0 AND (c.status = 'approved' OR c.user_id = ?) ORDER BY c.id"
+  ).bind(post.id, req.user.id).all();
   res.json(rows.results);
 });
 
-app.post("/api/posts/:id/comments", requireAuth, async (req, res) => {
+app.post("/api/posts/:id/comments", requireAuth, requireGuardianConsent, async (req, res) => {
   const content = String((req.body || {}).content || "").trim();
   if (content.length < 1 || content.length > 300) {
     return res.status(400).json({ error: "คอมเมนต์ต้องมี 1-300 ตัวอักษร" });
@@ -2695,16 +2902,17 @@ app.post("/api/posts/:id/comments", requireAuth, async (req, res) => {
     }
     parentId = parent.id;
   }
+  const modStatus = isMinorUser(req.user) ? "pending" : "approved";
   const result = await env.DB.prepare(
-    "INSERT INTO comments (post_id, user_id, content, parent_id) VALUES (?, ?, ?, ?)"
-  ).bind(post.id, req.user.id, content, parentId).run();
+    "INSERT INTO comments (post_id, user_id, content, parent_id, status) VALUES (?, ?, ?, ?, ?)"
+  ).bind(post.id, req.user.id, content, parentId, modStatus).run();
   const comment = await env.DB.prepare(
-    "SELECT c.*, u.display_name, u.username, u.level FROM comments c JOIN users u ON u.id = c.user_id WHERE c.id = ?"
+    "SELECT c.*, u.display_name, u.level FROM comments c JOIN users u ON u.id = c.user_id WHERE c.id = ?"
   ).bind(result.meta.last_row_id).first();
   res.status(201).json(comment);
 });
 
-app.post("/api/users/:id/follow", requireAuth, async (req, res) => {
+app.post("/api/users/:id/follow", requireAuth, requireGuardianConsent, async (req, res) => {
   const target = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(req.params.id).first();
   if (!target) return res.status(404).json({ error: "ไม่พบผู้ใช้นี้" });
   if (target.id === req.user.id) return res.status(400).json({ error: "ไม่สามารถติดตามตัวเองได้" });
@@ -2719,7 +2927,7 @@ app.post("/api/users/:id/follow", requireAuth, async (req, res) => {
 
 app.get("/api/follows", requireAuth, async (req, res) => {
   const rows = await env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.level FROM user_follows f
+    `SELECT u.id, u.display_name, u.level FROM user_follows f
     JOIN users u ON u.id = f.followed_id WHERE f.follower_id = ? ORDER BY f.created_at DESC, u.id LIMIT 50`
   ).bind(req.user.id).all();
   res.json(rows.results);
@@ -2730,13 +2938,13 @@ app.get("/api/community/overview", requireAuth, async (req, res) => {
   const trending = await env.DB.prepare(
     `SELECT p.id, p.title, p.content, p.type, u.display_name,
       (SELECT COUNT(*) FROM reactions r WHERE r.post_id = p.id) AS reactions_total,
-      (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND c.deleted = 0) AS comments_total
+      (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND c.deleted = 0 AND c.status = 'approved') AS comments_total
     FROM posts p JOIN users u ON u.id = p.user_id
-    WHERE p.deleted = 0 AND p.group_id IS NULL AND p.visibility IN ('public','members')
+    WHERE p.deleted = 0 AND p.status = 'approved' AND p.group_id IS NULL AND p.visibility IN ('public','members')
     ORDER BY (${trendingScoreSql()}) DESC, p.id DESC LIMIT 5`
   ).all();
   const members = await env.DB.prepare(
-    "SELECT id, username, display_name, level, created_at FROM users WHERE id != ? ORDER BY id DESC LIMIT 5"
+    "SELECT id, display_name, level, created_at FROM users WHERE id != ? AND COALESCE(status,'active') = 'active' ORDER BY id DESC LIMIT 5"
   ).bind(viewer).all();
   const groups = await env.DB.prepare(
     "SELECT g.id, g.name, (SELECT COUNT(*) FROM group_members m WHERE m.group_id = g.id) members FROM groups g ORDER BY members DESC, g.id LIMIT 3"
@@ -2744,7 +2952,7 @@ app.get("/api/community/overview", requireAuth, async (req, res) => {
   const mine = await env.DB.prepare("SELECT followed_id FROM user_follows WHERE follower_id = ?").bind(viewer).all();
   const following = new Set(mine.results.map((r) => r.followed_id));
   const top = await env.DB.prepare(
-    "SELECT id, username, display_name, level, exp FROM users ORDER BY exp DESC, id LIMIT 5"
+    "SELECT id, display_name, level, exp FROM users WHERE COALESCE(status,'active') = 'active' ORDER BY exp DESC, id LIMIT 5"
   ).all();
   res.json({
     trending: trending.results,
@@ -2758,8 +2966,8 @@ app.get("/api/users/search", requireAuth, async (req, res) => {
   const q = String(req.query.q || "").trim();
   if (q.length < 1) return res.json([]);
   const rows = await env.DB.prepare(
-    "SELECT id, username, display_name, level FROM users WHERE id != ? AND (username LIKE ? OR display_name LIKE ?) LIMIT 20"
-  ).bind(req.user.id, `%${q}%`, `%${q}%`).all();
+    "SELECT id, display_name, level FROM users WHERE id != ? AND display_name LIKE ? AND COALESCE(status,'active') = 'active' LIMIT 20"
+  ).bind(req.user.id, `%${q}%`).all();
   const rels = await env.DB.prepare(
     "SELECT * FROM friends WHERE user_id = ? OR friend_id = ?"
   ).bind(req.user.id, req.user.id).all();
@@ -2780,23 +2988,23 @@ app.get("/api/users/search", requireAuth, async (req, res) => {
 
 app.get("/api/friends", requireAuth, async (req, res) => {
   const friends = await env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.level FROM users u WHERE u.id IN (
+    `SELECT u.id, u.display_name, u.level FROM users u WHERE u.id IN (
       SELECT friend_id FROM friends WHERE user_id = ? AND status = 'accepted'
       UNION SELECT user_id FROM friends WHERE friend_id = ? AND status = 'accepted'
     )`
   ).bind(req.user.id, req.user.id).all();
   const incoming = await env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.level FROM friends f JOIN users u ON u.id = f.user_id
+    `SELECT u.id, u.display_name, u.level FROM friends f JOIN users u ON u.id = f.user_id
      WHERE f.friend_id = ? AND f.status = 'pending'`
   ).bind(req.user.id).all();
   const outgoing = await env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.level FROM friends f JOIN users u ON u.id = f.friend_id
+    `SELECT u.id, u.display_name, u.level FROM friends f JOIN users u ON u.id = f.friend_id
      WHERE f.user_id = ? AND f.status = 'pending'`
   ).bind(req.user.id).all();
   res.json({ friends: friends.results, incoming: incoming.results, outgoing: outgoing.results });
 });
 
-app.post("/api/friends/:id", requireAuth, async (req, res) => {
+app.post("/api/friends/:id", requireAuth, requireGuardianConsent, async (req, res) => {
   const target = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(req.params.id).first();
   if (!target) return res.status(404).json({ error: "ไม่พบผู้ใช้นี้" });
   if (target.id === req.user.id) return res.status(400).json({ error: "ไม่สามารถเพิ่มตัวเองเป็นเพื่อนได้" });
@@ -2869,7 +3077,7 @@ async function groupWithMeta(groupId, viewerId) {
   return { ...group, joined_by_me: !!member };
 }
 
-app.post("/api/groups", requireAuth, async (req, res) => {
+app.post("/api/groups", requireAuth, requireGuardianConsent, async (req, res) => {
   const body = req.body || {};
   const name = String(body.name || "").trim();
   const description = String(body.description || "").slice(0, 300);
@@ -2896,13 +3104,13 @@ app.get("/api/groups/:id/posts", requireAuth, async (req, res) => {
   }
   const viewer = req.user.id;
   const rows = (await env.DB.prepare(
-    POST_SELECT + " WHERE p.deleted = 0 AND p.group_id = ? ORDER BY p.id DESC LIMIT 100"
-  ).bind(viewer, viewer, viewer, viewer, viewer, group.id).all()).results;
+    POST_SELECT + " WHERE p.deleted = 0 AND p.group_id = ? AND (p.status = 'approved' OR p.user_id = ?) ORDER BY p.id DESC LIMIT 100"
+  ).bind(viewer, viewer, viewer, viewer, viewer, group.id, viewer).all()).results;
   const { reactionMap, pollMap } = await reactionAndPollCounts(rows.map((r) => r.id));
   res.json(rows.map((p) => shapePost(p, reactionMap[p.id], pollMap[p.id])));
 });
 
-app.post("/api/groups/:id/posts", requireAuth, async (req, res) => {
+app.post("/api/groups/:id/posts", requireAuth, requireGuardianConsent, async (req, res) => {
   const group = await env.DB.prepare("SELECT * FROM groups WHERE id = ?").bind(req.params.id).first();
   if (!group) return res.status(404).json({ error: "ไม่พบกลุ่มนี้" });
   const member = await env.DB.prepare(
@@ -2934,10 +3142,11 @@ app.post("/api/groups/:id/posts", requireAuth, async (req, res) => {
     pollOptions = parsed.options.join("\n");
   }
   const visibility = group.visibility === "private" ? "private" : "public";
+  const modStatus = isMinorUser(req.user) ? "pending" : "approved";
   const result = await env.DB.prepare(
-    "INSERT INTO posts (user_id, title, content, type, category, tags, media_url, visibility, poll_options, group_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-  ).bind(req.user.id, title, content, type, group.domain, tags.join(","), media, visibility, pollOptions, group.id).run();
-  await grantReward(req.user.id, "first_post");
+    "INSERT INTO posts (user_id, title, content, type, category, tags, media_url, visibility, poll_options, group_id, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  ).bind(req.user.id, title, content, type, group.domain, tags.join(","), media, visibility, pollOptions, group.id, modStatus).run();
+  if (modStatus === "approved") await grantReward(req.user.id, "first_post");
   const row = await fetchPost(result.meta.last_row_id, req.user.id);
   res.status(201).json(shapePost(row, {}, {}));
 });
@@ -2948,7 +3157,7 @@ app.get("/api/groups/:id", requireAuth, async (req, res) => {
   res.json(group);
 });
 
-app.post("/api/groups/:id/join", requireAuth, async (req, res) => {
+app.post("/api/groups/:id/join", requireAuth, requireGuardianConsent, async (req, res) => {
   const group = await env.DB.prepare("SELECT * FROM groups WHERE id = ?").bind(req.params.id).first();
   if (!group) return res.status(404).json({ error: "ไม่พบกลุ่มนี้" });
   const has = await env.DB.prepare(
@@ -2971,20 +3180,21 @@ app.post("/api/groups/:id/join", requireAuth, async (req, res) => {
 
 app.get("/api/leaderboard", requireAuth, async (req, res) => {
   const global = await env.DB.prepare(
-    "SELECT id, username, display_name, level, exp FROM users ORDER BY exp DESC, id LIMIT 20"
+    "SELECT id, display_name, level, exp FROM users WHERE COALESCE(status,'active') = 'active' ORDER BY exp DESC, id LIMIT 20"
   ).all();
   const skill = await env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.level, COUNT(*) skills
-    FROM user_skills us JOIN users u ON u.id = us.user_id GROUP BY u.id ORDER BY skills DESC, u.id LIMIT 20`
+    `SELECT u.id, u.display_name, u.level, COUNT(*) skills
+    FROM user_skills us JOIN users u ON u.id = us.user_id WHERE COALESCE(u.status,'active') = 'active'
+    GROUP BY u.id ORDER BY skills DESC, u.id LIMIT 20`
   ).all();
   const community = await env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.level,
-      (SELECT COUNT(*) FROM posts WHERE user_id = u.id) * 3
-      + (SELECT COUNT(*) FROM comments WHERE post_id IN (SELECT id FROM posts WHERE user_id = u.id))
-      + (SELECT COUNT(*) FROM reactions WHERE post_id IN (SELECT id FROM posts WHERE user_id = u.id)) * 2 AS score
-    FROM users u ORDER BY score DESC, u.id LIMIT 20`
+    `SELECT u.id, u.display_name, u.level,
+      (SELECT COUNT(*) FROM posts WHERE user_id = u.id AND status = 'approved' AND deleted = 0) * 3
+      + (SELECT COUNT(*) FROM comments WHERE post_id IN (SELECT id FROM posts WHERE user_id = u.id AND status = 'approved') AND status = 'approved' AND deleted = 0)
+      + (SELECT COUNT(*) FROM reactions WHERE post_id IN (SELECT id FROM posts WHERE user_id = u.id AND status = 'approved' AND deleted = 0)) * 2 AS score
+    FROM users u WHERE COALESCE(u.status,'active') = 'active' ORDER BY score DESC, u.id LIMIT 20`
   ).all();
-  const better = await env.DB.prepare("SELECT COUNT(*) c FROM users WHERE exp > ?")
+  const better = await env.DB.prepare("SELECT COUNT(*) c FROM users WHERE exp > ? AND COALESCE(status,'active') = 'active'")
     .bind(req.user.exp).first();
   res.json({
     global: global.results,
@@ -2997,7 +3207,7 @@ app.get("/api/leaderboard", requireAuth, async (req, res) => {
 app.get("/api/products", requireAuth, async (req, res) => {
   const q = String(req.query.q || "").trim();
   const type = PRODUCT_TYPES.includes(req.query.type) ? req.query.type : null;
-  let sql = `SELECT p.*, u.display_name seller_name, u.username seller_username, u.level seller_level,
+  let sql = `SELECT p.*, u.display_name seller_name, u.level seller_level,
     (SELECT ROUND(AVG(rating), 1) FROM reviews r WHERE r.product_id = p.id) rating,
     (SELECT COUNT(*) FROM reviews r WHERE r.product_id = p.id) reviews,
     (SELECT COUNT(*) FROM purchases x WHERE x.product_id = p.id) sold,
@@ -3030,7 +3240,7 @@ app.post("/api/products/evaluate", requireAuth, async (req, res) => {
   res.json(result);
 });
 
-app.post("/api/products", requireAuth, async (req, res) => {
+app.post("/api/products", requireAuth, requireGuardianConsent, async (req, res) => {
   const input = req.body || {};
   const title = String(input.title || "").trim();
   const desc = String(input.description || "").trim();
@@ -3040,8 +3250,9 @@ app.post("/api/products", requireAuth, async (req, res) => {
   if (desc.length < 50) return res.status(400).json({ error: "คำอธิบายต้องมีอย่างน้อย 50 ตัวอักษร" });
   const price = Math.max(50, Math.min(2000, parseInt(input.price, 10) || 50));
   const result = await env.DB.prepare(
-    "INSERT INTO products (seller_id, title, type, description, outline, price) VALUES (?, ?, ?, ?, ?, ?)"
+    "INSERT INTO products (seller_id, title, type, description, outline, price, status) VALUES (?, ?, ?, ?, ?, ?, 'pending')"
   ).bind(req.user.id, title, input.type, desc, outline, price).run();
+  await auditLog(req.user.id, "product.submitted", "product", result.meta.last_row_id, { title, type: input.type, price });
   const product = await env.DB.prepare("SELECT * FROM products WHERE id = ?")
     .bind(result.meta.last_row_id).first();
   res.status(201).json(product);
@@ -3093,15 +3304,16 @@ app.get("/api/library", requireAuth, async (req, res) => {
 
 app.get("/api/products/:id", requireAuth, async (req, res) => {
   const product = await env.DB.prepare(
-    `SELECT p.*, u.display_name seller_name, u.username seller_username, u.level seller_level,
+    `SELECT p.*, u.display_name seller_name, u.level seller_level,
       (SELECT ROUND(AVG(rating), 1) FROM reviews r WHERE r.product_id = p.id) rating,
       (SELECT COUNT(*) FROM reviews r WHERE r.product_id = p.id) reviews,
       (SELECT COUNT(*) FROM purchases x WHERE x.product_id = p.id) sold
     FROM products p JOIN users u ON u.id = p.seller_id WHERE p.id = ?`
   ).bind(req.params.id).first();
-  if (!product || product.status !== "active") return res.status(404).json({ error: "ไม่พบสินค้านี้" });
+  const canSee = product && (product.status === "active" || product.seller_id === req.user.id || req.user.role === "admin");
+  if (!canSee) return res.status(404).json({ error: "ไม่พบสินค้านี้" });
   const reviews = await env.DB.prepare(
-    `SELECT r.*, u.display_name, u.username FROM reviews r JOIN users u ON u.id = r.user_id
+    `SELECT r.*, u.display_name FROM reviews r JOIN users u ON u.id = r.user_id
      WHERE r.product_id = ? ORDER BY r.id DESC`
   ).bind(product.id).all();
   const myPurchase = await env.DB.prepare(
@@ -3110,7 +3322,7 @@ app.get("/api/products/:id", requireAuth, async (req, res) => {
   res.json({ product, reviews: reviews.results, my_purchases: myPurchase.results });
 });
 
-app.post("/api/products/:id/purchase", requireAuth, async (req, res) => {
+app.post("/api/products/:id/purchase", requireAuth, requireGuardianConsent, async (req, res) => {
   const product = await env.DB.prepare("SELECT * FROM products WHERE id = ?").bind(req.params.id).first();
   if (!product || product.status !== "active") return res.status(404).json({ error: "ไม่พบสินค้านี้" });
   const license = String((req.body || {}).license || "");
@@ -3212,7 +3424,7 @@ app.post("/api/products/:id/purchase", requireAuth, async (req, res) => {
   });
 });
 
-app.post("/api/products/:id/reviews", requireAuth, async (req, res) => {
+app.post("/api/products/:id/reviews", requireAuth, requireGuardianConsent, async (req, res) => {
   const product = await env.DB.prepare("SELECT * FROM products WHERE id = ?").bind(req.params.id).first();
   if (!product) return res.status(404).json({ error: "ไม่พบสินค้านี้" });
   const bought = await env.DB.prepare(
@@ -3335,7 +3547,7 @@ app.post("/api/wallet/claim/anniversary", requireAuth, async (req, res) => {
 });
 
 // P2P โอน XEN — Option C: ต้องยืนยันตัวตนทั้งสองฝ่าย + anti-fraud + audit + idempotency
-app.post("/api/xen/transfer", requireAuth, async (req, res) => {
+app.post("/api/xen/transfer", requireAuth, requireGuardianConsent, async (req, res) => {
   const { to_username, amount, note, idempotency_key } = req.body || {};
   const amt = parseInt(amount, 10);
   if (!(amt >= XEN_LIMITS.min_transfer && amt <= XEN_LIMITS.max_per_transfer)) {
@@ -3543,7 +3755,7 @@ async function companionReply(user, message) {
   };
 }
 
-app.post("/api/companion", requireAuth, async (req, res) => {
+app.post("/api/companion", requireAuth, requireGuardianConsent, async (req, res) => {
   const message = String((req.body || {}).message || "").trim();
   if (message.length < 1 || message.length > 500) {
     return res.status(400).json({ error: "ข้อความต้องมี 1-500 ตัวอักษร" });
@@ -3566,6 +3778,10 @@ app.get("/api/admin/stats", requireAuth, requireAdmin, async (req, res) => {
     products: await one("SELECT COUNT(*) c FROM products WHERE status = 'active'"),
     purchases: await one("SELECT COUNT(*) c FROM purchases"),
     posts: await one("SELECT COUNT(*) c FROM posts"),
+    posts_pending: await one("SELECT COUNT(*) c FROM posts WHERE status = 'pending' AND deleted = 0"),
+    comments_pending: await one("SELECT COUNT(*) c FROM comments WHERE status = 'pending' AND deleted = 0"),
+    products_pending: await one("SELECT COUNT(*) c FROM products WHERE status = 'pending'"),
+    guardian_pending: await one("SELECT COUNT(*) c FROM users WHERE birthdate IS NOT NULL AND guardian_consent_at IS NULL AND CAST((julianday('now') - julianday(birthdate)) / 365.25 AS INTEGER) < 13"),
     xen_total: await one("SELECT COALESCE(SUM(balance), 0) c FROM xen_wallets"),
     xen_ledger_entries: await one("SELECT COUNT(*) c FROM xen_ledger_entries"),
     audit_logs: await one("SELECT COUNT(*) c FROM audit_logs"),
@@ -3616,11 +3832,102 @@ app.post("/api/admin/users/:id/grant", requireAuth, requireAdmin, async (req, re
 
 app.post("/api/admin/users/:id/role", requireAuth, requireAdmin, async (req, res) => {
   const role = (req.body || {}).role === "admin" ? "admin" : "user";
-  const target = await env.DB.prepare("SELECT id, username FROM users WHERE id = ?").bind(req.params.id).first();
+  const target = await env.DB.prepare("SELECT id, username, role FROM users WHERE id = ?").bind(req.params.id).first();
   if (!target) return res.status(404).json({ error: "ไม่พบผู้ใช้นี้" });
+  if (target.id === req.user.id && role !== "admin") {
+    return res.status(400).json({ error: "ไม่สามารถปลดสิทธิ์แอดมินของตัวเองได้" });
+  }
+  if (target.role === "admin" && role !== "admin") {
+    const admins = await env.DB.prepare("SELECT COUNT(*) c FROM users WHERE role = 'admin'").first();
+    if (admins.c <= 1) return res.status(400).json({ error: "ต้องมีแอดมินอย่างน้อย 1 คนในระบบ" });
+  }
   await env.DB.prepare("UPDATE users SET role = ? WHERE id = ?").bind(role, req.params.id).run();
   await auditLog(req.user.id, "admin.role_changed", "user", target.id, { role, username: target.username });
   res.json({ ok: true, role });
+});
+
+// คิวตรวจสอบโพสต์/คอมเมนต์ของผู้ใช้อายุต่ำกว่า 18
+app.get("/api/admin/posts", requireAuth, requireAdmin, async (req, res) => {
+  const status = ["pending", "approved", "rejected", "all"].includes(req.query.status) ? req.query.status : "pending";
+  let sql = `SELECT p.id, p.user_id, p.title, p.content, p.type, p.category, p.status, p.visibility, p.created_at,
+    p.moderation_note, u.display_name, u.username, u.birthdate
+    FROM posts p JOIN users u ON u.id = p.user_id WHERE p.deleted = 0`;
+  const binds = [];
+  if (status !== "all") { sql += " AND p.status = ?"; binds.push(status); }
+  sql += " ORDER BY p.id DESC LIMIT 100";
+  const rows = await env.DB.prepare(sql).bind(...binds).all();
+  res.json(rows.results.map((p) => ({
+    id: p.id, user_id: p.user_id, title: p.title, content: p.content, type: p.type, category: p.category,
+    status: p.status, visibility: p.visibility, created_at: p.created_at, moderation_note: p.moderation_note,
+    display_name: p.display_name, age: ageFrom(p.birthdate),
+  })));
+});
+
+app.post("/api/admin/posts/:id/moderate", requireAuth, requireAdmin, async (req, res) => {
+  const post = await env.DB.prepare("SELECT id, title, user_id FROM posts WHERE id = ? AND deleted = 0").bind(req.params.id).first();
+  if (!post) return res.status(404).json({ error: "ไม่พบโพสต์นี้" });
+  const approve = !!(req.body || {}).approve;
+  const note = String((req.body || {}).note || "").slice(0, 300);
+  const status = approve ? "approved" : "rejected";
+  await env.DB.prepare("UPDATE posts SET status = ?, moderation_note = ?, moderated_by = ?, moderated_at = ? WHERE id = ?")
+    .bind(status, note, req.user.id, nowSql(), post.id).run();
+  await auditLog(req.user.id, approve ? "post.approved" : "post.rejected", "post", post.id, { author_id: post.user_id, note });
+  if (approve) await grantReward(post.user_id, "first_post");
+  res.json({ ok: true, status });
+});
+
+app.get("/api/admin/comments", requireAuth, requireAdmin, async (req, res) => {
+  const status = ["pending", "approved", "rejected", "all"].includes(req.query.status) ? req.query.status : "pending";
+  let sql = `SELECT c.id, c.post_id, c.user_id, c.content, c.parent_id, c.status, c.created_at, c.moderation_note,
+    u.display_name, u.username, u.birthdate, p.title AS post_title
+    FROM comments c JOIN users u ON u.id = c.user_id JOIN posts p ON p.id = c.post_id WHERE c.deleted = 0`;
+  const binds = [];
+  if (status !== "all") { sql += " AND c.status = ?"; binds.push(status); }
+  sql += " ORDER BY c.id DESC LIMIT 100";
+  const rows = await env.DB.prepare(sql).bind(...binds).all();
+  res.json(rows.results.map((c) => ({
+    id: c.id, post_id: c.post_id, user_id: c.user_id, content: c.content, parent_id: c.parent_id,
+    status: c.status, created_at: c.created_at, moderation_note: c.moderation_note,
+    display_name: c.display_name, post_title: c.post_title, age: ageFrom(c.birthdate),
+  })));
+});
+
+app.post("/api/admin/comments/:id/moderate", requireAuth, requireAdmin, async (req, res) => {
+  const comment = await env.DB.prepare("SELECT id, post_id, user_id FROM comments WHERE id = ? AND deleted = 0").bind(req.params.id).first();
+  if (!comment) return res.status(404).json({ error: "ไม่พบคอมเมนต์นี้" });
+  const approve = !!(req.body || {}).approve;
+  const note = String((req.body || {}).note || "").slice(0, 300);
+  const status = approve ? "approved" : "rejected";
+  await env.DB.prepare("UPDATE comments SET status = ?, moderation_note = ?, moderated_by = ?, moderated_at = ? WHERE id = ?")
+    .bind(status, note, req.user.id, nowSql(), comment.id).run();
+  await auditLog(req.user.id, approve ? "comment.approved" : "comment.rejected", "comment", comment.id, { post_id: comment.post_id, author_id: comment.user_id, note });
+  res.json({ ok: true, status });
+});
+
+// คิวยินยอมผู้ปกครองสำหรับบัญชีอายุต่ำกว่า 13
+app.get("/api/admin/guardian-pending", requireAuth, requireAdmin, async (req, res) => {
+  const rows = await env.DB.prepare(
+    `SELECT id, username, display_name, birthdate, created_at, guardian_consent_at FROM users
+     WHERE birthdate IS NOT NULL AND guardian_consent_at IS NULL
+       AND CAST((julianday('now') - julianday(birthdate)) / 365.25 AS INTEGER) < 13
+     ORDER BY id`
+  ).all();
+  res.json(rows.results.map((u) => ({ ...u, age: ageFrom(u.birthdate) })));
+});
+
+app.post("/api/admin/users/:id/guardian-consent", requireAuth, requireAdmin, async (req, res) => {
+  const target = await env.DB.prepare("SELECT id, username, display_name, birthdate FROM users WHERE id = ?").bind(req.params.id).first();
+  if (!target) return res.status(404).json({ error: "ไม่พบผู้ใช้นี้" });
+  const approve = (req.body || {}).approve !== false;
+  const note = String((req.body || {}).note || "").slice(0, 300);
+  const age = ageFrom(target.birthdate);
+  if (approve && (age === null || age >= 13)) {
+    return res.status(400).json({ error: "บัญชีนี้ไม่ใช่ผู้ใช้อายุต่ำกว่า 13 ปี" });
+  }
+  await env.DB.prepare("UPDATE users SET guardian_consent_at = ?, guardian_consent_by = ? WHERE id = ?")
+    .bind(approve ? nowSql() : null, approve ? req.user.id : null, target.id).run();
+  await auditLog(req.user.id, approve ? "guardian.consented" : "guardian.revoked", "user", target.id, { age, note });
+  res.json({ ok: true, guardian_consent: approve });
 });
 
 app.get("/api/admin/audit-logs", requireAuth, requireAdmin, async (req, res) => {
@@ -3649,6 +3956,18 @@ app.get("/api/admin/products", requireAuth, requireAdmin, async (req, res) => {
     FROM products p JOIN users u ON u.id = p.seller_id ORDER BY p.id`
   ).all();
   res.json(rows.results);
+});
+
+app.post("/api/admin/products/:id/moderate", requireAuth, requireAdmin, async (req, res) => {
+  const product = await env.DB.prepare("SELECT id, title, seller_id, status FROM products WHERE id = ?").bind(req.params.id).first();
+  if (!product) return res.status(404).json({ error: "ไม่พบสินค้านี้" });
+  const approve = !!(req.body || {}).approve;
+  const note = String((req.body || {}).note || "").slice(0, 300);
+  const status = approve ? "active" : "rejected";
+  await env.DB.prepare("UPDATE products SET status = ?, moderation_note = ?, moderated_by = ?, moderated_at = ? WHERE id = ?")
+    .bind(status, note, req.user.id, nowSql(), product.id).run();
+  await auditLog(req.user.id, approve ? "product.approved" : "product.rejected", "product", product.id, { title: product.title, seller_id: product.seller_id, note });
+  res.json({ ok: true, status });
 });
 
 app.post("/api/admin/products/:id/remove", requireAuth, requireAdmin, async (req, res) => {

@@ -1,23 +1,291 @@
 let token = localStorage.getItem("lu_token") || null;
+let sessionCookie = false;
 let me = null;
 let adminGenPreview = null;
+let googleEnabled = false;
 
 const MODE_STORAGE_KEY = "levelup_mode";
-let displayMode = localStorage.getItem(MODE_STORAGE_KEY) === "light" ? "light" : "dark";
+const LANG_STORAGE_KEY = "levelup_lang";
+const systemLight = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : { matches: false };
+let displayMode = (() => {
+  try {
+    const saved = localStorage.getItem(MODE_STORAGE_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+  } catch (err) {}
+  return systemLight.matches ? "light" : "dark";
+})();
+let currentLang = (() => {
+  try { return localStorage.getItem(LANG_STORAGE_KEY) === "en" ? "en" : "th"; } catch (err) { return "th"; }
+})();
+
+function prefersReducedMotion() {
+  return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+function iconSvg(name, cls) {
+  const paths = {
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M20.5 14.2A8.6 8.6 0 019.8 3.5 8.6 8.6 0 1020.5 14.2z"/>',
+    home: '<path d="M4 10.5L12 4l8 6.5V20a1 1 0 01-1 1h-4.5v-6h-5v6H5a1 1 0 01-1-1z"/>',
+    quest: '<path d="M6 4h12v16l-6-3-6 3z"/><path d="M9 9h6M9 12.5h4"/>',
+    tree: '<path d="M12 21v-7"/><path d="M12 14l-4-3M12 14l4-3"/><path d="M12 4l3.5 4h-2l3 4h-9l3-4h-2z"/>',
+    user: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.5-5.4 7-5.4s6.2 1.8 7 5.4"/>',
+    community: '<circle cx="9" cy="8" r="3"/><path d="M3.5 19c.4-3 2.5-4.7 5.5-4.7s5.1 1.7 5.5 4.7"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.6c2.4.2 4 1.7 4.4 4.4"/>',
+    trophy: '<path d="M8 4h8v5a4 4 0 01-8 0z"/><path d="M8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8.5 20h7M9.5 17h5"/>',
+    store: '<path d="M4 9l1.5-5h13L20 9"/><path d="M4 9a2.5 2.5 0 005 0 2.5 2.5 0 005 0 2.5 2.5 0 005 0"/><path d="M5 11v9h14v-9M9 20v-5h6v5"/>',
+    wallet: '<path d="M4 7.5A2.5 2.5 0 016.5 5H18v3"/><rect x="4" y="8" width="16" height="12" rx="2.5"/><path d="M15 14h2"/>',
+    spark: '<path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/><path d="M18.5 16.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
+    check: '<path d="M20 6L9 17l-5-5"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    lock: '<rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 018 0v3"/>',
+    globe: '<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M3.5 12h17"/>',
+    bolt: '<path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/>',
+    bookOpen: '<path d="M12 6.5C10 4.8 7.2 4.5 4 5v13c3.2-.5 6-.2 8 1.5 2-1.7 4.8-2 8-1.5V5c-3.2-.5-6-.2-8 1.5z"/><path d="M12 6.5V19.5"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+    edit: '<path d="M4 20h4l10.5-10.5-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    send: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>',
+    crown: '<path d="M4 17l-1-9 5 4 4-7 4 7 5-4-1 9z"/><path d="M4 20h16"/>',
+    target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+    chat: '<path d="M20 11.5a7.5 7.5 0 01-8 7.4 8 8 0 01-3-.5L4 20l1.4-3.7A7 7 0 014 11.5 7.5 7.5 0 0112 4a7.5 7.5 0 018 7.5z"/>',
+    bookmark: '<path d="M6 4h12v17l-6-3.5L6 21z"/>',
+    heart: '<path d="M12 20s-7-4.3-7-9.5A4 4 0 0112 7.5 4 4 0 0119 10.5C19 15.7 12 20 12 20z"/>',
+    flame: '<path d="M12 3c1.5 4 5 5.5 5 10a5 5 0 01-10 0c0-2.3 1-4 2.5-5.5.3 1.7 1 2.7 2.5 3.5-.2-3 0-6 0-8z"/>',
+    layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/>',
+    compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    shield: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+    star: '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>',
+  };
+  return '<svg class="ui-icon' + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[name] || paths.spark) + "</svg>";
+}
+
+// ---------- ระบบสองภาษา ไทย / อังกฤษ (แปลเฉพาะ UI ไม่แตะเนื้อหาของผู้ใช้) ----------
+const I18N_EN = {
+  "เข้าสู่ระบบ": "Log in", "สมัครสมาชิก": "Sign up", "ออกจากระบบ": "Log out", "สมัครสมาชิกฟรี": "Sign up free",
+  "เริ่มการผจญภัย": "Start your adventure", "สร้างตัวละครฟรี": "Create a free character", "สร้างตัวละคร": "Create character",
+  "มีบัญชีอยู่แล้ว เข้าสู่ระบบ": "Already have an account? Log in", "ยังไม่มีบัญชี?": "New here?",
+  "มีบัญชีแล้ว?": "Already have an account?", "กลับเข้าสู่การผจญภัยของคุณ": "Welcome back to your adventure",
+  "เริ่มต้นการผจญภัยครั้งใหญ่ของคุณ ฟรี ไม่มีค่าใช้จ่าย": "Begin your big adventure. Free, no cost.",
+  "ชื่อผู้ใช้": "Username", "รหัสผ่าน": "Password", "ชื่อผู้ใช้หรือรหัสผ่าน": "Username or password",
+  "ชื่อผู้ใช้ (ภาษาอังกฤษ/ตัวเลข 3-20 ตัว)": "Username (letters/numbers, 3-20 characters)",
+  "รหัสผ่าน (อย่างน้อย 4 ตัวอักษร)": "Password (at least 4 characters)",
+  "หรือ": "or", "เข้าสู่ระบบด้วย Google": "Continue with Google", "กำลังโหลด...": "Loading...",
+  "หน้าหลัก": "Home", "แดชบอร์ด": "Dashboard", "เควส": "Quests", "ศูนย์เควส": "Quest Hub", "สกิล": "Skills",
+  "ต้นไม้สกิล": "Skill Tree", "โปรไฟล์": "Profile", "โปรไฟล์ตัวละคร": "Character Profile", "ชุมชน": "Community",
+  "ชุมชนนักผจญภัย": "Adventurer Community", "กระดานผู้นำ": "Leaderboard", "มาร์เก็ตเพลส": "Marketplace",
+  "มาร์เก็ตเพลสความรู้": "Knowledge Marketplace", "กระเป๋า": "Wallet", "กระเป๋า XEN": "XEN Wallet",
+  "กระเป๋า & คลังของฉัน": "Wallet & Library", "ตั้งค่า": "Settings", "ห้องแอดมิน": "Admin Room",
+  "รางวัลและความสำเร็จ": "Rewards & Achievements", "ข้อความ": "Messages", "คอมพาเนียน": "Companion",
+  "โหมดสว่าง": "Light mode", "โหมดมืด": "Dark mode", "สลับเป็นโหมดมืด": "Switch to dark mode", "สลับเป็นโหมดสว่าง": "Switch to light mode",
+  "เปลี่ยนภาษา": "Change language", "เปิดเมนู": "Open menu", "ปิดเมนู": "Close menu",
+  "กำลังทำ": "In progress", "ผ่านแล้ว": "Approved", "รอตรวจ": "Pending review", "ไม่ผ่าน": "Rejected",
+  "ง่าย": "Easy", "กลาง": "Medium", "ยาก": "Hard", "ทั้งหมด": "All",
+  "ประจำวัน": "Daily", "การเรียนรู้": "Learning", "ทักษะ": "Skill", "ชีวิต": "Life", "ท้าทาย": "Challenge", "ระยะยาว": "Long-term",
+  "เควสหลัก": "Main quest", "เควสรอย": "Side quest", "เควสพิเศษ": "Special quest",
+  "รายวัน": "Daily", "รายสัปดาห์": "Weekly", "รายเดือน": "Monthly", "ไมล์สโตน": "Milestone",
+  "ยืนยันด้วยตนเอง": "Self-check", "ตรวจโดยผู้สร้างเควส/แอดมิน": "Reviewed by creator/admin",
+  "รับเควสนี้": "Accept quest", "รับเควสแรกเลย!": "Accept your first quest!", "ส่งผลงาน": "Submit work",
+  "ยกเลิกเควส": "Abandon quest", "สร้างเควสใหม่": "Create quest", "เควสของฉัน": "My quest", "เควสที่ฉันสร้าง": "Quests I created",
+  "หลักฐานการทำเควส": "Quest evidence", "รายละเอียด": "Details", "ประเภท": "Type", "ความยาก": "Difficulty",
+  "รางวัล": "Reward", "สถานะ": "Status", "สร้างโดย": "Created by", "สร้างเมื่อ": "Created at",
+  "บันทึกโปรไฟล์": "Save profile", "บันทึก": "Save", "ยกเลิก": "Cancel", "คืนค่าเดิม": "Reset", "แก้ไข": "Edit", "ลบ": "Delete",
+  "ส่ง": "Send", "ค้นหา": "Search", "ปิด": "Close", "ตกลง": "Confirm", "ยืนยัน": "Confirm", "ต่อไป": "Next", "ย้อนกลับ": "Back",
+  "โหลดโพสต์เพิ่ม": "Load more posts", "ยังไม่มี": "None yet", "ยังไม่มีรีวิว": "No reviews yet",
+  "ดูทั้งหมด": "View all", "ดูรางวัลทั้งหมด": "View all rewards", "ไปที่ฟีดชุมชน": "Go to community feed",
+  "ภาพรวม": "Overview", "ผู้ใช้": "Users", "สินค้า": "Products", "รายได้": "Revenue", "ยอดขาย": "Sales",
+  "ซื้อ": "Buy", "ขาย": "Sell", "ฟรี": "Free", "ราคา": "Price", "จำนวน": "Amount", "ยอดคงเหลือ": "Balance",
+  "โอน": "Transfer", "รับ": "Claim", "รับรางวัล": "Claim reward", "ประวัติ": "History", "รายการ": "Transactions",
+  "ยืนยันตัวตน": "Verify identity", "ยืนยันตัวตนแล้ว": "Verified", "ยังไม่ยืนยัน": "Not verified",
+  "ยืนยันตัวตน (ระบบจำลอง KYC)": "Verify identity (mock KYC)", "บัญชีส่วนตัว": "Private account",
+  "ความปลอดภัย": "Security", "เปลี่ยนรหัสผ่าน": "Change password", "เซสชัน": "Session",
+  "ภาษาไทย": "Thai", "ภาษาอังกฤษ": "English", "ธีมสี": "Accent color", "สีเน้น": "Accent color",
+  "โปรไฟล์ (สาธารณะ)": "Public profile", "ชื่อที่แสดง": "Display name", "แนะนำตัว": "Bio",
+  "สิ่งที่คนอื่นเห็น": "What others see", "แก้ไขได้": "Editable", "อ่านอย่างเดียว": "Read only",
+  "เห็นเฉพาะคุณ": "Only you can see this", "โพสต์": "Post", "โพสต์เลย!": "Publish post", "สร้างโพสต์": "Create post",
+  "หัวข้อ": "Title", "เนื้อหา": "Content", "หมวดหมู่": "Category", "แท็ก": "Tags", "ตัวเลือกโพลล์": "Poll options",
+  "เขียนคอมเมนต์...": "Write a comment...", "ตอบกลับ": "Reply", "แชร์": "Share", "เก็บ": "Save", "ติดตาม": "Follow",
+  "กำลังติดตาม": "Following", "เพื่อน": "Friends", "ค้นหาเพื่อน": "Find friends", "กลุ่ม": "Groups", "โพลล์": "Poll",
+  "ฟีด": "Feed", "สำหรับคุณ": "For you", "กำลังติดตาม": "Following", "ล่าสุด": "Latest", "ยอดนิยม": "Popular", "มาแรง": "Trending",
+  "อันดับ": "Rank", "คะแนน": "Score", "เลเวล": "Level", "เลเวลรวม": "Overall level", "ต้นไม้สกิล": "Skill tree",
+  "ความสำเร็จ": "Achievements", "เบดจ์": "Badges", "ยศ": "Title", "การเรียนรู้": "Learning",
+  "ปลดล็อก": "Unlock", "ปลดล็อกแล้ว": "Unlocked", "พร้อมปลดล็อก": "Ready to unlock", "ยังไม่ปลดล็อก": "Locked",
+  "ใช้ 1 แต้ม": "Use 1 point", "แต้มสกิล": "Skill points", "สกิลที่ปลดล็อก": "Unlocked skills",
+  "ภาพรวมระบบ": "System overview", "รอตรวจเควส": "Quest reviews", "คิวโพสต์": "Post queue", "คิวคอมเมนต์": "Comment queue",
+  "คิวสินค้า": "Product queue", "ผู้ปกครอง": "Guardian consent", "อนุมัติ": "Approve", "ปฏิเสธ": "Reject",
+  "อนุมัติแล้ว": "Approved", "ปฏิเสธแล้ว": "Rejected", "ขายอยู่": "Active", "ถูกถอด": "Removed", "รออนุมัติ": "Pending approval",
+  "มอบ": "Grant", "สิทธิ์": "Role", "แอดมิน": "Admin", "ผู้ใช้": "User",
+  "พร้อมเริ่มการผจญภัยของคุณหรือยัง": "Ready to begin your adventure?",
+  "ทุกความเติบโต อยู่ในโลกใบเดียวกัน": "All your growth, in one world",
+  "ทุกวันที่ผ่านไป คือ EXP ที่คุณสะสมได้": "Every day is EXP you have earned",
+  "อ่านหนังสือ 30 นาที": "Read for 30 minutes",
+  "เหมาะกับทุกช่วงวัย": "For every age", "เควสออกแบบเฉพาะบุคคล": "Personalized quests", "AI อยู่ข้างคุณ 24 ชั่วโมง": "AI by your side 24/7",
+  "ระบบเควส": "Quest system", "ต้นไม้สกิล": "Skill tree", "AI คอมพาเนียน": "AI Companion", "ชุมชนนักผจญภัย": "Adventurer community",
+  "มาร์เก็ตเพลสความรู้": "Knowledge marketplace", "ระบบความก้าวหน้า": "Progression system", "เลือกเควส": "Choose a quest",
+  "ลงมือทำจริง": "Take real action", "ยืนยันผลงาน": "Verify your work", "รับ EXP และรางวัล": "Earn EXP & rewards",
+  "สร้างตัวละครใหม่": "Create a new character", "เริ่มต้นใช้งาน": "Getting started", "สวัสดี": "Hello",
+  "สนใจสายสกิลไหนบ้าง (เลือกได้หลายอัน)": "Which skill paths interest you? (choose multiple)",
+  "วันเกิด (ใช้คัดเลือกเควสตามช่วงวัย)": "Birthdate (used to match quests to your age)",
+  "เริ่มการผจญภัย": "Start adventure", "ชื่อที่แสดงในเกม": "Display name in game",
+  "พร้อมแล้ว! เควสแรกรอคุณอยู่ที่แดชบอร์ด": "All set! Your first quest is waiting on the dashboard",
+  "สร้างตัวละครสำเร็จ! ตั้งค่าข้อมูลนักผจญภัยกันต่อ": "Character created! Let's set up your adventurer profile",
+  "ยินดีต้อนรับกลับมา": "Welcome back", "ออกจากระบบแล้ว แล้วพบกันใหม่นะ": "Logged out. See you again!",
+  "กรุณาเข้าสู่ระบบก่อนเข้าใช้งาน": "Please log in to continue",
+  "โหลดข้อมูล": "Loading", "กำลังบันทึก...": "Saving...", "เกิดข้อผิดพลาด ลองอีกครั้ง": "Something went wrong. Please try again.",
+  "บันทึกโปรไฟล์เรียบร้อยแล้ว": "Profile saved", "อัปเดตแล้ว": "Updated", "สำเร็จ": "Done",
+  "ยืนยันตัวตนสำเร็จ": "Identity verified", "เปลี่ยนรหัสผ่านสำเร็จ": "Password changed",
+  "รหัสผ่านเดิม": "Current password", "รหัสผ่านใหม่": "New password", "รหัสผ่านเดิมไม่ถูกต้อง": "Current password is incorrect",
+  "ข้อมูลส่วนตัว": "Personal data", "ความเป็นส่วนตัว": "Privacy", "สาธารณะ": "Public", "ส่วนตัว": "Private",
+  "สมาชิกเท่านั้น": "Members only", "เพื่อนเท่านั้น": "Friends only", "ผู้ติดตามเท่านั้น": "Followers only",
+  "สำรวจ": "Explore", "สร้าง": "Create", "จัดการ": "Manage", "ดู": "View", "กลับ": "Back",
+  "ไปที่": "Go to", "ไปหน้า": "Go to", "เปิด": "Open", "ปิดหน้าต่าง": "Close dialog", "รายละเอียดเพิ่มเติม": "More details",
+  "กติกาเศรษฐกิจ": "Economy rules", "กติกาสำคัญ": "Important rule", "ต้องยืนยันตัวตนก่อน": "Verification required",
+  "ยังไม่ได้ยืนยันตัวตน": "Not verified yet", "ไปยืนยัน": "Verify now", "รางวัลกิจกรรมรายเดือน": "Monthly activity reward",
+  "รางวัลครบรอบ 1 ปี": "1-year anniversary reward", "บัญชีแยกประเภท": "Ledger", "โอน XEN ให้เพื่อน": "Send XEN to a friend",
+  "ชื่อผู้ใช้ผู้รับ": "Recipient username", "โน้ต": "Note", "ไม่บังคับ": "Optional", "ต้องมี": "Required",
+  "ธุรกรรม": "Transactions", "คลัง": "Library", "เปิดอ่านตัวอย่าง": "Open sample", "สารบัญ": "Table of contents",
+  "ตัวอย่าง": "Sample", "ผู้ขาย": "Seller", "รีวิว": "Reviews", "เขียนรีวิว": "Write a review", "ส่งรีวิว": "Submit review",
+  "คะแนน": "Rating", "ดาว": "stars", "ซื้อแล้ว": "Purchased", "อยู่ในคลังแล้ว": "In your library",
+  "สัญญาอนุญาต": "License", "ใช้ส่วนตัว": "Personal", "ใช้เพื่อการศึกษา": "Educational", "ใช้เชิงพาณิชย์": "Commercial",
+  "ราคาไฮบริดโดย AI": "AI hybrid pricing", "ให้ AI ประเมินราคา": "Evaluate price with AI", "ลงขายสินค้าใหม่": "List a new product",
+  "สินค้าของฉัน": "My products", "แดชบอร์ดผู้สร้าง": "Creator dashboard", "ขายความรู้ของคุณ": "Sell your knowledge",
+  "บัญชีส่วนตัว & ความปลอดภัย": "Account & security", "โหมดการแสดงผล": "Display mode",
+  "ธีมของโลก": "World theme", "ธีมสีหน้าเว็บ": "Accent theme", "หอเกียรติยศของฉัน": "My hall of fame",
+  "กลุ่มดาวแห่งสกิล": "Skill constellation", "เอเจนต์เบื้องหลัง 9 ตัว": "9 agents behind the scenes",
+  "พิมพ์ข้อความถึง Nova...": "Message Nova...", "คำถามแนะนำ": "Suggested questions", "หมายเหตุ": "Note",
+  "รายงาน": "Report", "แจ้งเตือน": "Notifications", "คัดลอก": "Copy", "คัดลอกลิงก์แล้ว": "Link copied",
+  "ไม่พบข้อมูล": "No data found", "ไม่พบผู้ใช้นี้": "User not found", "ไม่พบสินค้านี้": "Product not found",
+  "ไม่พบโพสต์นี้": "Post not found", "ไม่มีรายการ": "No items", "ยังไม่มีข้อมูล": "No data yet",
+  "ต้องเข้าสู่ระบบก่อน": "Please log in first", "ไม่มีสิทธิ์": "Not authorized", "สำหรับแอดมินเท่านั้น": "Admins only",
+  "กำลังตรวจสอบสิทธิ์...": "Checking permissions...", "รอแอดมินยืนยันผู้ปกครอง": "Waiting for admin to confirm guardian consent",
+  "บัญชีอายุต่ำกว่า 13 ปี": "Account under 13",
+  "โพสต์ของคุณจะถูกส่งให้แอดมินตรวจก่อนเผยแพร่": "Your post will be reviewed by an admin before publishing",
+};
+const I18N_PATTERNS = [
+  [/Amanah up/g, "Amanah up"],
+];
+Object.assign(I18N_EN, {
+  "มาร์เก็ต": "Market", "สกิล": "Skills", "หน้าหลัก": "Home", "รออนุมัติ": "Pending approval",
+  "บัญชีอายุต่ำกว่า 13 ปี": "Account under 13",
+  "กำลังรอแอดมินยืนยันความยินยอมของผู้ปกครอง — ระหว่างนี้ยังทำเควสและดูเนื้อหาได้ แต่โพสต์ คอมเมนต์ ซื้อขาย และแชทจะถูกปิดไว้": "Waiting for an admin to confirm guardian consent. You can still do quests and browse, but posting, comments, trading and chat are paused.",
+  "โซนเยาวชน": "Youth zone", "โพสต์และคอมเมนต์ของคุณจะถูกส่งให้แอดมินตรวจก่อนเผยแพร่": "Your posts and comments are reviewed by an admin before publishing.",
+  "ผู้ปกครองยินยอมแล้ว": "Guardian consent confirmed", "แอดมินยืนยันความยินยอมของผู้ปกครองเรียบร้อย": "An admin has confirmed guardian consent.",
+  "บัญชีอายุต่ำกว่า 13 ปีต้องรอแอดมินยืนยันความยินยอมจากผู้ปกครองก่อนใช้ฟีเจอร์ชุมชนและมาร์เก็ตเพลส": "Accounts under 13 need admin-confirmed guardian consent before using community and marketplace features.",
+  "สินค้ารออนุมัติ": "Product pending approval", "แอดมินจะตรวจสอบก่อนเผยแพร่ในมาร์เก็ตเพลส (มองเห็นได้เฉพาะคุณ)": "An admin will review it before it appears in the marketplace (visible only to you).",
+  "สินค้าไม่ผ่านการอนุมัติ": "Product not approved", "สินค้าถูกถอดออก": "Product removed", "สินค้านี้ไม่แสดงในมาร์เก็ตเพลสแล้ว": "This product is no longer shown in the marketplace.",
+  "ยืนยันผู้ปกครองยินยอม": "Confirm guardian consent", "ไม่มีบัญชีที่รอการยืนยันผู้ปกครอง": "No accounts waiting for guardian consent.",
+  "ไม่มีโพสต์รออนุมัติ": "No posts waiting for approval.", "ไม่มีคอมเมนต์รออนุมัติ": "No comments waiting for approval.",
+  "รอตรวจโพสต์": "Posts pending", "รอตรวจคอมเมนต์": "Comments pending", "รออนุมัติสินค้า": "Products pending", "รอผู้ปกครอง": "Guardian pending",
+  "คิวโพสต์": "Post queue", "คิวคอมเมนต์": "Comment queue", "คิวสินค้า": "Product queue", "ผู้ปกครอง": "Guardian",
+  "รออนุมัติ": "Pending approval", "ไม่ผ่านการตรวจ": "Rejected", "รออนุมัติ": "Pending",
+  "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง": "Incorrect username or password",
+  "ชื่อผู้ใช้นี้ถูกใช้แล้ว": "This username is already taken",
+  "ชื่อผู้ใช้หรือรหัสผ่าน": "Username or password",
+  "กลับสู่คลัง": "Back to library", "กด Esc หรือปุ่มปิดเพื่อกลับสู่คลัง": "Press Esc or Close to return to your library",
+  "ใช้ตัวอักษรย่อ": "Use initials", "อัปโหลดรูปภาพ": "Upload image", "เลือกอวาตาร์ preset (8 แบบ)": "Choose a preset avatar (8 styles)",
+  "บันทึกการแก้ไข": "Save changes", "กำลังตรวจสอบ": "Checking", "ส่งโพสต์แล้ว": "Post submitted",
+  "เครื่องมือ": "Tools", "เป้าหมาย": "Goal", "ระดับ": "Level",
+  "พื้นที่ทำงาน": "Workspace", "สังคมและคลัง": "Community & vault", "เปลี่ยนชีวิตจริงให้เป็นเกม RPG": "Turn real life into an RPG",
+  "รางวัล": "Rewards", "กระดานผู้นำ": "Leaderboard",
+});
+function translateText(input) {
+  if (currentLang !== "en" || !input) return input;
+  let out = String(input);
+  if (!/[฀-๿]/.test(out)) return out;
+  const keys = Object.keys(I18N_EN).sort((a, b) => b.length - a.length);
+  for (const k of keys) {
+    if (out.includes(k)) out = out.split(k).join(I18N_EN[k]);
+  }
+  out = out.replace(/Amanah up/g, "Amanah up");
+  out = out.replace(/LV (\d+)/g, "LV $1");
+  out = out.replace(/^(\d+(?:\.\d+)?) ปี$/, "$1 years");
+  return out;
+}
+const i18nTextOrig = new WeakMap();
+const i18nAttrOrig = new WeakMap();
+const I18N_SKIP_SELECTOR = "[data-no-i18n],script,style,textarea,.post-body,.post-title,.comment-text,.evidence-box,.msg,.chat-box,.item-title,.market-card-title,.ach-card,.profile-preview-bio,.reader-ch-content,.skill-name,.quest-title,.q-title";
+function applyI18n(root) {
+  if (!root) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+      const parent = node.parentElement;
+      if (!parent) return NodeFilter.FILTER_REJECT;
+      if (parent.closest(I18N_SKIP_SELECTOR)) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  let n;
+  while ((n = walker.nextNode())) {
+    if (!i18nTextOrig.has(n)) i18nTextOrig.set(n, n.nodeValue);
+    const orig = i18nTextOrig.get(n);
+    n.nodeValue = currentLang === "en" ? translateText(orig) : orig;
+  }
+  const els = root.querySelectorAll ? root.querySelectorAll("[placeholder],[title],[aria-label]") : [];
+  els.forEach((el) => {
+    if (el.closest(I18N_SKIP_SELECTOR)) return;
+    if (!i18nAttrOrig.has(el)) i18nAttrOrig.set(el, {});
+    const store = i18nAttrOrig.get(el);
+    for (const attr of ["placeholder", "title", "aria-label"]) {
+      if (!el.hasAttribute(attr)) continue;
+      if (!(attr in store)) store[attr] = el.getAttribute(attr);
+      const orig = store[attr];
+      const val = currentLang === "en" ? translateText(orig) : orig;
+      if (val !== el.getAttribute(attr)) el.setAttribute(attr, val);
+    }
+  });
+}
+function syncLangUI() {
+  document.documentElement.lang = currentLang === "en" ? "en" : "th";
+  document.querySelectorAll("#langToggle,.lang-toggle").forEach((btn) => {
+    btn.textContent = currentLang === "en" ? "TH" : "EN";
+    btn.setAttribute("aria-label", currentLang === "en" ? "เปลี่ยนเป็นภาษาไทย" : "Switch to English");
+    btn.title = currentLang === "en" ? "ภาษาไทย" : "English";
+  });
+}
+function setLanguage(lang) {
+  currentLang = lang === "en" ? "en" : "th";
+  try { localStorage.setItem(LANG_STORAGE_KEY, currentLang); } catch (err) {}
+  syncLangUI();
+  render();
+  applyI18n(document.body);
+  if (document.title) document.title = currentLang === "en" ? translateText(i18nTitleOrig) : i18nTitleOrig;
+}
+let i18nTitleOrig = document.title;
+function setTitle(text) {
+  i18nTitleOrig = text;
+  document.title = currentLang === "en" ? translateText(text) : text;
+}
 
 function syncModeUI() {
   document.body.dataset.mode = displayMode;
   const isLight = displayMode === "light";
   document.querySelectorAll(".mode-toggle").forEach((btn) => {
-    btn.textContent = isLight ? "🌙 โหมดมืด" : "☀️ โหมดสว่าง";
-    btn.setAttribute("aria-label", isLight ? "สลับเป็นโหมดมืด" : "สลับเป็นโหมดสว่าง");
+    btn.innerHTML = iconSvg(isLight ? "moon" : "sun") + "<span>" +
+      (currentLang === "en" ? (isLight ? "Dark mode" : "Light mode") : (isLight ? "โหมดมืด" : "โหมดสว่าง")) + "</span>";
+    btn.setAttribute("aria-label", currentLang === "en"
+      ? (isLight ? "Switch to dark mode" : "Switch to light mode")
+      : (isLight ? "สลับเป็นโหมดมืด" : "สลับเป็นโหมดสว่าง"));
     btn.setAttribute("aria-pressed", String(isLight));
-    btn.title = isLight ? "สลับเป็นโหมดมืด" : "สลับเป็นโหมดสว่าง";
   });
 }
 
+let themeAnimTimer = null;
+function flashThemeTransition() {
+  if (prefersReducedMotion()) return;
+  const root = document.documentElement;
+  root.classList.add("theme-anim");
+  clearTimeout(themeAnimTimer);
+  themeAnimTimer = setTimeout(() => root.classList.remove("theme-anim"), 520);
+}
+
 function setDisplayMode(mode, persist = true) {
-  displayMode = mode === "light" ? "light" : "dark";
+  const nextMode = mode === "light" ? "light" : "dark";
+  const changed = nextMode !== displayMode;
+  displayMode = nextMode;
+  if (changed) flashThemeTransition();
   if (persist) {
     try { localStorage.setItem(MODE_STORAGE_KEY, displayMode); } catch (err) {}
   }
@@ -28,7 +296,18 @@ function toggleDisplayMode() {
   setDisplayMode(displayMode === "light" ? "dark" : "light");
 }
 
+if (systemLight.addEventListener) {
+  systemLight.addEventListener("change", (e) => {
+    let saved = null;
+    try { saved = localStorage.getItem(MODE_STORAGE_KEY); } catch (err) {}
+    if (!saved) setDisplayMode(e.matches ? "light" : "dark", false);
+  });
+}
+
+function hasSession() { return !!(token || sessionCookie); }
+
 syncModeUI();
+syncLangUI();
 
 const CURRENCY = "XEN";
 const GEN_PREVIEW_LABELS = {
@@ -66,10 +345,10 @@ const XEN_SOURCE_LABEL = {
 };
 const REWARD_TYPE_LABEL = { achievement: "ความสำเร็จ", title: "ยศ", badge: "เบดจ์" };
 const DIMENSION_INFO = {
-  overall_level: { label: "เลเวลรวม (Overall Level)", icon: "⭐", desc: "EXP จากทุกกิจกรรม ใช้ไต่เลเวลหลักของโปรไฟล์" },
-  skill: { label: "ต้นไม้สกิล (Skill Tree)", icon: "🌳", desc: "EXP จากเควสประเภททักษะ และสกิลที่ปลดล็อก" },
-  achievement: { label: "ความสำเร็จและเบดจ์ (Achievements & Badges)", icon: "🏆", desc: "EXP โบนัสจากรางวัล พร้อมคอลเลกชันเบดจ์และยศ" },
-  learning: { label: "ความก้าวหน้าการเรียนรู้ (Learning Progress)", icon: "📚", desc: "EXP จากเควสการเรียนรู้และการศึกษา" },
+  overall_level: { label: "เลเวลรวม (Overall Level)", icon: "bolt", desc: "EXP จากทุกกิจกรรม ใช้ไต่เลเวลหลักของโปรไฟล์" },
+  skill: { label: "ต้นไม้สกิล (Skill Tree)", icon: "tree", desc: "EXP จากเควสประเภททักษะ และสกิลที่ปลดล็อก" },
+  achievement: { label: "ความสำเร็จและเบดจ์ (Achievements & Badges)", icon: "trophy", desc: "EXP โบนัสจากรางวัล พร้อมคอลเลกชันเบดจ์และยศ" },
+  learning: { label: "ความก้าวหน้าการเรียนรู้ (Learning Progress)", icon: "bookOpen", desc: "EXP จากเควสการเรียนรู้และการศึกษา" },
 };
 const LICENSE_INFO = [
   ["personal", "ใช้ส่วนตัว", 1, "ใช้กับตัวเองคนเดียว"],
@@ -88,10 +367,9 @@ const AVATAR_PRESETS = [
   { id: "leaf", label: "Sprout", from: "#34d399", to: "#14b8a6", shape: '<path d="M49 10C24 11 12 24 14 42c18 2 33-10 35-32z"/><path d="M10 54c7-13 17-22 29-29" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="3" stroke-linecap="round"/>' },
 ];
 const PROFILE_THEMES = [
-  ["default", "Default", "ม่วง Cosmic · ค่าเริ่มต้น"],
-  ["aurora", "Aurora", "เขียวมรกต"],
-  ["sunset", "Sunset", "ชมพู-ส้ม"],
-  ["ocean", "Ocean", "ฟ้า-น้ำเงิน"],
+  ["sapphire", "Sapphire", "น้ำเงินพремียม · ค่าเริ่มต้น"],
+  ["emerald", "Emerald", "เขียวมรกตสงบ"],
+  ["copper", "Copper", "ทองแดงอบอุ่น"],
 ];
 const PROFILE_VISIBILITY_LABEL = {
   public: "สาธารณะ",
@@ -152,7 +430,8 @@ function paragraphsHtml(text) {
     .map((s) => "<p>" + esc(s) + "</p>").join("");
 }
 function productCoverIcon(type) {
-  return { guide: "🧭", course: "🎓", summary: "📝", template: "🗂️", material: "📚", ebook: "📘" }[type] || "📘";
+  const map = { guide: "compass", course: "star", summary: "edit", template: "layers", material: "layers", ebook: "bookOpen" };
+  return '<span class="cover-art cover-' + esc(type || "ebook") + '">' + iconSvg(map[type] || "bookOpen") + "</span>";
 }
 function openReaderModal(item) {
   const old = document.getElementById("readerOverlay");
@@ -213,11 +492,16 @@ function openReaderModal(item) {
     "</div>";
   document.body.appendChild(overlay);
   document.body.classList.add("modal-open");
+  let closing = false;
   const onKey = (e) => { if (e.key === "Escape") closeModal(); };
   const closeModal = () => {
-    overlay.remove();
+    if (closing) return;
+    closing = true;
     document.body.classList.remove("modal-open");
     document.removeEventListener("keydown", onKey);
+    if (prefersReducedMotion()) { overlay.remove(); return; }
+    overlay.classList.add("closing");
+    setTimeout(() => overlay.remove(), 190);
   };
   overlay._closeReader = closeModal;
   overlay.querySelector("#readerCloseX").addEventListener("click", closeModal);
@@ -308,25 +592,39 @@ function fmtDT(s) {
   if (!s) return "-";
   const d = new Date(String(s).replace(" ", "T") + "Z");
   if (Number.isNaN(d.getTime())) return s;
-  return d.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" }) + " " +
-    d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+  const loc = currentLang === "en" ? "en-US" : "th-TH";
+  return d.toLocaleDateString(loc, { day: "numeric", month: "short", year: "2-digit" }) + " " +
+    d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
 }
 
 function fmtN(n) {
-  return Number(n || 0).toLocaleString("th-TH");
+  return Number(n || 0).toLocaleString(currentLang === "en" ? "en-US" : "th-TH");
 }
 
 async function api(path, options = {}) {
-  const opts = { method: options.method || "GET", headers: {} };
+  const opts = { method: options.method || "GET", headers: {}, credentials: "same-origin" };
   if (token) opts.headers.Authorization = "Bearer " + token;
   if (options.body !== undefined) {
     opts.headers["Content-Type"] = "application/json";
     opts.body = JSON.stringify(options.body);
   }
-  const res = await fetch("/api" + path, opts);
+  let res;
+  try {
+    res = await fetch("/api" + path, opts);
+  } catch (err) {
+    const e = new Error(currentLang === "en" ? "Network error. Please try again." : "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง");
+    e.code = "NETWORK";
+    throw e;
+  }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "เกิดข้อผิดพลาด ลองอีกครั้ง");
+  if (!res.ok) {
+    const raw = data.error || (currentLang === "en" ? "Something went wrong. Please try again." : "เกิดข้อผิดพลาด ลองอีกครั้ง");
+    const e = new Error(currentLang === "en" ? translateText(raw) : raw);
+    e.code = data.code || "";
+    e.status = res.status;
+    throw e;
+  }
   return data;
 }
 
@@ -335,18 +633,63 @@ function toast(message, isError) {
   if (!zone) {
     zone = document.createElement("div");
     zone.className = "toast-zone";
+    zone.setAttribute("role", "status");
+    zone.setAttribute("aria-live", "polite");
     document.body.appendChild(zone);
   }
   const el = document.createElement("div");
   el.className = "toast" + (isError ? " toast-err" : "");
-  el.textContent = message;
+  el.innerHTML = '<span class="toast-dot" aria-hidden="true"></span><span>' + esc(currentLang === "en" ? translateText(message) : message) + '</span><i class="toast-progress" aria-hidden="true"></i>';
   zone.appendChild(el);
-  setTimeout(() => el.remove(), 3600);
+  setTimeout(() => { el.classList.add("toast-out"); setTimeout(() => el.remove(), 230); }, 3400);
 }
 
 function go(hash) {
   location.hash = hash;
 }
+
+function ensureFxLayer() {
+  let layer = document.getElementById("fxLayer");
+  if (!layer) {
+    layer = document.createElement("div");
+    layer.id = "fxLayer";
+    layer.className = "fx-layer";
+    layer.setAttribute("aria-hidden", "true");
+    document.body.appendChild(layer);
+  }
+  return layer;
+}
+
+function fxLevelUp(level) {
+  if (prefersReducedMotion()) return;
+  const layer = ensureFxLayer();
+  layer.innerHTML = '<span class="fx-flash" aria-hidden="true"></span><div class="fx-levelup"><span class="fx-ring" aria-hidden="true"></span><span class="fx-ring fx-ring-2" aria-hidden="true"></span><div class="fx-burst">' +
+    Array.from({ length: 16 }, (_, i) => '<i style="--i:' + i + '"></i>').join("") +
+    '</div><span class="fx-kicker">LEVEL UP</span><strong class="fx-big">LV ' + esc(level) + '</strong><span class="fx-sub">เลเวลอัปแล้ว! ปลดล็อกเส้นทางใหม่ของคุณ</span></div>';
+  clearTimeout(fxLevelUp._out);
+  clearTimeout(fxLevelUp._clear);
+  fxLevelUp._out = setTimeout(() => {
+    const card = layer.querySelector(".fx-levelup");
+    if (card) card.classList.add("fx-out");
+  }, 1820);
+  fxLevelUp._clear = setTimeout(() => { layer.innerHTML = ""; }, 2220);
+}
+
+function fxSkillUnlock(name) {
+  if (prefersReducedMotion()) return;
+  const layer = ensureFxLayer();
+  layer.innerHTML = '<div class="fx-skill"><span class="fx-ring" aria-hidden="true"></span><span class="fx-sparks" aria-hidden="true">' +
+    Array.from({ length: 10 }, (_, i) => '<i style="--i:' + i + '"></i>').join("") +
+    '</span><span class="fx-orb">' + iconSvg("tree") + '</span><div><span class="fx-kicker">SKILL UNLOCKED</span><strong>' + esc(name || "สกิลใหม่") + '</strong></div></div>';
+  clearTimeout(fxSkillUnlock._out);
+  clearTimeout(fxSkillUnlock._clear);
+  fxSkillUnlock._out = setTimeout(() => {
+    const card = layer.querySelector(".fx-skill");
+    if (card) card.classList.add("fx-out");
+  }, 1580);
+  fxSkillUnlock._clear = setTimeout(() => { layer.innerHTML = ""; }, 1900);
+}
+
 
 function presetAvatarHtml(preset) {
   return '<span class="av av-preset" title="' + esc(preset.label) + '">' +
@@ -409,9 +752,9 @@ function maskEmail(email) {
 
 function normalizeProfileTheme(raw) {
   const t = String(raw || "").trim().toLowerCase();
-  const known = ["default", "aurora", "sunset", "ocean"];
-  if (t === "nebula" || !t) return "default";
-  return known.includes(t) ? t : "default";
+  const map = { "": "sapphire", default: "sapphire", nebula: "sapphire", ocean: "sapphire", aurora: "emerald", sunset: "copper" };
+  if (map[t]) return map[t];
+  return ["sapphire", "emerald", "copper"].includes(t) ? t : "sapphire";
 }
 
 function verifiedChip(ok) {
@@ -560,9 +903,13 @@ function verifyLabelKey(v) {
 }
 
 async function refreshMe() {
-  if (!token) { me = null; return; }
+  if (!hasSession()) { me = null; return; }
   me = await api("/me");
-  if (me && me.user) document.body.dataset.theme = me.user.world_theme || "nebula";
+  if (me && me.user) {
+    const nextTheme = normalizeProfileTheme(me.user.world_theme);
+    if (document.body.dataset.theme !== nextTheme) flashThemeTransition();
+    document.body.dataset.theme = nextTheme;
+  }
 }
 
 function updateNav() {
@@ -574,11 +921,8 @@ function updateNav() {
     return;
   }
   const u = me.user;
-  const adminLink = u.role === "admin" ? '<a href="#/admin">ห้องแอดมิน</a>' : "";
+  const adminLink = u.role === "admin" ? '<a href="#/admin">' + iconSvg("lock") + 'ห้องแอดมิน</a>' : "";
   box.innerHTML =
-    '<a href="#/messages" class="nav-msg" aria-label="ข้อความ" title="ข้อความ">' +
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 01-9 8.4 9.6 9.6 0 01-3.4-.6L4 21l1.4-4.2A8.2 8.2 0 013 11.5 8.4 8.4 0 0112 3a8.4 8.4 0 019 8.5z"/></svg>' +
-    '<span class="nav-msg-badge" id="msgBadge" hidden></span></a>' +
     '<span class="xen-pill" title="ยอด XEN ในกระเป๋า (แยกจาก EXP)">◈ ' + fmtN(u.xen) + " " + CURRENCY + "</span>" +
     '<a href="#/profile" class="nav-profile-link" title="เปิดโปรไฟล์ตัวละคร" aria-label="เปิดโปรไฟล์ตัวละคร">' +
     avatarHtml(u.display_name, u.avatar_url) +
@@ -587,8 +931,14 @@ function updateNav() {
     '<details class="user-menu"><summary class="um-menu-btn" aria-label="เมนูบัญชี" title="เมนูบัญชี">⋯</summary>' +
     '<div class="um-panel">' +
     (u.active_title ? '<div class="um-title">👑 ' + esc(u.active_title.name) + "</div>" : "") +
-    '<a href="#/profile">โปรไฟล์ตัวละคร</a>' +
-    '<a href="#/wallet">กระเป๋า XEN</a>' +
+    '<a href="#/dashboard">' + iconSvg("home") + 'แดชบอร์ด</a>' +
+    '<a href="#/quests">' + iconSvg("quest") + 'ศูนย์เควส</a>' +
+    '<a href="#/skills">' + iconSvg("tree") + 'ต้นไม้สกิล</a>' +
+    '<a href="#/profile">' + iconSvg("user") + 'โปรไฟล์ตัวละคร</a>' +
+    '<a href="#/companion">' + iconSvg("spark") + 'Nova AI</a>' +
+    '<a href="#/world">My World</a>' +
+    '<a href="#/achievements">' + iconSvg("trophy") + 'รางวัลและความสำเร็จ</a>' +
+    '<a href="#/wallet">' + iconSvg("wallet") + 'กระเป๋า XEN</a>' +
     '<a href="#/settings">ตั้งค่า</a>' + adminLink +
     '<button class="danger" id="logoutBtn">ออกจากระบบ</button>' +
     "</div></details>";
@@ -599,10 +949,11 @@ document.getElementById("navAuth").addEventListener("click", async (e) => {
     e.preventDefault();
     try { await api("/auth/logout", { method: "POST" }); } catch (err) {}
     token = null;
+    sessionCookie = false;
     localStorage.removeItem("lu_token");
     me = null;
     adminGenPreview = null;
-    delete document.body.dataset.theme;
+    document.body.dataset.theme = "sapphire";
     updateNav();
     go("#/");
     toast("ออกจากระบบแล้ว แล้วพบกันใหม่นะ");
@@ -613,80 +964,548 @@ const ROUTES = {};
 const PUBLIC_ROUTES = ["", "login", "register"];
 
 function parseHash() {
-  const h = location.hash.replace(/^#\/?/, "");
+  const h = location.hash.replace(/^#\/?/, "").split("?")[0];
   const parts = h.split("/").filter(Boolean);
   return { name: parts[0] || "", arg: parts[1] || null };
 }
 
+function setSession(tokenValue) {
+  token = tokenValue || null;
+  sessionCookie = !!tokenValue;
+  try {
+    if (token) localStorage.setItem("lu_token", token);
+    else localStorage.removeItem("lu_token");
+  } catch (err) {}
+}
+
+function clearSession() {
+  token = null;
+  sessionCookie = false;
+  me = null;
+  adminGenPreview = null;
+  try { localStorage.removeItem("lu_token"); } catch (err) {}
+  document.body.dataset.theme = "sapphire";
+}
+
+
+function routeGroup(name) {
+  if (["dashboard", "quests", "quest", "quest-create"].includes(name)) return "home";
+  if (["skills", "profile", "world", "achievements", "settings"].includes(name)) return "skills";
+  if (["community", "leaderboard"].includes(name)) return "community";
+  if (["market", "product", "creator", "wallet"].includes(name)) return "market";
+  if (["companion"].includes(name)) return "home";
+  return "";
+}
+
+let currentRouteName = "";
+
+function updateBottomTabs(name, instant = false) {
+  const group = routeGroup(name);
+  const nav = document.getElementById("bottomTabs");
+  if (!nav) return;
+  let active = null;
+  nav.querySelectorAll("a").forEach((a) => {
+    const on = a.dataset.tabGroup === group;
+    a.classList.toggle("active", on);
+    if (on) { a.setAttribute("aria-current", "page"); active = a; } else a.removeAttribute("aria-current");
+  });
+  const pill = nav.querySelector(".tab-pill");
+  if (!pill) return;
+  const place = () => {
+    if (!active) { pill.style.opacity = "0"; return; }
+    const nr = nav.getBoundingClientRect();
+    const ar = active.getBoundingClientRect();
+    if (!ar.width || !nr.width) { pill.style.opacity = "0"; return; }
+    if (instant) nav.classList.add("pill-instant");
+    const offset = ar.left - nr.left - nav.clientLeft;
+    pill.style.width = ar.width + "px";
+    pill.style.transform = "translateX(" + offset + "px)";
+    pill.style.opacity = "1";
+    if (instant) requestAnimationFrame(() => nav.classList.remove("pill-instant"));
+  };
+  place();
+}
+
+function updateSectionTabs(instant = false) {
+  const nav = document.querySelector("#app .section-tabs");
+  if (!nav) return;
+  const pill = nav.querySelector(".sub-pill");
+  const active = nav.querySelector("a.active");
+  if (!pill) return;
+  if (!active) { pill.style.opacity = "0"; return; }
+  const nr = nav.getBoundingClientRect();
+  const ar = active.getBoundingClientRect();
+  if (!ar.width || !nr.width) { pill.style.opacity = "0"; return; }
+  if (instant) nav.classList.add("pill-instant");
+  pill.style.width = ar.width + "px";
+  pill.style.transform = "translateX(" + (ar.left - nr.left + nav.scrollLeft - nav.clientLeft) + "px)";
+  nav.classList.add("has-pill");
+  pill.style.opacity = "1";
+  if (instant) requestAnimationFrame(() => nav.classList.remove("pill-instant"));
+}
+
+let pageRevealObserver = null;
+
+const MOTION_SELECTOR_BASE = [
+  ".status-banner", ".dash-hero", ".dash-grid-4 > *", ".dash-bottom > *",
+  ".grid-2 > *", ".grid-3 > *", ".grid-4 > *", ".profile-layout > *",
+  ".community-layout > .c-nav", ".community-layout > .c-side > *", ".skill-cols > *",
+  ".ach-grid > *", ".dim-grid > *", ".panel", ".post-card", ".item-row", ".market-card",
+  ".library-card", ".wallet-hero", ".table-wrap", ".stat-mini", ".quick-grid > *"
+].join(",");
+const MOTION_SELECTOR_FULL = MOTION_SELECTOR_BASE + ",.page-head,.section-tabs,.auth-box";
+const MOTION_SELECTOR_VT = MOTION_SELECTOR_BASE + ",.auth-box > *";
+
+function collectMotionItems(root, selector) {
+  if (!root) return [];
+  const candidates = [...root.querySelectorAll(selector)].filter((el) => {
+    if (el.closest("[hidden]") || el.closest(".reader-overlay") || el.closest("[data-vt-morph]")) return false;
+    if (el.getClientRects().length === 0) return false;
+    return true;
+  });
+  return candidates.filter((el) => !candidates.some((other) => other !== el && other.contains(el)));
+}
+
+function observeScrollReveal(el) {
+  if (!pageRevealObserver) {
+    pageRevealObserver = new IntersectionObserver((entries) => {
+      const hits = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      hits.forEach((entry, idx) => {
+        const target = entry.target;
+        pageRevealObserver.unobserve(target);
+        target.classList.remove("vt-pending");
+        target.style.setProperty("--motion-delay", Math.min(idx * 32, 160) + "ms");
+        target.classList.add("in-view");
+        const done = () => {
+          target.classList.remove("scroll-reveal", "in-view");
+          target.style.removeProperty("--motion-delay");
+        };
+        target.addEventListener("animationend", done, { once: true });
+        target.addEventListener("animationcancel", done, { once: true });
+        setTimeout(done, 780);
+      });
+    }, { threshold: 0.06, rootMargin: "0px 0px -4% 0px" });
+  }
+  pageRevealObserver.observe(el);
+}
+
+function prepareContent(root) {
+  if (!root) return;
+  const items = collectMotionItems(root, MOTION_SELECTOR_VT);
+  const vh = window.innerHeight || 800;
+  items.forEach((el) => {
+    const rect = el.getBoundingClientRect();
+    if (rect.top < vh * 0.94 && rect.bottom > -40) el.classList.add("vt-pending");
+  });
+}
+
+function animatePageContent(root, options = {}) {
+  if (!root) return;
+  if (pageRevealObserver) { pageRevealObserver.disconnect(); pageRevealObserver = null; }
+  root.querySelectorAll(".vt-pending").forEach((el) => el.classList.remove("vt-pending"));
+  if (prefersReducedMotion()) return;
+  const selector = options.includeShared === false ? MOTION_SELECTOR_VT : MOTION_SELECTOR_FULL;
+  const items = collectMotionItems(root, selector);
+  if (!items.length) return;
+  const vh = window.innerHeight || 800;
+  const immediate = [];
+  const deferred = [];
+  items.forEach((el) => {
+    const rect = el.getBoundingClientRect();
+    if (rect.top < vh * 0.94 && rect.bottom > -40) immediate.push(el);
+    else if (rect.top >= vh * 0.94) deferred.push(el);
+  });
+  immediate.slice(0, 16).forEach((el, i) => {
+    el.classList.remove("motion-item", "scroll-reveal", "in-view");
+    el.style.setProperty("--motion-delay", Math.min(i * 26, 190) + "ms");
+    el.classList.add("motion-item");
+    const done = () => {
+      el.classList.remove("motion-item");
+      el.style.removeProperty("--motion-delay");
+    };
+    el.addEventListener("animationend", done, { once: true });
+    el.addEventListener("animationcancel", done, { once: true });
+    setTimeout(done, 800);
+  });
+  if (!deferred.length) return;
+  if ("IntersectionObserver" in window) {
+    deferred.slice(0, 60).forEach((el) => {
+      el.classList.add("scroll-reveal");
+      observeScrollReveal(el);
+    });
+  } else {
+    deferred.slice(0, 60).forEach((el, i) => {
+      el.style.setProperty("--motion-delay", Math.min(i * 30, 180) + "ms");
+      el.classList.add("motion-item");
+    });
+  }
+}
+
+const HERO_ANIM_SELECTORS = [".hero-badge", ".hero-title", ".hero-sub", ".hero-actions", ".hero-points", ".hero-art", ".player-card", ".float-toast"];
+
+function prepareHero() {
+  const hero = document.querySelector("#landing .hero");
+  if (!hero) return;
+  HERO_ANIM_SELECTORS.forEach((sel) => {
+    const el = hero.querySelector(sel);
+    if (el) el.classList.add("vt-pending");
+  });
+}
+
+function animateHero() {
+  const hero = document.querySelector("#landing .hero");
+  if (!hero) return;
+  HERO_ANIM_SELECTORS.forEach((sel) => {
+    const el = hero.querySelector(sel);
+    if (!el) return;
+    el.classList.remove("vt-pending", "motion-item");
+    el.style.removeProperty("--motion-delay");
+  });
+  hero.classList.remove("hero-replay");
+  applyHeroScroll();
+  if (prefersReducedMotion()) return;
+  void hero.offsetWidth;
+  hero.classList.add("hero-replay");
+  [".hero-badge", ".hero-title", ".hero-sub", ".hero-actions", ".hero-points"].forEach((sel, i) => {
+    const el = hero.querySelector(sel);
+    if (!el) return;
+    el.classList.add("motion-item");
+    el.style.setProperty("--motion-delay", (70 + i * 48) + "ms");
+    const done = () => {
+      el.classList.remove("motion-item");
+      el.style.removeProperty("--motion-delay");
+    };
+    el.addEventListener("animationend", done, { once: true });
+    el.addEventListener("animationcancel", done, { once: true });
+    setTimeout(done, 900);
+  });
+}
+
+function updateSidebar(name, instant = false) {
+  const alias = { quest: "quests", "quest-create": "quests", product: "market", creator: "market" }[name] || name;
+  const sidebar = document.getElementById("appSidebar");
+  document.querySelectorAll("#appSidebar [data-side]").forEach((a) => {
+    const on = a.dataset.side === alias;
+    a.classList.toggle("active", on);
+    if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  document.querySelectorAll("#appSidebar [data-admin-only]").forEach((a) => {
+    a.hidden = !isAdminUser();
+  });
+  currentRouteName = name;
+  if (sidebar) {
+    const active = sidebar.querySelector("a[data-side].active");
+    const pill = sidebar.querySelector(".side-pill");
+    if (pill) {
+      if (!active || !sidebar.getClientRects().length) {
+        pill.style.opacity = "0";
+      } else {
+        if (instant) sidebar.classList.add("pill-instant");
+        const sr = sidebar.getBoundingClientRect();
+        const ar = active.getBoundingClientRect();
+        const left = ar.left - sr.left - sidebar.clientLeft;
+        const top = ar.top - sr.top - sidebar.clientTop + sidebar.scrollTop;
+        pill.style.width = ar.width + "px";
+        pill.style.height = ar.height + "px";
+        pill.style.transform = "translate(" + left + "px, " + top + "px)";
+        pill.style.opacity = "1";
+        if (instant) requestAnimationFrame(() => sidebar.classList.remove("pill-instant"));
+      }
+    }
+  }
+}
+
+function sectionTabsHtml(name) {
+  const map = {
+    home: [["#/dashboard", "แดชบอร์ด"], ["#/quests", "เควส"], ["#/quest-create", "สร้างเควส"]],
+    skills: [["#/skills", "ต้นไม้สกิล"], ["#/profile", "โปรไฟล์"]],
+    community: [["#/community", "ฟีดชุมชน"], ["#/leaderboard", "กระดานผู้นำ"]],
+    market: [["#/market", "มาร์เก็ตเพลส"], ["#/wallet", "กระเป๋า XEN"]],
+  };
+  const authPages = ["", "login", "register", "onboarding"];
+  const group = routeGroup(name);
+  if (!group || authPages.includes(name)) return "";
+  const links = map[group];
+  if (!links) return "";
+  const activeHash = {
+    dashboard: "#/dashboard", quests: "#/quests", quest: "#/quests", "quest-create": "#/quest-create",
+    skills: "#/skills", profile: "#/profile", community: "#/community", leaderboard: "#/leaderboard",
+    market: "#/market", product: "#/market", creator: "#/market", wallet: "#/wallet",
+  }[name];
+  return '<nav class="section-tabs" aria-label="เมนูย่อย"><span class="sub-pill" aria-hidden="true"></span>' +
+    links.filter((l, i, arr) => arr.findIndex((x) => x[0] === l[0]) === i).map((l) =>
+      '<a href="' + l[0] + '" class="' + (activeHash === l[0] ? "active" : "") + '">' + l[1] + "</a>"
+    ).join("") + "</nav>";
+}
+
+let hasRenderedOnce = false;
+let renderSeq = 0;
+let lastRouteName = "";
+let inRenderView = false;
+let routeDepth = 0;
+let pendingMorph = null;
+
+const ROUTE_META = {
+  "": { tab: -1, depth: 0 }, login: { tab: -1, depth: 1 }, register: { tab: -1, depth: 1 }, onboarding: { tab: -1, depth: 2 },
+  dashboard: { tab: 0, depth: 1 }, quests: { tab: 0, depth: 2 }, quest: { tab: 0, depth: 3 }, "quest-create": { tab: 0, depth: 3 },
+  companion: { tab: 0, depth: 2 },
+  skills: { tab: 1, depth: 1 }, profile: { tab: 1, depth: 2 }, world: { tab: 1, depth: 2 }, achievements: { tab: 1, depth: 2 },
+  settings: { tab: 1, depth: 2 }, admin: { tab: 1, depth: 2 },
+  community: { tab: 2, depth: 1 }, leaderboard: { tab: 2, depth: 2 }, messages: { tab: 2, depth: 2 },
+  market: { tab: 3, depth: 1 }, product: { tab: 3, depth: 2 }, creator: { tab: 3, depth: 2 }, wallet: { tab: 3, depth: 2 },
+};
+
+function navMotionKind(prev, next) {
+  if (prev === next) return "switch";
+  const a = ROUTE_META[prev] || { tab: 0, depth: 1 };
+  const b = ROUTE_META[next] || { tab: 0, depth: 1 };
+  if (a.tab === -1 || b.tab === -1) return b.depth >= a.depth ? "forward" : "back";
+  if (a.tab !== b.tab) return b.tab > a.tab ? "forward" : "back";
+  if (a.depth !== b.depth) return b.depth > a.depth ? "forward" : "back";
+  return "switch";
+}
+
+async function runMotionTransition({ kind, update, prepare, animate, root, allowVT = true, guard }) {
+  const isCurrent = () => (typeof guard === "function" ? guard() : true);
+  const canVT = allowVT && typeof document.startViewTransition === "function" && !prefersReducedMotion();
+  if (!canVT) {
+    const result = await update();
+    if (result === false) return { applied: false, usedVT: false, result };
+    if (animate) animate();
+    return { applied: true, usedVT: false, result };
+  }
+  document.documentElement.dataset.navMotion = kind;
+  let updated = false;
+  let result;
+  let updateError = null;
+  let transition = null;
+  try {
+    transition = document.startViewTransition(async () => {
+      try {
+        result = await update();
+        if (result === false) return;
+        updated = true;
+        if (prepare) prepare();
+      } catch (err) {
+        updateError = err;
+        throw err;
+      }
+    });
+  } catch (err) {
+    const fallbackResult = await update();
+    if (fallbackResult === false) return { applied: false, usedVT: false, result: fallbackResult };
+    if (animate) animate();
+    return { applied: true, usedVT: false, result: fallbackResult };
+  }
+  try {
+    await transition.updateCallbackDone;
+  } catch (err) {
+    if (updateError) {
+      try { transition.skipTransition(); } catch (e) {}
+      throw updateError;
+    }
+    if (updated) {
+      try { await transition.ready; } catch (e) {}
+      if (isCurrent() && animate) animate();
+    }
+    return { applied: updated, usedVT: true, result };
+  }
+  if (!updated) {
+    try { transition.skipTransition(); } catch (err) {}
+    return { applied: false, usedVT: true, result };
+  }
+  try { await transition.ready; } catch (err) {}
+  if (isCurrent() && animate) animate();
+  try { await transition.finished; } catch (err) {}
+  if (root && isCurrent()) root.querySelectorAll(".vt-pending").forEach((el) => el.classList.remove("vt-pending"));
+  return { applied: true, usedVT: true, result };
+}
+
 async function render() {
+  const seq = ++renderSeq;
   const { name, arg } = parseHash();
   const landing = document.getElementById("landing");
   const app = document.getElementById("app");
-  updateNav();
-  if (!name) {
-    landing.hidden = false;
-    app.hidden = true;
-    document.title = "Amanah up — เปลี่ยนชีวิตจริงให้เป็นเกม RPG";
-    return;
-  }
-  landing.hidden = true;
-  app.hidden = false;
-  app.className = "app-wrap container";
-  if (!PUBLIC_ROUTES.includes(name) && !token) {
+  const isAuthRoute = ["login", "register", "onboarding"].includes(name);
+  if (name && !PUBLIC_ROUTES.includes(name) && !hasSession()) {
     toast("กรุณาเข้าสู่ระบบก่อนเข้าใช้งาน", true);
     go("#/login");
     return;
   }
-  if (token && !me && !["login", "register"].includes(name)) {
-    try { await refreshMe(); } catch (err) { token = null; localStorage.removeItem("lu_token"); }
+  if (hasSession() && !me && !["login", "register"].includes(name)) {
+    try { await refreshMe(); } catch (err) { token = null; sessionCookie = false; localStorage.removeItem("lu_token"); }
   }
+  if (seq !== renderSeq) return;
   if (me && !me.user.onboarded && !["onboarding", "settings", "login", "register"].includes(name)) {
     go("#/onboarding");
     return;
   }
-  const view = ROUTES[name];
-  if (!view) { go("#/"); return; }
-  try {
-    await view(app, arg);
-    window.scrollTo(0, 0);
-  } catch (err) {
-    app.innerHTML = '<div class="panel" style="margin-top:20px"><div class="empty">' + esc(err.message) + "</div></div>";
+  if (!name) {
+    i18nTitleOrig = "Amanah up — เปลี่ยนชีวิตจริงให้เป็นเกม RPG";
+    document.title = currentLang === "en" ? translateText(i18nTitleOrig) : i18nTitleOrig;
   }
+  const view = name ? ROUTES[name] : null;
+  if (name && !view) { go("#/"); return; }
+
+  const allowVT = hasRenderedOnce && typeof document.startViewTransition === "function" && !prefersReducedMotion();
+  let morph = pendingMorph;
+  pendingMorph = null;
+  if (morph && (name !== "quest" && name !== "product")) morph = null;
+  if (morph && !String(location.hash).startsWith(morph.href)) morph = null;
+  let morphFrom = null;
+  let morphTarget = null;
+  if (morph && allowVT && morph.el && morph.el.isConnected) {
+    morphFrom = morph.el;
+    morphFrom.style.viewTransitionName = "morph-card";
+  }
+
+  const applyView = async () => {
+    if (seq !== renderSeq) return false;
+    document.body.classList.toggle("app-active", !!name && !isAuthRoute);
+    updateNav();
+    updateSidebar(name, allowVT);
+    updateBottomTabs(name, allowVT);
+    if (!name) {
+      landing.hidden = false;
+      app.hidden = true;
+      setTitle("Amanah up — เปลี่ยนชีวิตจริงให้เป็นเกม RPG");
+      applyI18n(document.body);
+      return true;
+    }
+    landing.hidden = true;
+    app.hidden = false;
+    app.className = "app-wrap container";
+    try {
+      app.innerHTML = '<div class="route-skeleton" aria-hidden="true"><div class="skel-row" style="width:30%"></div><div class="skel-row" style="width:82%"></div><div class="skel-row" style="width:58%"></div></div>';
+      inRenderView = true;
+      try { await view(app, arg); } finally { inRenderView = false; }
+      if (seq !== renderSeq) return false;
+      const tabs = sectionTabsHtml(name);
+      if (tabs) app.insertAdjacentHTML("afterbegin", tabs);
+      updateBottomTabs(name, allowVT);
+      if (morph) {
+        const dest = name === "quest" || name === "product" ? app.querySelector(".grid-2 > .panel") : null;
+        if (dest) {
+          dest.style.viewTransitionName = "morph-card";
+          dest.setAttribute("data-vt-morph", "");
+          morphTarget = dest;
+        }
+      }
+      const rawTitle = document.title;
+      i18nTitleOrig = rawTitle;
+      document.title = currentLang === "en" ? translateText(rawTitle) : rawTitle;
+      applyI18n(document.body);
+      updateSectionTabs(allowVT);
+      window.scrollTo(0, 0);
+      return true;
+    } catch (err) {
+      app.innerHTML = '<div class="panel" style="margin-top:20px"><div class="empty">' + esc(currentLang === "en" ? translateText(err.message) : err.message) + "</div></div>";
+      return true;
+    }
+  };
+
+  const kind = navMotionKind(lastRouteName, name);
+  const guard = () => seq === renderSeq;
+  const prepare = () => {
+    if (!guard()) return;
+    if (name) prepareContent(app);
+    else prepareHero();
+  };
+  const animate = () => {
+    if (!guard()) return;
+    if (name) animatePageContent(app, { includeShared: !allowVT });
+    else animateHero();
+  };
+
+  let outcome;
+  try {
+    outcome = await runMotionTransition({ kind, update: applyView, prepare, animate, root: app, allowVT, guard });
+  } finally {
+    if (morphFrom) morphFrom.style.removeProperty("view-transition-name");
+    if (morphTarget) {
+      morphTarget.style.removeProperty("view-transition-name");
+      morphTarget.removeAttribute("data-vt-morph");
+    }
+  }
+  if (seq !== renderSeq) return;
+  if (!outcome || !outcome.applied) return;
+  lastRouteName = name;
+  hasRenderedOnce = true;
+  updateBottomTabs(name, outcome.usedVT);
+  updateSidebar(name, outcome.usedVT);
+  updateSectionTabs(outcome.usedVT);
 }
 
 window.addEventListener("hashchange", render);
 
 function authShell(inner, title, sub) {
-  return '<div class="auth-box panel"><h1 class="page-title" style="margin-bottom:6px">' + title + "</h1>" +
-    (sub ? '<p class="page-sub" style="margin-bottom:18px">' + sub + "</p>" : "") + inner + "</div>";
+  return '<div class="auth-shell">' +
+    '<aside class="auth-visual" aria-hidden="true">' +
+      '<div class="auth-visual-art">' +
+        '<svg viewBox="0 0 420 420" fill="none">' +
+          '<circle cx="210" cy="210" r="170" stroke="currentColor" stroke-opacity=".14"/>' +
+          '<circle cx="210" cy="210" r="112" stroke="currentColor" stroke-opacity=".2" stroke-dasharray="3 10"/>' +
+          '<path d="M90 310C138 250 178 286 208 218S270 128 332 102" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>' +
+          '<circle cx="90" cy="310" r="6" fill="currentColor"/><circle cx="208" cy="218" r="5" fill="currentColor" fill-opacity=".8"/>' +
+          '<circle cx="332" cy="102" r="6" fill="currentColor"/>' +
+          '<path d="M292 214l3 8.5 8.5 3-8.5 3-3 8.5-3-8.5-8.5-3 8.5-3z" fill="currentColor" fill-opacity=".55"/>' +
+        "</svg>" +
+      "</div>" +
+      '<div class="auth-visual-copy"><span class="auth-kicker">Amanah up</span><strong>Real-Life RPG</strong><span>เปลี่ยนชีวิตจริงให้เป็นเกม RPG</span></div>' +
+    "</aside>" +
+    '<div class="auth-box panel"><h1 class="page-title" style="margin-bottom:6px">' + title + "</h1>" +
+    (sub ? '<p class="page-sub" style="margin-bottom:18px">' + sub + "</p>" : "") + inner + "</div>" +
+  "</div>";
 }
 
 ROUTES.login = async (el) => {
   document.title = "เข้าสู่ระบบ — Amanah up";
   el.innerHTML = authShell(
+    '<a class="btn btn-google btn-lg" id="googleLogin" href="/api/auth/google/start">' +
+    '<span class="google-g" aria-hidden="true">G</span>เข้าสู่ระบบด้วย Google</a>' +
+    '<div class="auth-divider"><span>หรือ</span></div>' +
     '<form id="loginForm">' +
-    '<div class="field"><label>ชื่อผู้ใช้</label><input type="text" id="username" autocomplete="username" required></div>' +
-    '<div class="field"><label>รหัสผ่าน</label><input type="password" id="password" autocomplete="current-password" required></div>' +
+    '<div class="field"><label for="username">ชื่อผู้ใช้</label><input type="text" id="username" autocomplete="username" required></div>' +
+    '<div class="field"><label for="password">รหัสผ่าน</label><input type="password" id="password" autocomplete="current-password" required></div>' +
     '<button class="btn btn-primary btn-lg" style="width:100%">เข้าสู่ระบบ</button></form>' +
-    '<div class="auth-alt">ยังไม่มีบัญชี? <a href="#/register">สมัครสมาชิกฟรี</a></div>',
+    '<div class="auth-alt">ยังไม่มีบัญชี? <a href="#/register">สมัครสมาชิกฟรี</a></div>' +
+    '<p class="form-note">บัญชีอายุต่ำกว่า 13 ปีต้องรอแอดมินยืนยันความยินยอมจากผู้ปกครองก่อนใช้ฟีเจอร์ชุมชนและมาร์เก็ตเพลส</p>',
     "เข้าสู่ระบบ",
     "กลับเข้าสู่การผจญภัยของคุณ"
   );
+  const gbtn = el.querySelector("#googleLogin");
+  gbtn.addEventListener("click", (e) => {
+    if (!googleEnabled) {
+      e.preventDefault();
+      toast(currentLang === "en"
+        ? "Google OAuth is not configured yet. Use username/password, or add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Cloudflare."
+        : "ยังไม่ได้ตั้งค่า Google OAuth ในระบบ กรุณาใช้ชื่อผู้ใช้และรหัสผ่าน หรือตั้งค่า GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET ใน Cloudflare", true);
+    }
+  });
+  const qs = new URLSearchParams((location.hash.split("?")[1] || ""));
+  if (qs.get("google_error")) {
+    setTimeout(() => toast("Google login ไม่สำเร็จ (" + qs.get("google_error") + ") ลองใหม่อีกครั้ง", true), 120);
+    history.replaceState(null, "", "#/login");
+  }
   el.querySelector("#loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const btn = el.querySelector("#loginForm button");
+    btn.disabled = true;
     try {
       const data = await api("/auth/login", {
         method: "POST",
         body: { username: el.querySelector("#username").value.trim(), password: el.querySelector("#password").value },
       });
-      token = data.token;
-      localStorage.setItem("lu_token", token);
+      setSession(data.token);
       await refreshMe();
       updateNav();
       toast("ยินดีต้อนรับกลับมา " + data.user.display_name);
       go(me.user.onboarded ? "#/dashboard" : "#/onboarding");
     } catch (err) {
       toast(err.message, true);
+      btn.disabled = false;
     }
   });
 };
@@ -709,8 +1528,7 @@ ROUTES.register = async (el) => {
         method: "POST",
         body: { username: el.querySelector("#username").value.trim(), password: el.querySelector("#password").value },
       });
-      token = data.token;
-      localStorage.setItem("lu_token", token);
+      setSession(data.token);
       await refreshMe();
       updateNav();
       toast("สร้างตัวละครสำเร็จ! ตั้งค่าข้อมูลนักผจญภัยกันต่อ");
@@ -753,7 +1571,11 @@ ROUTES.onboarding = async (el) => {
       });
       await refreshMe();
       updateNav();
-      toast("พร้อมแล้ว! เควสแรกรอคุณอยู่ที่แดชบอร์ด");
+      if (me && me.guardian_consent_required) {
+        toast("บันทึกแล้ว — บัญชีอายุต่ำกว่า 13 ปีจะใช้ฟีเจอร์ชุมชน/มาร์เก็ตได้หลังแอดมินยืนยันผู้ปกครอง");
+      } else {
+        toast("พร้อมแล้ว! เควสแรกรอคุณอยู่ที่แดชบอร์ด");
+      }
       go("#/dashboard");
     } catch (err) {
       toast(err.message, true);
@@ -781,18 +1603,33 @@ function dimensionCardHtml(key, dim, extra, user) {
       '<a class="btn btn-ghost btn-sm" href="#/quests">หาเควสเรียนรู้ใหม่ →</a>';
   }
   return '<div class="dim-card">' +
-    '<div class="dim-head"><span class="dim-icon">' + info.icon + "</span><b>" + info.label + "</b></div>" +
+    '<div class="dim-head"><span class="dim-icon">' + iconSvg(info.icon) + "</span><b>" + info.label + "</b></div>" +
     '<p class="dim-desc">' + info.desc + "</p>" +
     dimBarHtml(dim) + body + "</div>";
 }
 
+function accountBannerHtml() {
+  if (!me) return "";
+  let out = "";
+  if (me.guardian_consent_required) {
+    out += '<section class="status-banner warn"><strong>บัญชีอายุต่ำกว่า 13 ปี</strong><span>กำลังรอแอดมินยืนยันความยินยอมของผู้ปกครอง — ระหว่างนี้ยังทำเควสและดูเนื้อหาได้ แต่โพสต์ คอมเมนต์ ซื้อขาย และแชทจะถูกปิดไว้</span></section>';
+  } else if (me.age_zone === "under13" || me.age_zone === "13_17") {
+    out += '<section class="status-banner info"><strong>โซนเยาวชน</strong><span>โพสต์และคอมเมนต์ของคุณจะถูกส่งให้แอดมินตรวจก่อนเผยแพร่</span></section>';
+  }
+  if (me.guardian_consent_at) {
+    out += '<section class="status-banner ok"><strong>ผู้ปกครองยินยอมแล้ว</strong><span>แอดมินยืนยันความยินยอมของผู้ปกครองเรียบร้อย</span></section>';
+  }
+  return out;
+}
+
 function activityIcon(e) {
   if (e.kind === "reward") {
-    if (e.reward_type === "badge") return e.reward_icon || "🎖️";
-    if (e.reward_type === "title") return "👑";
-    return "🏆";
+    if (e.reward_type === "badge") return '<span class="act-ico">' + iconSvg("shield") + "</span>";
+    if (e.reward_type === "title") return '<span class="act-ico">' + iconSvg("crown") + "</span>";
+    return '<span class="act-ico">' + iconSvg("trophy") + "</span>";
   }
-  return { skill: "🌳", learning: "📚", achievement: "🏆", overall_level: "⚡" }[e.dimension_type] || "⚡";
+  const map = { skill: "tree", learning: "bookOpen", achievement: "trophy", overall_level: "bolt" };
+  return '<span class="act-ico">' + iconSvg(map[e.dimension_type] || "spark") + "</span>";
 }
 
 ROUTES.dashboard = async (el) => {
@@ -1009,6 +1846,7 @@ ROUTES.dashboard = async (el) => {
 
   el.innerHTML =
     '<div class="dash-shell">' +
+      accountBannerHtml() +
       heroHtml +
       genPreviewBannerHtml() +
       middleHtml +
@@ -1109,7 +1947,7 @@ ROUTES.quest = async (el, id) => {
     ? '<div class="panel"><div class="panel-title">รอตรวจ ' + data.pending.length + " รายการ</div><div class='item-rows'>" +
       data.pending.map((p) =>
         '<div class="item-row" style="align-items:flex-start"><div class="item-main">' +
-        '<div class="item-title">' + esc(p.display_name) + ' <small class="muted">@' + esc(p.username) + "</small></div>" +
+        '<div class="item-title">' + esc(p.display_name) + "</div>" +
         '<div class="evidence-box" style="margin-top:8px">' + esc(p.evidence || "-") + "</div>" +
         '<div class="ai-note" style="margin-top:8px">' + esc(p.ai_advice || "") + "</div>" +
         '<div class="field" style="margin:10px 0 0"><input type="text" placeholder="โน้ตการตรวจ (ไม่บังคับ)" data-note="' + p.id + '"></div>' +
@@ -1158,7 +1996,10 @@ ROUTES.quest = async (el, id) => {
         });
         if (r.submission.status === "approved") {
           let msg = "ผ่านแล้ว! +" + r.exp_gained + " EXP";
-          if (r.exp_result && r.exp_result.gained_levels > 0) msg += " · เลเวลอัปเป็น " + r.exp_result.level + "!";
+          if (r.exp_result && r.exp_result.gained_levels > 0) {
+            msg += " · เลเวลอัปเป็น " + r.exp_result.level + "!";
+            fxLevelUp(r.exp_result.level);
+          }
           toast(msg);
         } else {
           toast("ส่งหลักฐานแล้ว รอผู้สร้างเควสหรือแอดมินตรวจ" + (r.ai_advice ? " · " + r.ai_advice : ""));
@@ -1304,7 +2145,9 @@ ROUTES.skills = async (el) => {
     btn.addEventListener("click", async () => {
       try {
         await api("/skills/" + btn.dataset.unlock + "/unlock", { method: "POST" });
+        const nodeName = (btn.closest(".node") && btn.closest(".node").querySelector("b")) ? btn.closest(".node").querySelector("b").textContent : "";
         toast("ปลดล็อกสกิลสำเร็จ!");
+        fxSkillUnlock(nodeName);
         await refreshMe();
         updateNav();
         ROUTES.skills(el);
@@ -1358,7 +2201,7 @@ ROUTES.profile = async (el) => {
   const themeButtonsHtml = PROFILE_THEMES.map(([code, label, desc]) =>
     '<button type="button" class="profile-theme-btn' + (draft.world_theme === code ? " active" : "") +
     '" data-profile-theme="' + code + '">' +
-    '<span class="theme-swatch sw-' + (code === "default" ? "nebula" : code) + '"></span>' +
+    '<span class="theme-swatch sw-' + code + '"></span>' +
     "<b>" + esc(label) + "</b><small>" + esc(desc) + "</small></button>"
   ).join("");
 
@@ -1473,51 +2316,17 @@ ROUTES.profile = async (el) => {
   const renderPublicPreview = () => {
     if (!previewBox) return;
     const previewName = draft.display_name.trim() || "ยังไม่มีชื่อที่แสดง";
-    const previewUsername = draft.username.trim() || "username";
-    const selectedTitle = draft.active_title_id
-      ? titles.find((t) => String(t.id) === String(draft.active_title_id))
-      : null;
-    const topSkills = publicData.top_skills || [];
-    const badges = publicData.badges || [];
-    const achievements = publicData.achievements || [];
     const verified = !!(publicData.verified || u.verified);
-    const visLabel = PROFILE_VISIBILITY_LABEL[draft.visibility] || draft.visibility;
-    const bio = draft.bio.trim();
     previewBox.innerHTML =
       '<div class="profile-preview-hero">' +
         '<div class="profile-preview-avatar">' + avatarHtml(previewName, draft.avatar_url) + "</div>" +
         '<div class="profile-preview-id">' +
           '<div class="profile-preview-name">' + esc(previewName) +
             (verified ? ' <span class="badge b-easy" title="ผ่านการยืนยันตัวตนแล้ว">✓ ยืนยันแล้ว</span>' : "") + "</div>" +
-          '<div class="profile-preview-handle">@' + esc(previewUsername) +
-            ' · <span class="badge b-evidence">' + esc(visLabel) + "</span></div>" +
-          '<div class="profile-preview-title">' +
-            (selectedTitle ? '<span class="title-chip">👑 ' + esc(selectedTitle.name) + "</span>"
-              : '<span class="title-chip title-empty">ยังไม่มียศ</span>') + "</div>" +
+          '<div class="profile-preview-handle">' + esc(PROFILE_VISIBILITY_LABEL[draft.visibility] || draft.visibility) + "</div>" +
         "</div>" +
       "</div>" +
-      '<p class="profile-preview-bio">' + (bio ? esc(bio) : '<span class="muted">ยังไม่มีคำแนะนำตัว</span>') + "</p>" +
-      '<div class="profile-preview-stats">' +
-        '<div class="stat-mini"><span>Overall Level</span><b>LV ' + esc(publicData.level || u.level) + "</b></div>" +
-        '<div class="stat-mini"><span>เควสที่ผ่านทั้งหมด</span><b>' + fmtN(publicData.completed_quests || 0) + "</b></div>" +
-        '<div class="stat-mini"><span>สมาชิกตั้งแต่</span><b class="profile-mini-date">' + fmtDT(publicData.created_at || u.created_at) + "</b></div>" +
-      "</div>" +
-      '<div class="profile-preview-section">' +
-        '<div class="profile-preview-label">ทักษะเด่น 3 อันดับแรก</div>' +
-        (topSkills.length
-          ? '<div class="chip-row" style="margin-bottom:0">' + topSkills.map((s) =>
-            '<span class="chip active" style="cursor:default">' + esc(s.name) + "</span>").join("") + "</div>"
-          : '<div class="hint">ยังไม่มีสกิลที่ปลดล็อก</div>') +
-      "</div>" +
-      '<div class="profile-preview-section">' +
-        '<div class="profile-preview-label">Badges &amp; Achievements ที่ปลดล็อก</div>' +
-        ((badges.length || achievements.length)
-          ? '<div class="profile-reward-list">' +
-            badges.map((b) => '<span class="profile-reward-chip">' + (b.icon_url || "🎖️") + " " + esc(b.name) + "</span>").join("") +
-            achievements.map((a) => '<span class="profile-reward-chip ach">🏆 ' + esc(a.name) + "</span>").join("") +
-            "</div>"
-          : '<div class="hint">ยังไม่ได้ปลดล็อกเบดจ์หรือความสำเร็จ</div>') +
-      "</div>";
+      '<div class="privacy-note">หน้าสาธารณะแสดงเฉพาะชื่อเล่นและสถานะยืนยันตัวตนเท่านั้น — ซ่อนชื่อผู้ใช้ ประวัติ และข้อมูลส่วนตัวอื่น ๆ</div>';
   };
 
   const updateBioCounter = () => {
@@ -1628,6 +2437,7 @@ ROUTES.profile = async (el) => {
     btn.addEventListener("click", () => {
       draft.world_theme = btn.dataset.profileTheme;
       el.querySelectorAll("[data-profile-theme]").forEach((b) => b.classList.toggle("active", b === btn));
+      flashThemeTransition();
       document.body.dataset.theme = draft.world_theme;
       renderPublicPreview();
     });
@@ -1740,10 +2550,9 @@ ROUTES.world = async (el) => {
   const earned = achievements.filter((a) => a.earned_at);
   const days = Math.max(0, Math.floor((Date.now() - new Date(u.created_at.replace(" ", "T") + "Z").getTime()) / 86400000));
   const themes = [
-    ["nebula", "Nebula", "ม่วง-น้ำเงิน-ฟ้า คลาสสิก"],
-    ["aurora", "Aurora", "เขียว-ฟ้าแสงเหนือ"],
-    ["sunset", "Sunset", "ชมพู-ส้มยามอาทิตย์ตก"],
-    ["ocean", "Ocean", "น้ำเงิน-ฟ้ามหาสมุทร"],
+    ["sapphire", "Sapphire", "น้ำเงินพรีเมียม · ค่าเริ่มต้น"],
+    ["emerald", "Emerald", "เขียวสงบ มีเสน่ห์"],
+    ["copper", "Copper", "ทองแดงอบอุ่น หรูหรา"],
   ];
   el.innerHTML =
     '<div class="page-head"><div><h1 class="page-title">My World</h1>' +
@@ -1778,7 +2587,7 @@ ROUTES.world = async (el) => {
       try {
         await api("/me", { method: "PUT", body: { world_theme: card.dataset.theme } });
         await refreshMe();
-        toast("เปลี่ยนธีมโลกเป็น " + card.dataset.theme + " แล้ว");
+        toast("เปลี่ยนสีเน้นแล้ว");
         ROUTES.world(el);
       } catch (err) { toast(err.message, true); }
     });
@@ -1884,7 +2693,8 @@ function commentTreeHtml(comments, parentId, depth) {
     .filter((c) => (c.parent_id || 0) === (parentId || 0))
     .map((c) =>
       '<div class="comment' + (depth > 0 ? " nested" : "") + '" data-comment="' + c.id + '">' +
-      '<div class="comment-head"><b>' + esc(c.display_name) + '</b><small class="muted">LV ' + c.level + " · " + fmtDT(c.created_at) + "</small></div>" +
+      '<div class="comment-head"><b>' + esc(c.display_name) + '</b><small class="muted">LV ' + c.level + " · " + fmtDT(c.created_at) + "</small>" +
+      (c.status === "pending" ? ' <span class="badge s-submitted">รอตรวจ</span>' : c.status === "rejected" ? ' <span class="badge s-rejected">ไม่ผ่าน</span>' : "") + "</div>" +
       '<div class="comment-text">' + esc(c.content) + "</div>" +
       '<button class="ca-link" data-cact="reply" data-comment="' + c.id + '" data-post="' + c.post_id + '">ตอบกลับ</button>' +
       '<div class="reply-box" id="rb-' + c.id + '" hidden><div class="chat-input-row" style="margin-top:8px"><input type="text" id="ri-' + c.id + '" maxlength="300" placeholder="ตอบกลับ ' + esc(c.display_name) + '..."><button class="btn btn-primary btn-sm" data-cact="sendreply" data-comment="' + c.id + '" data-post="' + c.post_id + '">ส่ง</button></div></div>' +
@@ -1900,6 +2710,7 @@ function postCardHtml(p, comments) {
     '<div class="post-chips">' +
     '<span class="ptype-chip">' + (POST_TYPE_EMOJI[p.type] || "📝") + " " + (POST_TYPE_LABEL[p.type] || p.type) + "</span>" +
     '<span class="cat-chip">' + (CATEGORY_LABEL[p.category] || p.category) + "</span>" +
+    (p.status === "pending" ? '<span class="pin-chip mod-pending">⏳ รออนุมัติ</span>' : p.status === "rejected" ? '<span class="pin-chip mod-rejected">ไม่ผ่านการตรวจ</span>' : "") +
     (p.pinned ? '<span class="pin-chip">📌 ปักหมุด</span>' : "") +
     (p.visibility !== "public" ? '<span class="vis-chip">🔒 ' + (VISIBILITY_LABEL[p.visibility] || p.visibility) + "</span>" : "") +
     "</div>";
@@ -2018,14 +2829,14 @@ async function renderDiscoverMain() {
   };
   const memberRow = (u) =>
     '<div class="side-item">' + avatarHtml(u.display_name) +
-    '<div class="si-main"><b>' + esc(u.display_name) + '</b><small class="muted">@' + esc(u.username) + " · LV " + u.level + "</small></div>" +
+    '<div class="si-main"><b>' + esc(u.display_name) + '</b><small class="muted">LV ' + u.level + "</small></div>" +
     (u.following_by_me
       ? '<span class="badge s-approved">กำลังติดตาม</span>'
       : '<button class="btn btn-primary btn-sm" data-cact="follow" data-user="' + u.id + '">+ ติดตาม</button>') +
     "</div>";
   const followRow = (u) =>
     '<div class="side-item">' + avatarHtml(u.display_name) +
-    '<div class="si-main"><b>' + esc(u.display_name) + '</b><small class="muted">@' + esc(u.username) + " · LV " + u.level + "</small></div>" +
+    '<div class="si-main"><b>' + esc(u.display_name) + '</b><small class="muted">LV ' + u.level + "</small></div>" +
     '<button class="btn btn-ghost btn-sm" data-cact="unfollow" data-user="' + u.id + '">เลิกติดตาม</button>' +
     "</div>";
   const topRow = (u, i) =>
@@ -2034,7 +2845,7 @@ async function renderDiscoverMain() {
     "</div>";
   const requestRow = (u, accept) =>
     '<div class="side-item">' + avatarHtml(u.display_name) +
-    '<div class="si-main"><b>' + esc(u.display_name) + '</b><small class="muted">@' + esc(u.username) + " · LV " + u.level + "</small></div>" +
+    '<div class="si-main"><b>' + esc(u.display_name) + '</b><small class="muted">LV ' + u.level + "</small></div>" +
     (accept
       ? '<button class="btn btn-primary btn-sm" data-cact="accept" data-user="' + u.id + '">ตอบรับ</button>'
       : '<span class="badge s-submitted">รอตอบรับ</span>') +
@@ -2097,7 +2908,7 @@ async function doMemberSearch() {
       else action = '<button class="btn btn-primary btn-sm" data-cact="follow" data-user="' + u.id + '">+ ติดตาม</button>';
       return '<div class="item-row">' + avatarHtml(u.display_name) +
         '<div class="item-main"><div class="item-title">' + esc(u.display_name) + "</div>" +
-        '<div class="item-sub">@' + esc(u.username) + " · LV " + u.level + "</div></div>" +
+        '<div class="item-sub">LV ' + u.level + "</div></div>" +
         '<div class="item-side">' + action + "</div></div>";
     }).join("")
     : '<div class="empty">ไม่พบผู้ใช้ชื่อนี้</div>';
@@ -2250,7 +3061,7 @@ async function renderSide() {
     (data.new_members.length
       ? data.new_members.map((u) =>
         '<div class="side-item">' + avatarHtml(u.display_name) +
-        '<div class="si-main"><b>' + esc(u.display_name) + '</b><small class="muted">@' + esc(u.username) + " · LV " + u.level + "</small></div>" +
+        '<div class="si-main"><b>' + esc(u.display_name) + '</b><small class="muted">LV ' + u.level + "</small></div>" +
         (u.following_by_me ? '<span class="badge s-approved">ติดตามแล้ว</span>' : '<button class="btn btn-ghost btn-sm" data-cact="follow" data-user="' + u.id + '">ติดตาม</button>') +
         "</div>").join("")
       : '<div class="empty" style="padding:18px">ยังไม่มีสมาชิกใหม่</div>') +
@@ -2273,6 +3084,9 @@ async function hydrateComments(pid) {
   const idx = cs.posts.findIndex((p) => p.id === pid);
   if (idx >= 0) cs.posts[idx] = data.post;
   zone.innerHTML = commentTreeHtml(data.comments, null, 0) + commentInputHtml(pid);
+  zone.classList.remove("zone-open");
+  void zone.offsetWidth;
+  zone.classList.add("zone-open");
   const cbtn = document.querySelector('[data-cact="comment"][data-post="' + pid + '"]');
   if (cbtn) cbtn.innerHTML = "💬 " + data.post.comment_count;
 }
@@ -2285,6 +3099,11 @@ async function refreshCard(pid) {
   if (!card) return;
   const open = cs.openComments === pid;
   card.outerHTML = postCardHtml(data.post, open ? data.comments : null);
+  const freshCard = document.querySelector('.post-card[data-post="' + pid + '"]');
+  if (freshCard && !prefersReducedMotion()) {
+    freshCard.classList.add("card-refresh");
+    freshCard.addEventListener("animationend", () => freshCard.classList.remove("card-refresh"), { once: true });
+  }
 }
 
 async function submitCreatePost() {
@@ -2308,11 +3127,11 @@ async function submitCreatePost() {
     poll_options: pollEl ? pollEl.value : "",
   };
   if (cs.editing) {
-    await api("/posts/" + cs.editing, { method: "PUT", body });
-    toast("บันทึกการแก้ไขแล้ว");
+    const saved = await api("/posts/" + cs.editing, { method: "PUT", body });
+    toast(saved && saved.status === "pending" ? "บันทึกแล้ว — โพสต์จะรอแอดมินตรวจก่อนเผยแพร่" : "บันทึกการแก้ไขแล้ว");
   } else {
-    await api("/posts", { method: "POST", body });
-    toast("โพสต์แล้ว!");
+    const created = await api("/posts", { method: "POST", body });
+    toast(created && created.status === "pending" ? "ส่งโพสต์แล้ว — รอแอดมินตรวจก่อนเผยแพร่" : "โพสต์แล้ว!");
   }
   cs.editing = null;
   cs.draft = freshDraft();
@@ -2500,7 +3319,7 @@ async function communityClickHandler(e) {
         method: "POST",
         body: { title, content, type: "general" },
       });
-      toast("โพสต์ในกลุ่มแล้ว!");
+      toast("ส่งโพสต์ในกลุ่มแล้ว — หากเป็นผู้ใช้อายุต่ำกว่า 18 ปีจะรอแอดมินตรวจ");
       await renderMain();
     }
   } catch (err) {
@@ -2554,7 +3373,7 @@ ROUTES.leaderboard = async (el) => {
     '<div class="table-wrap"><table class="table"><tr><th>อันดับ</th><th>นักผจญภัย</th><th>LV</th><th>' + valLabel + "</th></tr>" +
     list.map((u, i) =>
       '<tr class="' + (me && u.id === me.user.id ? "me-row" : "") + '"><td>' + medal(i) + "</td>" +
-      "<td>" + esc(u.display_name) + ' <small class="muted">@' + esc(u.username) + "</small></td>" +
+      "<td>" + esc(u.display_name) + "</td>" +
       "<td>" + u.level + "</td><td>" + valFn(u) + "</td></tr>"
     ).join("") + "</table></div>";
   const table =
@@ -2647,8 +3466,11 @@ ROUTES.product = async (el, id) => {
   };
   const toc = parseTocList(p);
   el.innerHTML =
-    '<div class="page-head"><div><a class="small" href="#/market" class="backlink">← กลับมาร์เก็ตเพลส</a>' +
+    '<div class="page-head"><div><a class="small backlink" href="#/market">← กลับมาร์เก็ตเพลส</a>' +
     '<h1 class="page-title" style="margin-top:6px">' + esc(p.title) + "</h1></div></div>" +
+    (p.status === "pending" ? '<div class="status-banner warn"><strong>สินค้ารออนุมัติ</strong><span>แอดมินจะตรวจสอบก่อนเผยแพร่ในมาร์เก็ตเพลส (มองเห็นได้เฉพาะคุณ)</span></div>' : "") +
+    (p.status === "rejected" ? '<div class="status-banner warn"><strong>สินค้าไม่ผ่านการอนุมัติ</strong><span>' + esc(p.moderation_note || "กรุณาแก้ไขแล้วส่งใหม่") + "</span></div>" : "") +
+    (p.status === "removed" ? '<div class="status-banner warn"><strong>สินค้าถูกถอดออก</strong><span>สินค้านี้ไม่แสดงในมาร์เก็ตเพลสแล้ว</span></div>' : "") +
     '<div class="grid-2"><div class="panel">' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">' +
     '<span class="badge b-ai">' + PRODUCT_TYPE_LABEL[p.type] + "</span>" +
@@ -2778,7 +3600,7 @@ ROUTES.creator = async (el) => {
         '<a class="item-row" href="#/product/' + p.id + '" style="text-decoration:none;color:inherit">' +
         '<div class="item-main"><div class="item-title">' + esc(p.title) + "</div>" +
         '<div class="item-sub">' + PRODUCT_TYPE_LABEL[p.type] + " · " + fmtN(p.price) + " " + CURRENCY + " · ขายแล้ว " + p.sold + " ชิ้น · รายได้ " + fmtN(p.revenue) + " " + CURRENCY + "</div></div>" +
-        '<div class="item-side">' + (p.rating ? starsHtml(p.rating) : '<span class="small muted">ยังไม่มีรีวิว</span>') + "</div></a>"
+        '<div class="item-side">' + (p.status === "pending" ? '<span class="badge s-submitted">รออนุมัติ</span>' : p.status === "rejected" ? '<span class="badge s-rejected">ไม่ผ่าน</span>' : p.status === "removed" ? '<span class="badge s-rejected">ถูกถอด</span>' : (p.rating ? starsHtml(p.rating) : '<span class="small muted">ยังไม่มีรีวิว</span>')) + "</div></a>"
       ).join("")
       : '<div class="empty">ยังไม่มีสินค้า เริ่มลงขายชิ้นแรกทางซ้ายได้เลย</div>') +
     "</div></div>" +
@@ -2820,7 +3642,7 @@ ROUTES.creator = async (el) => {
               price: r.price,
             },
           });
-          toast("ลงขายสินค้าแล้ว!");
+          toast(product.status === "pending" ? "ส่งสินค้าให้แอดมินตรวจแล้ว — จะแสดงในมาร์เก็ตหลังอนุมัติ" : "ลงขายสินค้าแล้ว!");
           go("#/product/" + product.id);
         } catch (err) { toast(err.message, true); }
       });
@@ -3150,11 +3972,7 @@ ROUTES.settings = async (el) => {
   });
   el.querySelector("#logoutBtn2").addEventListener("click", async () => {
     try { await api("/auth/logout", { method: "POST" }); } catch (err) {}
-    token = null;
-    localStorage.removeItem("lu_token");
-    me = null;
-    adminGenPreview = null;
-    delete document.body.dataset.theme;
+    clearSession();
     updateNav();
     go("#/");
     toast("ออกจากระบบแล้ว");
@@ -3166,7 +3984,10 @@ let adminTab = "attempts";
 ROUTES.admin = async (el) => {
   document.title = "ห้องแอดมิน — Amanah up";
   const stats = await api("/admin/stats");
-  const tabs = [["attempts", "รอตรวจเควส"], ["users", "ผู้ใช้"], ["products", "สินค้า"], ["audit", "Audit Logs"]];
+  const tabs = [
+    ["attempts", "รอตรวจเควส"], ["posts", "คิวโพสต์"], ["comments", "คิวคอมเมนต์"],
+    ["products", "คิวสินค้า"], ["guardian", "ผู้ปกครอง"], ["users", "ผู้ใช้"], ["audit", "Audit Logs"],
+  ];
   let body = "";
   if (adminTab === "attempts") {
     const list = await api("/admin/attempts");
@@ -3181,7 +4002,55 @@ ROUTES.admin = async (el) => {
           '<button class="btn btn-primary btn-sm" data-a="' + a.id + '">อนุมัติ</button>' +
           '<button class="btn btn-ghost btn-sm" data-r="' + a.id + '">ปฏิเสธ</button></div></div>'
         ).join("")
-        : '<div class="empty">ไม่มีรายการรอตรวจ 🎉</div>') + "</div>";
+        : '<div class="empty">ไม่มีรายการรอตรวจ</div>') + "</div>";
+  } else if (adminTab === "posts") {
+    const list = await api("/admin/posts?status=pending");
+    body = '<div class="item-rows">' +
+      (list.length ? list.map((p) =>
+        '<div class="post-card"><div class="post-head">' + avatarHtml(p.display_name) +
+        '<div><b>' + esc(p.display_name) + '</b> <small class="muted">@' + esc(p.username) + " · อายุ " + (p.age ?? "-") + " ปี · " + fmtDT(p.created_at) + "</small><br>" +
+        '<small>' + (POST_TYPE_LABEL[p.type] || p.type) + " · " + (CATEGORY_LABEL[p.category] || p.category) + "</small></div></div>" +
+        (p.title ? '<h4 class="post-title">' + esc(p.title) + "</h4>" : "") +
+        '<div class="evidence-box">' + esc(p.content) + "</div>" +
+        '<div class="inline-actions" style="margin-top:12px">' +
+        '<button class="btn btn-primary btn-sm" data-post-ok="' + p.id + '">อนุมัติ</button>' +
+        '<button class="btn btn-ghost btn-sm" data-post-no="' + p.id + '">ปฏิเสธ</button></div></div>'
+      ).join("") : '<div class="empty">ไม่มีโพสต์รออนุมัติ</div>') + "</div>";
+  } else if (adminTab === "comments") {
+    const list = await api("/admin/comments?status=pending");
+    body = '<div class="item-rows">' +
+      (list.length ? list.map((c) =>
+        '<div class="post-card"><div class="post-head">' + avatarHtml(c.display_name) +
+        '<div><b>' + esc(c.display_name) + '</b> <small class="muted">@' + esc(c.username) + " · อายุ " + (c.age ?? "-") + " ปี · " + fmtDT(c.created_at) + "</small><br>" +
+        '<small>บนโพสต์: ' + esc(c.post_title || "-") + "</small></div></div>" +
+        '<div class="evidence-box">' + esc(c.content) + "</div>" +
+        '<div class="inline-actions" style="margin-top:12px">' +
+        '<button class="btn btn-primary btn-sm" data-comment-ok="' + c.id + '">อนุมัติ</button>' +
+        '<button class="btn btn-ghost btn-sm" data-comment-no="' + c.id + '">ปฏิเสธ</button></div></div>'
+      ).join("") : '<div class="empty">ไม่มีคอมเมนต์รออนุมัติ</div>') + "</div>";
+  } else if (adminTab === "products") {
+    const products = await api("/admin/products");
+    body = '<div class="table-wrap"><table class="table"><tr><th>สินค้า</th><th>ผู้ขาย</th><th>ราคา</th><th>สถานะ</th><th>จัดการ</th></tr>' +
+      products.map((p) =>
+        "<tr><td><b>" + esc(p.title) + "</b><br><small class='muted'>" + PRODUCT_TYPE_LABEL[p.type] + "</small></td>" +
+        "<td>" + esc(p.seller_name) + "</td><td>◈ " + fmtN(p.price) + "</td>" +
+        "<td>" + (p.status === "active" ? '<span class="badge s-approved">ขายอยู่</span>' :
+          p.status === "pending" ? '<span class="badge s-submitted">รออนุมัติ</span>' :
+          p.status === "rejected" ? '<span class="badge s-rejected">ปฏิเสธ</span>' : '<span class="badge s-rejected">ถูกถอด</span>') + "</td>" +
+        '<td><div class="inline-actions">' +
+        (p.status === "pending" ? '<button class="btn btn-primary btn-sm" data-prod-ok="' + p.id + '">อนุมัติ</button><button class="btn btn-ghost btn-sm" data-prod-no="' + p.id + '">ปฏิเสธ</button>' : "") +
+        (p.status === "active" ? '<button class="btn btn-ghost btn-sm" data-remove="' + p.id + '">ถอดออก</button>' : "") +
+        "</div></td></tr>"
+      ).join("") + "</table></div>";
+  } else if (adminTab === "guardian") {
+    const list = await api("/admin/guardian-pending");
+    body = '<p class="hint" style="margin-bottom:12px">ตรวจสอบความยินยอมของผู้ปกครองสำหรับบัญชีอายุต่ำกว่า 13 ปี — อนุมัติแล้วผู้ใช้จึงจะโพสต์ คอมเมนต์ ซื้อขาย และแชทได้</p>' +
+      '<div class="item-rows">' +
+      (list.length ? list.map((u) =>
+        '<div class="item-row"><div class="item-main"><div class="item-title">' + esc(u.display_name) + ' <small class="muted">@' + esc(u.username) + "</small></div>" +
+        '<div class="item-sub">อายุ ' + (u.age ?? "-") + " ปี · สมัคร " + fmtDT(u.created_at) + "</div></div>" +
+        '<div class="item-side"><button class="btn btn-primary btn-sm" data-guardian-ok="' + u.id + '">ยืนยันผู้ปกครองยินยอม</button></div></div>'
+      ).join("") : '<div class="empty">ไม่มีบัญชีที่รอการยืนยันผู้ปกครอง</div>') + "</div>";
   } else if (adminTab === "users") {
     const users = await api("/admin/users");
     body = '<div class="table-wrap"><table class="table"><tr><th>ผู้ใช้</th><th>สถานะ</th><th>LV</th><th>EXP</th><th>' + CURRENCY + '</th><th>ยืนยันตัวตน</th><th>มอบ ' + CURRENCY + "</th><th>สิทธิ์</th></tr>" +
@@ -3192,12 +4061,12 @@ ROUTES.admin = async (el) => {
         "<td>" + (u.verified ? '<span class="badge s-approved">✓ ยืนยันแล้ว</span>' : '<span class="badge s-inprogress">ยังไม่ยืนยัน</span>') + "</td>" +
         '<td><div class="inline-actions"><input type="number" placeholder="จำนวน" style="width:90px" data-gamount="' + u.id + '">' +
         '<button class="btn btn-primary btn-sm" data-grant="' + u.id + '">มอบ</button></div></td>' +
-        '<td><button class="btn btn-ghost btn-sm" data-role="' + u.id + '" data-val="' + (u.role === "admin" ? "user" : "admin") + '">' +
+        '<td><button class="btn btn-ghost btn-sm" data-role="' + u.id + '" data-val="' + (u.role === "admin" ? "user" : "admin") + '"' + (u.id === me.user.id ? " disabled" : "") + ">" +
         (u.role === "admin" ? "ปลดสิทธิ์แอดมิน" : "ตั้งเป็นแอดมิน") + "</button></td></tr>"
       ).join("") + "</table></div>";
-  } else if (adminTab === "audit") {
+  } else {
     const logs = await api("/admin/audit-logs?limit=100");
-    body = '<p class="hint" style="margin-bottom:12px">ทุกการอนุมัติเควส การมอบ/โอน XEN การเปลี่ยนสิทธิ์ และการยืนยันตัวตน ถูกบันทึกไว้ที่นี่ (append-only)</p>' +
+    body = '<p class="hint" style="margin-bottom:12px">ทุกการอนุมัติเควส โพสต์ คอมเมนต์ สินค้า การยินยอมผู้ปกครอง การมอบ/โอน ' + CURRENCY + " การเปลี่ยนสิทธิ์ และการยืนยันตัวตน ถูกบันทึกไว้ที่นี่ (append-only)</p>" +
       '<div class="table-wrap"><table class="table"><tr><th>เวลา</th><th>ผู้กระทำ</th><th>การกระทำ</th><th>เป้าหมาย</th><th>รายละเอียด</th></tr>' +
       (logs.length
         ? logs.map((l) =>
@@ -3209,24 +4078,17 @@ ROUTES.admin = async (el) => {
         ).join("")
         : "<tr><td colspan='5'>ยังไม่มีบันทึก</td></tr>") +
       "</table></div>";
-  } else {
-    const products = await api("/admin/products");
-    body = '<div class="table-wrap"><table class="table"><tr><th>สินค้า</th><th>ผู้ขาย</th><th>ราคา</th><th>ขายแล้ว</th><th>สถานะ</th><th></th></tr>' +
-      products.map((p) =>
-        "<tr><td><b>" + esc(p.title) + "</b><br><small class='muted'>" + PRODUCT_TYPE_LABEL[p.type] + "</small></td>" +
-        "<td>" + esc(p.seller_name) + "</td><td>◈ " + fmtN(p.price) + "</td><td>" + p.sold + "</td>" +
-        "<td>" + (p.status === "active" ? '<span class="badge s-approved">ขายอยู่</span>' : '<span class="badge s-rejected">ถูกถอด</span>') + "</td>" +
-        '<td>' + (p.status === "active" ? '<button class="btn btn-ghost btn-sm" data-remove="' + p.id + '">ถอดออก</button>' : "") + "</td></tr>"
-      ).join("") + "</table></div>";
   }
   const statCards = [
-    ["ผู้ใช้", stats.users], ["เควส", stats.quests], ["รอตรวจ", stats.attempts_pending],
+    ["ผู้ใช้", stats.users], ["เควส", stats.quests], ["รอตรวจเควส", stats.attempts_pending],
     ["เควสผ่านแล้ว", stats.attempts_approved], ["สินค้า", stats.products], ["การซื้อขาย", stats.purchases],
-    ["โพสต์", stats.posts], ["XEN รวมในระบบ", "◈ " + fmtN(stats.xen_total)], ["Audit Logs", fmtN(stats.audit_logs)],
+    ["โพสต์", stats.posts], ["รอตรวจโพสต์", stats.posts_pending], ["รอตรวจคอมเมนต์", stats.comments_pending],
+    ["รออนุมัติสินค้า", stats.products_pending], ["รอผู้ปกครอง", stats.guardian_pending],
+    ["XEN รวมในระบบ", "◈ " + fmtN(stats.xen_total)], ["Audit Logs", fmtN(stats.audit_logs)],
   ];
   el.innerHTML =
     '<div class="page-head"><div><h1 class="page-title">ห้องแอดมิน</h1>' +
-    '<p class="page-sub">ภาพรวมระบบ การตรวจสอบ และการมอบ ' + CURRENCY + " (ทุกการมอบ " + CURRENCY + " ถูกบันทึกใน ledger + audit log)</p></div></div>" +
+    '<p class="page-sub">ภาพรวมระบบ การตรวจสอบเนื้อหา และการมอบ ' + CURRENCY + " (ทุกการกระทำถูกบันทึกใน audit log)</p></div></div>" +
     '<div class="grid-4" style="margin-bottom:18px">' +
     statCards.map((s) => '<div class="stat-mini"><span>' + s[0] + "</span><b>" + s[1] + "</b></div>").join("") + "</div>" +
     '<div class="tab-bar">' + tabs.map((t) =>
@@ -3236,49 +4098,112 @@ ROUTES.admin = async (el) => {
   el.querySelectorAll("[data-tab]").forEach((tab) => {
     tab.addEventListener("click", () => { adminTab = tab.dataset.tab; ROUTES.admin(el); });
   });
+  const act = async (fn, msg) => {
+    try { await fn(); toast(msg); ROUTES.admin(el); } catch (err) { toast(err.message, true); }
+  };
   el.querySelectorAll("[data-a],[data-r]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const approve = !!btn.dataset.a;
-      const id = btn.dataset.a || btn.dataset.r;
-      try {
-        await api("/quest-submissions/" + id + "/decision", { method: "POST", body: { approve, note: "ตรวจสอบโดยแอดมิน" } });
-        toast(approve ? "อนุมัติแล้ว" : "ปฏิเสธแล้ว");
-        ROUTES.admin(el);
-      } catch (err) { toast(err.message, true); }
-    });
+    btn.addEventListener("click", () => act(
+      () => api("/quest-submissions/" + (btn.dataset.a || btn.dataset.r) + "/decision", { method: "POST", body: { approve: !!btn.dataset.a, note: "ตรวจสอบโดยแอดมิน" } }),
+      btn.dataset.a ? "อนุมัติแล้ว" : "ปฏิเสธแล้ว"
+    ));
+  });
+  el.querySelectorAll("[data-post-ok],[data-post-no]").forEach((btn) => {
+    btn.addEventListener("click", () => act(
+      () => api("/admin/posts/" + (btn.dataset.postOk || btn.dataset.postNo) + "/moderate", { method: "POST", body: { approve: !!btn.dataset.postOk } }),
+      btn.dataset.postOk ? "อนุมัติโพสต์แล้ว" : "ปฏิเสธโพสต์แล้ว"
+    ));
+  });
+  el.querySelectorAll("[data-comment-ok],[data-comment-no]").forEach((btn) => {
+    btn.addEventListener("click", () => act(
+      () => api("/admin/comments/" + (btn.dataset.commentOk || btn.dataset.commentNo) + "/moderate", { method: "POST", body: { approve: !!btn.dataset.commentOk } }),
+      btn.dataset.commentOk ? "อนุมัติคอมเมนต์แล้ว" : "ปฏิเสธคอมเมนต์แล้ว"
+    ));
+  });
+  el.querySelectorAll("[data-prod-ok],[data-prod-no]").forEach((btn) => {
+    btn.addEventListener("click", () => act(
+      () => api("/admin/products/" + (btn.dataset.prodOk || btn.dataset.prodNo) + "/moderate", { method: "POST", body: { approve: !!btn.dataset.prodOk } }),
+      btn.dataset.prodOk ? "อนุมัติสินค้าแล้ว" : "ปฏิเสธสินค้าแล้ว"
+    ));
+  });
+  el.querySelectorAll("[data-guardian-ok]").forEach((btn) => {
+    btn.addEventListener("click", () => act(
+      () => api("/admin/users/" + btn.dataset.guardianOk + "/guardian-consent", { method: "POST", body: { approve: true } }),
+      "ยืนยันความยินยอมผู้ปกครองแล้ว"
+    ));
   });
   el.querySelectorAll("[data-grant]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
+    btn.addEventListener("click", () => {
       const id = btn.dataset.grant;
       const input = el.querySelector('[data-gamount="' + id + '"]');
       const amount = parseInt(input.value, 10);
       if (!amount) { toast("กรอกจำนวน " + CURRENCY + " ก่อน", true); return; }
-      try {
-        const r = await api("/admin/users/" + id + "/grant", { method: "POST", body: { amount, reason: "รางวัลพิเศษ" } });
-        toast("มอบ " + fmtN(amount) + " " + CURRENCY + " แล้ว (ยอดใหม่ " + fmtN(r.balance) + ")");
-        ROUTES.admin(el);
-      } catch (err) { toast(err.message, true); }
+      act(() => api("/admin/users/" + id + "/grant", { method: "POST", body: { amount, reason: "รางวัลพิเศษ" } }), "มอบ " + fmtN(amount) + " " + CURRENCY + " แล้ว");
     });
   });
   el.querySelectorAll("[data-role]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      try {
-        await api("/admin/users/" + btn.dataset.role + "/role", { method: "POST", body: { role: btn.dataset.val } });
-        toast("เปลี่ยนสิทธิ์แล้ว (บันทึกใน audit log)");
-        ROUTES.admin(el);
-      } catch (err) { toast(err.message, true); }
-    });
+    btn.addEventListener("click", () => act(
+      () => api("/admin/users/" + btn.dataset.role + "/role", { method: "POST", body: { role: btn.dataset.val } }),
+      "เปลี่ยนสิทธิ์แล้ว (บันทึกใน audit log)"
+    ));
   });
   el.querySelectorAll("[data-remove]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      try {
-        await api("/admin/products/" + btn.dataset.remove + "/remove", { method: "POST" });
-        toast("ถอดสินค้าออกแล้ว");
-        ROUTES.admin(el);
-      } catch (err) { toast(err.message, true); }
-    });
+    btn.addEventListener("click", () => act(
+      () => api("/admin/products/" + btn.dataset.remove + "/remove", { method: "POST" }),
+      "ถอดสินค้าออกแล้ว"
+    ));
   });
 };
+
+// In-page route re-renders (filters, tabs, unlock, admin action) glide with the same director
+for (const routeKey of Object.keys(ROUTES)) {
+  const originalRoute = ROUTES[routeKey];
+  if (typeof originalRoute !== "function") continue;
+  ROUTES[routeKey] = async function patchedRoute(el, ...args) {
+    if (routeDepth > 0 || inRenderView || !el || el.id !== "app" || !document.body.classList.contains("app-active")) {
+      return originalRoute.call(this, el, ...args);
+    }
+    const allowVT = typeof document.startViewTransition === "function" && !prefersReducedMotion();
+    const direct = async () => {
+      routeDepth += 1;
+      let ok = false;
+      try { await originalRoute.call(this, el, ...args); ok = true; }
+      finally { routeDepth -= 1; }
+      if (!ok) return false;
+      const tabs = sectionTabsHtml(currentRouteName);
+      if (tabs && !el.querySelector(".section-tabs")) el.insertAdjacentHTML("afterbegin", tabs);
+      applyI18n(el);
+      updateSectionTabs(allowVT);
+      return true;
+    };
+    const outcome = await runMotionTransition({
+      kind: "switch",
+      root: el,
+      allowVT,
+      update: direct,
+      prepare: () => prepareContent(el),
+      animate: () => animatePageContent(el, { includeShared: false }),
+    });
+    if (outcome && outcome.usedVT) {
+      updateSectionTabs(true);
+      updateBottomTabs(currentRouteName, true);
+    }
+    return outcome ? outcome.result : undefined;
+  };
+}
+
+// Shared-element morph source tracking (card → detail)
+document.addEventListener("click", (event) => {
+  if (event.defaultPrevented) return;
+  if (event.button !== undefined && event.button !== 0) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const target = event.target;
+  if (!target || typeof target.closest !== "function") return;
+  const link = target.closest("a[href^='#/quest/'], a[href^='#/product/']");
+  if (!link) return;
+  const card = link.closest(".item-row, .market-card");
+  if (!card) return;
+  pendingMorph = { el: card, href: link.getAttribute("href") || "" };
+}, true);
 
 const navbar = document.getElementById("navbar");
 const navToggle = document.getElementById("navToggle");
@@ -3322,7 +4247,7 @@ const io = new IntersectionObserver(
 
 document.querySelectorAll(".reveal").forEach((elx) => {
   const delay = Number(elx.dataset.delay || 0);
-  if (delay) elx.style.transitionDelay = delay * 90 + "ms";
+  if (delay) elx.style.animationDelay = delay * 90 + "ms";
   io.observe(elx);
 });
 
@@ -3333,10 +4258,12 @@ const counterIO = new IntersectionObserver(
       const elx = entry.target;
       counterIO.unobserve(elx);
       const target = Number(elx.dataset.count);
+      if (prefersReducedMotion()) { elx.textContent = target.toLocaleString(currentLang === "en" ? "en-US" : "th-TH"); return; }
       const start = performance.now();
       const tick = (now) => {
-        const progress = Math.min((now - start) / 1400, 1);
-        elx.textContent = Math.round(target * (1 - Math.pow(1 - progress, 3))).toLocaleString("en-US");
+        const progress = Math.min((now - start) / 1050, 1);
+        const eased = 1 - Math.pow(1 - progress, 4);
+        elx.textContent = Math.round(target * eased).toLocaleString(currentLang === "en" ? "en-US" : "th-TH");
         if (progress < 1) requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
@@ -3357,23 +4284,114 @@ if (heroExpFill) {
 }
 
 const heroVisual = document.getElementById("heroVisual");
-if (heroVisual && window.matchMedia("(pointer: fine)").matches) {
-  window.addEventListener("mousemove", (event) => {
-    const x = (event.clientX / window.innerWidth - 0.5) * 14;
-    const y = (event.clientY / window.innerHeight - 0.5) * 14;
-    heroVisual.style.transform = "translate(" + x + "px," + y + "px)";
-  });
+if (heroVisual && window.matchMedia("(pointer: fine)").matches && !prefersReducedMotion()) {
+  let targetX = 0, targetY = 0, curX = 0, curY = 0, raf = null;
+  const renderTilt = () => {
+    curX += (targetX - curX) * 0.1;
+    curY += (targetY - curY) * 0.1;
+    heroVisual.style.setProperty("--px", curX.toFixed(3));
+    heroVisual.style.setProperty("--py", curY.toFixed(3));
+    heroVisual.style.setProperty("--rx", (-curY * 3.5).toFixed(3));
+    heroVisual.style.setProperty("--ry", (curX * 4.5).toFixed(3));
+    if (Math.abs(targetX - curX) > 0.002 || Math.abs(targetY - curY) > 0.002) {
+      raf = requestAnimationFrame(renderTilt);
+    } else { raf = null; }
+  };
+  window.addEventListener("pointermove", (event) => {
+    if (document.body.classList.contains("app-active")) return;
+    targetX = (event.clientX / window.innerWidth - 0.5) * 2;
+    targetY = (event.clientY / window.innerHeight - 0.5) * 2;
+    if (!raf) raf = requestAnimationFrame(renderTilt);
+  }, { passive: true });
 }
 
+// Soft accent halo that trails the pointer (precision pointers, motion-safe)
+if (window.matchMedia("(hover: hover) and (pointer: fine)").matches && !prefersReducedMotion()) {
+  const glow = document.createElement("div");
+  glow.className = "cursor-glow";
+  glow.setAttribute("aria-hidden", "true");
+  document.body.appendChild(glow);
+  let gx = window.innerWidth / 2, gy = window.innerHeight * 0.35, tx = gx, ty = gy, glowRaf = null;
+  const renderGlow = () => {
+    gx += (tx - gx) * 0.09;
+    gy += (ty - gy) * 0.09;
+    glow.style.transform = "translate3d(" + (gx - 190).toFixed(1) + "px," + (gy - 190).toFixed(1) + "px,0)";
+    if (Math.abs(tx - gx) > 0.4 || Math.abs(ty - gy) > 0.4) glowRaf = requestAnimationFrame(renderGlow);
+    else glowRaf = null;
+  };
+  window.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "touch") return;
+    tx = event.clientX;
+    ty = event.clientY;
+    glow.classList.add("is-on");
+    if (!glowRaf) glowRaf = requestAnimationFrame(renderGlow);
+  }, { passive: true });
+  document.addEventListener("pointerleave", () => glow.classList.remove("is-on"));
+  window.addEventListener("blur", () => glow.classList.remove("is-on"));
+}
+
+// Scroll-linked hero drift (subtle, rAF-throttled)
+const heroLanding = document.getElementById("landing");
+const heroVisualScroll = document.getElementById("heroVisual");
+let heroScrollTicking = false;
+function applyHeroScroll() {
+  heroScrollTicking = false;
+  if (!heroLanding || heroLanding.hidden || prefersReducedMotion()) return;
+  const y = Math.min(window.scrollY || 0, 900);
+  if (heroVisualScroll) heroVisualScroll.style.setProperty("--scroll-par", (y * 0.12).toFixed(1) + "px");
+  const heroTextEl = heroLanding.querySelector(".hero-text");
+  if (heroTextEl) heroTextEl.style.setProperty("--scroll-par", (y * 0.06).toFixed(1) + "px");
+}
+window.addEventListener("scroll", () => {
+  if (heroScrollTicking) return;
+  heroScrollTicking = true;
+  requestAnimationFrame(applyHeroScroll);
+}, { passive: true });
+
+// Tactile ripple on main interactive controls
+document.addEventListener("pointerdown", (event) => {
+  if (prefersReducedMotion() || (event.button !== undefined && event.button !== 0)) return;
+  const host = event.target.closest(".btn, .chip, .tab, .feed-tab, .license-option, .section-tabs a, .bottom-tabs a, .c-nav-btn, .nav-links a, .app-sidebar a[data-side], .react-btn, .pa-btn, .vote-btn, .ca-link, .side-item, .type-chip, .avatar-preset-btn, .profile-theme-btn, .theme-card, .focus-toggle");
+  if (!host || host.disabled || host.getAttribute("aria-disabled") === "true") return;
+  const rect = host.getBoundingClientRect();
+  const size = Math.max(rect.width, rect.height) * 1.25;
+  const ripple = document.createElement("span");
+  ripple.className = "ripple";
+  ripple.style.width = ripple.style.height = size + "px";
+  ripple.style.left = (event.clientX - rect.left - size / 2) + "px";
+  ripple.style.top = (event.clientY - rect.top - size / 2) + "px";
+  host.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 580);
+}, { passive: true });
+
+window.addEventListener("resize", () => {
+  if (currentRouteName) {
+    updateBottomTabs(currentRouteName);
+    updateSidebar(currentRouteName);
+  }
+  updateSectionTabs();
+}, { passive: true });
+
 (async function boot() {
-  if (token) {
-    try {
-      await refreshMe();
-    } catch (err) {
-      token = null;
-      localStorage.removeItem("lu_token");
+  try {
+    const res = await fetch("/api/auth/session", { credentials: "same-origin" });
+    if (res.ok) {
+      const sess = await res.json();
+      googleEnabled = !!sess.google_enabled;
+      if (sess.authenticated) {
+        sessionCookie = true;
+        try { await refreshMe(); } catch (err) { sessionCookie = false; }
+      }
     }
+  } catch (err) {}
+  if (!me && token) {
+    try { await refreshMe(); } catch (err) { token = null; try { localStorage.removeItem("lu_token"); } catch (e) {} }
   }
   updateNav();
-  render();
+  syncModeUI();
+  syncLangUI();
+  const langBtn = document.getElementById("langToggle");
+  if (langBtn) langBtn.addEventListener("click", () => setLanguage(currentLang === "en" ? "th" : "en"));
+  await render();
+  applyI18n(document.body);
 })();
