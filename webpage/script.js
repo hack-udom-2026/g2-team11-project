@@ -749,6 +749,57 @@ function confirmDialog(opts = {}) {
   });
 }
 
+// กล่องใส่เหตุผล/โน้ต (ใช้บังคับเหตุผลตอนปฏิเสธเควส/ผู้ปกครอง)
+function reasonDialog(opts = {}) {
+  return new Promise((resolve) => {
+    const minLen = Number(opts.minLength || 3);
+    const overlay = document.createElement("div");
+    overlay.className = "confirm-overlay";
+    overlay.innerHTML =
+      '<div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="reasonTitle">' +
+        '<h3 class="confirm-title" id="reasonTitle">' + esc(opts.title || biText("ระบุเหตุผล", "Enter a reason")) + "</h3>" +
+        (opts.message ? '<p class="confirm-message">' + esc(opts.message) + "</p>" : "") +
+        '<div class="field"><label for="reasonInput">' + esc(opts.label || biText("เหตุผล", "Reason")) + "</label>" +
+        '<textarea id="reasonInput" rows="3" maxlength="500" placeholder="' + esc(opts.placeholder || "") + '"></textarea></div>' +
+        '<p class="confirm-error" id="reasonError" hidden></p>' +
+        '<div class="confirm-actions">' +
+          '<button type="button" class="btn btn-ghost" data-reason-cancel>' + esc(opts.cancelLabel || biText("ยกเลิก", "Cancel")) + "</button>" +
+          '<button type="button" class="btn ' + (opts.danger === false ? "btn-primary" : "btn-danger") + '" data-reason-ok>' + esc(opts.confirmLabel || biText("ยืนยัน", "Confirm")) + "</button>" +
+        "</div>" +
+      "</div>";
+    let done = false;
+    const input = overlay.querySelector("#reasonInput");
+    const err = overlay.querySelector("#reasonError");
+    const onKey = (e) => { if (e.key === "Escape") close(null); };
+    const close = (value) => {
+      if (done) return;
+      done = true;
+      document.removeEventListener("keydown", onKey);
+      overlay.remove();
+      if (!document.getElementById("readerOverlay")) document.body.classList.remove("modal-open");
+      resolve(value);
+    };
+    const submit = () => {
+      const value = input.value.trim();
+      if (value.length < minLen) {
+        err.textContent = biText(`กรุณากรอกอย่างน้อย ${minLen} ตัวอักษร`, `Please enter at least ${minLen} characters`);
+        err.hidden = false;
+        input.focus();
+        return;
+      }
+      close(value);
+    };
+    document.addEventListener("keydown", onKey);
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(null); });
+    overlay.querySelector("[data-reason-cancel]").addEventListener("click", () => close(null));
+    overlay.querySelector("[data-reason-ok]").addEventListener("click", submit);
+    input.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") submit(); });
+    document.body.appendChild(overlay);
+    document.body.classList.add("modal-open");
+    input.focus();
+  });
+}
+
 function go(hash) {
   location.hash = hash;
 }
@@ -1091,7 +1142,7 @@ document.getElementById("navAuth").addEventListener("click", async (e) => {
 });
 
 const ROUTES = {};
-const PUBLIC_ROUTES = ["", "login", "register"];
+const PUBLIC_ROUTES = ["", "login", "register", "terms", "privacy", "contact"];
 
 function parseHash() {
   const h = location.hash.replace(/^#\/?/, "").split("?")[0];
@@ -1375,6 +1426,7 @@ let pendingMorph = null;
 
 const ROUTE_META = {
   "": { tab: -1, depth: 0 }, login: { tab: -1, depth: 1 }, register: { tab: -1, depth: 1 }, onboarding: { tab: -1, depth: 2 },
+  terms: { tab: -1, depth: 1 }, privacy: { tab: -1, depth: 1 }, contact: { tab: -1, depth: 1 },
   dashboard: { tab: 0, depth: 1 }, quests: { tab: 0, depth: 2 }, quest: { tab: 0, depth: 3 }, "quest-create": { tab: 0, depth: 3 },
   companion: { tab: 0, depth: 2 },
   skills: { tab: 1, depth: 1 }, profile: { tab: 1, depth: 2 }, world: { tab: 1, depth: 2 }, achievements: { tab: 1, depth: 2 },
@@ -1454,7 +1506,7 @@ async function render() {
   const { name, arg } = parseHash();
   const landing = document.getElementById("landing");
   const app = document.getElementById("app");
-  const isAuthRoute = ["login", "register", "onboarding"].includes(name);
+  const isAuthRoute = ["login", "register", "onboarding", "terms", "privacy", "contact"].includes(name);
   if (name && !PUBLIC_ROUTES.includes(name) && !hasSession()) {
     toast("กรุณาเข้าสู่ระบบก่อนเข้าใช้งาน", true);
     go("#/login");
@@ -1598,6 +1650,144 @@ function authShell(inner, title, sub) {
   "</div>";
 }
 
+function legalPageHtml(title, enTitle, updated, sections) {
+  return '<div class="page-head"><div><h1 class="page-title">' + esc(title) + "</h1>" +
+    '<p class="page-sub">' + esc(enTitle) + " · อัปเดต " + esc(updated) + "</p></div></div>" +
+    '<div class="panel legal-panel">' +
+    sections.map((s) =>
+      '<section class="legal-section"><h2>' + esc(s.th) + ' <span class="muted small">' + esc(s.en) + "</span></h2>" +
+      (s.body || []).map((line) => "<p>" + esc(line) + "</p>").join("") +
+      (s.enBody ? '<p class="muted small" lang="en">' + esc(s.enBody) + "</p>" : "") + "</section>"
+    ).join("") +
+    '<div class="inline-actions" style="margin-top:18px">' +
+    '<a class="btn btn-ghost btn-sm" href="#/terms">ข้อตกลงการใช้งาน</a>' +
+    '<a class="btn btn-ghost btn-sm" href="#/privacy">ความเป็นส่วนตัว</a>' +
+    '<a class="btn btn-ghost btn-sm" href="#/contact">ติดต่อทีมงาน</a>' +
+    "</div></div>";
+}
+
+ROUTES.terms = async (el) => {
+  document.title = "ข้อตกลงการใช้งาน — Amanah up";
+  el.innerHTML = legalPageHtml("ข้อตกลงการใช้งาน", "Terms of Use", "28 ธ.ค. 2026", [
+    {
+      th: "1. การยอมรับข้อตกลง", en: "Acceptance",
+      body: [
+        "การสมัครหรือใช้งาน Amanah up ถือว่าคุณยอมรับข้อตกลงนี้และนโยบายความเป็นส่วนตัว หากไม่ยอมรับ กรุณาหยุดใช้งาน",
+        "ผู้ใช้อายุต่ำกว่า 13 ปีต้องให้ผู้ปกครองยืนยันก่อนใช้ฟีเจอร์ชุมชนและมาร์เก็ตเพลส โดยระบบเก็บเฉพาะชื่อและอีเมลผู้ปกครองเพื่อการยืนยัน",
+      ],
+      enBody: "By creating an account or using Amanah up you accept these terms and the privacy policy. Accounts under 13 need guardian confirmation before community and marketplace features.",
+    },
+    {
+      th: "2. บัญชีและความปลอดภัย", en: "Accounts & security",
+      body: [
+        "คุณต้องให้ข้อมูลที่ถูกต้อง รักษารหัสผ่านเป็นความลับ และไม่ใช้บัญชีของผู้อื่น",
+        "ห้ามใช้รหัสผ่านเดียวกับบริการอื่น และควรออกจากระบบเมื่อใช้เครื่องสาธารณะ",
+      ],
+      enBody: "Keep your password private and provide accurate information. Do not use another person's account.",
+    },
+    {
+      th: "3. เควส หลักฐาน และการตรวจสอบ", en: "Quests, evidence & review",
+      body: [
+        "เควสง่ายยืนยันด้วยตนเองได้ เควสกลางและยากต้องส่งหลักฐานและรอผู้สร้างเควสหรือแอดมินตรวจสอบ ผู้ทำเควสอนุมัติผลงานตัวเองไม่ได้",
+        "รูปหลักฐานจะถูกย่อในเบราว์เซอร์ก่อนส่ง เก็บในฐานข้อมูลไม่เกิน 1MB ต่อรายการ และถูกลบออกหลังผู้ตรวจตัดสิน",
+        "ห้ามส่งหลักฐานเท็จ ปลอมแปลง หรือคัดลอกผลงานผู้อื่น",
+      ],
+      enBody: "Medium/hard quests require evidence reviewed by the quest creator or an admin; no self-approval. Evidence images are resized in the browser, stored up to 1MB, and deleted after review.",
+    },
+    {
+      th: "4. EXP, XEN และสิทธิ์การใช้งาน", en: "EXP, XEN & licenses",
+      body: [
+        "EXP ได้จากการทำเควสและเป็นตัววัดความก้าวหน้าเท่านั้น เควสไม่มีรางวัล XEN ต่อเควส",
+        "XEN เป็นสกุลเงินภายในระบบ ไม่มีมูลค่าเป็นเงินจริง แลกเป็นเงินสดไม่ได้ และระบบอาจปรับกติกาเพื่อป้องกันการฉ้อโกง",
+        "รางวัลรายเดือนนับเฉพาะเควสกลางหรือยากที่แอดมินอนุมัติแล้วอย่างน้อย 3 อันในเดือนนั้น",
+        "สินค้าในมาร์เก็ตเพลสเป็นความรู้ดิจิทัล ผู้ซื้อต้องปฏิบัติตามสัญญาอนุญาตที่เลือก และห้ามอัปโหลดเนื้อหาผิดกฎหมายหรือละเมิดลิขสิทธิ์",
+      ],
+      enBody: "EXP measures progress only. XEN is an internal currency with no cash value. Monthly rewards count only admin-approved manual-review quests. Marketplace products must follow their license.",
+    },
+    {
+      th: "5. การยืนยันตัวตน (เดโม)", en: "Identity verification (demo)",
+      body: [
+        "ระบบยืนยันตัวตนเป็นระบบจำลองสำหรับเดโม ใช้รหัสอ้างอิงสมมติเท่านั้น ห้ามกรอกเลขบัตรประชาชนหรือข้อมูลส่วนตัวจริง",
+      ],
+      enBody: "Identity verification is a demo simulation. Use only a fake reference code and never enter a real national ID number.",
+    },
+    {
+      th: "6. เนื้อหาที่ห้ามและบทลงโทษ", en: "Prohibited content & enforcement",
+      body: [
+        "ห้ามคุกคาม ข่มขู่ สแปม หลอกลวง หรือโพสต์เนื้อหาที่ผิดกฎหมาย แอดมินอาจลบเนื้อหา ระงับบัญชี หรือถอดสินค้าได้",
+        "ระบบอาจเปลี่ยนข้อตกลงนี้และจะแจ้งวันที่อัปเดตบนหน้านี้",
+      ],
+      enBody: "Harassment, spam, fraud, and illegal content are prohibited. Admins may remove content, suspend accounts, or take down products.",
+    },
+  ]);
+};
+
+ROUTES.privacy = async (el) => {
+  document.title = "นโยบายความเป็นส่วนตัว — Amanah up";
+  el.innerHTML = legalPageHtml("นโยบายความเป็นส่วนตัว", "Privacy Policy", "28 ธ.ค. 2026", [
+    {
+      th: "1. ข้อมูลที่เราเก็บ", en: "Data we collect",
+      body: [
+        "ข้อมูลบัญชี: ชื่อผู้ใช้ รหัสผ่าน (เก็บเป็น hash) ชื่อที่แสดง คำแนะนำตัว รูปโปรไฟล์ และอีเมล (ถ้ามี)",
+        "วันเกิดถูกเก็บเป็นข้อมูลส่วนตัว ใช้คำนวณช่วงวัยและคัดเลือกเควสเท่านั้น ไม่แสดงต่อสาธารณะ",
+        "ข้อมูลการใช้งาน: ความก้าวหน้า เควส หลักฐาน เนื้อหาชุมชน ธุรกรรม XEN และบันทึกการตรวจสอบของผู้ดูแลระบบ",
+      ],
+      enBody: "We store account details, a hashed password, profile info, private birthdate (age-zone matching only), progress, quests, community content, XEN transactions, and admin audit logs.",
+    },
+    {
+      th: "2. ข้อมูลผู้ปกครอง (อายุต่ำกว่า 13 ปี)", en: "Guardian data (under 13)",
+      body: [
+        "เก็บเฉพาะชื่อและอีเมลผู้ปกครองเพื่อให้แอดมินยืนยันความยินยอม เห็นได้เฉพาะแอดมินและเจ้าของบัญชี ไม่เปิดเผยต่อสาธารณะ",
+      ],
+      enBody: "For accounts under 13 we store only the guardian's name and email for admin confirmation; they are not public.",
+    },
+    {
+      th: "3. รูปหลักฐาน", en: "Evidence images",
+      body: [
+        "รูปหลักฐานถูกย่อในเบราว์เซอร์ ขนาดไม่เกิน 1MB เก็บใน Cloudflare D1 เพื่อให้ผู้ตรวจดู และถูกลบออกจากฐานข้อมูลทันทีหลังตัดสินผล",
+      ],
+      enBody: "Evidence images are resized in the browser to at most 1MB, stored in Cloudflare D1 for review, and deleted after the decision.",
+    },
+    {
+      th: "4. คุกกี้และหน่วยความจำเบราว์เซอร์", en: "Cookies & browser storage",
+      body: [
+        "เซสชันเข้าสู่ระบบใช้คุกกี้ HttpOnly แบบเดียวกัน ไม่เก็บโทเคนใน localStorage",
+        "เบราว์เซอร์เก็บเฉพาะภาษาและโหมดสีใน localStorage ไม่มีการติดตามโฆษณาหรือขายข้อมูลให้บุคคลที่สาม",
+        "Nova AI (เดโม) ทำงานด้วยกฎอัตโนมัติภายในระบบ ไม่ส่งข้อความไปยังบริการ AI ภายนอก",
+      ],
+      enBody: "Login uses an HttpOnly session cookie. localStorage stores only language and color mode. No ads or data selling. Nova AI (Demo) uses internal rules and sends nothing to external AI services.",
+    },
+    {
+      th: "5. สิทธิ์ของคุณ", en: "Your rights",
+      body: [
+        "คุณสามารถแก้ไขข้อมูลโปรไฟล์และรหัสผ่านได้ในหน้าตั้งค่า หากต้องการลบบัญชีหรือสอบถามข้อมูลส่วนตัว ติดต่อทีมงานผ่านหน้าติดต่อ",
+      ],
+      enBody: "You can edit your profile and password in Settings. Contact the team for account deletion or privacy requests.",
+    },
+  ]);
+};
+
+ROUTES.contact = async (el) => {
+  document.title = "ติดต่อทีมงาน — Amanah up";
+  el.innerHTML = legalPageHtml("ติดต่อทีมงาน", "Contact the team", "28 ธ.ค. 2026", [
+    {
+      th: "ช่องทางติดต่อ", en: "Contact channel",
+      body: [
+        "อีเมลทีม: [อีเมลทีม] — ใช้สำหรับแจ้งปัญหาแอดมิน บัญชีผู้ปกครอง เนื้อหา หรือคำขอเกี่ยวกับข้อมูลส่วนตัว",
+        "กรุณาอย่าส่งรหัสผ่านหรือข้อมูลสำคัญในอีเมล ทีมงานจะไม่ขอรหัสผ่านจากคุณ",
+      ],
+      enBody: "Team email: [team email]. Use it for admin, guardian, content, or privacy requests. Never send your password.",
+    },
+    {
+      th: "ข้อมูลที่ควรแนบ", en: "What to include",
+      body: [
+        "ชื่อผู้ใช้ รายละเอียดปัญหา และลิงก์หรือภาพหน้าจอที่เกี่ยวข้อง (ไม่รวมรหัสผ่าน)",
+      ],
+      enBody: "Include your username, a description of the issue, and relevant links or screenshots (never your password).",
+    },
+  ]);
+};
+
 ROUTES.login = async (el) => {
   document.title = "เข้าสู่ระบบ — Amanah up";
   el.innerHTML = authShell(
@@ -1609,7 +1799,7 @@ ROUTES.login = async (el) => {
     '<div class="field"><label for="password">รหัสผ่าน</label><input type="password" id="password" autocomplete="current-password" required></div>' +
     '<button class="btn btn-primary btn-lg" style="width:100%">เข้าสู่ระบบ</button></form>' +
     '<div class="auth-alt">ยังไม่มีบัญชี? <a href="#/register">สมัครสมาชิกฟรี</a></div>' +
-    '<p class="form-note">บัญชีอายุต่ำกว่า 13 ปีต้องรอแอดมินยืนยันความยินยอมจากผู้ปกครองก่อนใช้ฟีเจอร์ชุมชนและมาร์เก็ตเพลส</p>',
+    '<p class="form-note">บัญชีอายุต่ำกว่า 13 ปีต้องรอแอดมินยืนยันความยินยอมจากผู้ปกครองก่อนใช้ฟีเจอร์ชุมชนและมาร์เก็ตเพลส · <a href="#/terms">ข้อตกลง</a> · <a href="#/privacy">ความเป็นส่วนตัว</a></p>',
     "เข้าสู่ระบบ",
     "กลับเข้าสู่การผจญภัยของคุณ"
   );
@@ -1655,7 +1845,8 @@ ROUTES.register = async (el) => {
     '<div class="field"><label>ชื่อผู้ใช้ (ภาษาอังกฤษ/ตัวเลข 3-20 ตัว)</label><input type="text" id="username" autocomplete="username" required></div>' +
     '<div class="field"><label>รหัสผ่าน (อย่างน้อย 8 ตัวอักษร)</label><input type="password" id="password" autocomplete="new-password" minlength="8" required></div>' +
     '<button class="btn btn-primary btn-lg" style="width:100%">สร้างตัวละคร</button></form>' +
-    '<div class="auth-alt">มีบัญชีแล้ว? <a href="#/login">เข้าสู่ระบบ</a></div>',
+    '<div class="auth-alt">มีบัญชีแล้ว? <a href="#/login">เข้าสู่ระบบ</a></div>' +
+    '<p class="form-note">การสมัครถือว่ายอมรับ <a href="#/terms">ข้อตกลงการใช้งาน</a> และ <a href="#/privacy">นโยบายความเป็นส่วนตัว</a></p>',
     "สร้างตัวละครใหม่",
     "เริ่มต้นการผจญภัยครั้งใหญ่ของคุณ ฟรี ไม่มีค่าใช้จ่าย"
   );
@@ -1692,6 +1883,11 @@ ROUTES.onboarding = async (el) => {
     '<form id="obForm">' +
     '<div class="field"><label>ชื่อที่แสดงในเกม</label><input type="text" id="display_name" value="' + esc(u.display_name) + '" required></div>' +
     '<div class="field"><label>วันเกิด (ใช้คัดเลือกเควสตามช่วงวัย)</label><input type="date" id="birthdate" required></div>' +
+    '<div id="guardianFields" hidden>' +
+      '<p class="hint" style="margin-bottom:10px">บัญชีอายุต่ำกว่า 13 ปีต้องให้ผู้ปกครองยืนยันผ่านแอดมิน — ระบบเก็บเฉพาะชื่อและอีเมลผู้ปกครอง (ไม่แสดงต่อสาธารณะ)</p>' +
+      '<div class="field"><label>ชื่อผู้ปกครอง</label><input type="text" id="guardian_name" maxlength="80" placeholder="ชื่อผู้ปกครอง"></div>' +
+      '<div class="field"><label>อีเมลผู้ปกครอง</label><input type="email" id="guardian_email" maxlength="120" placeholder="parent@example.com"></div>' +
+    "</div>" +
     '<div class="field"><label>สนใจสายสกิลไหนบ้าง (เลือกได้หลายอัน)</label><div class="chip-row" id="interestRow" style="margin-bottom:0">' +
     cats.map((c) => '<button type="button" class="chip" data-cat="' + c + '">' + SKILL_CATEGORY_LABEL[c] + "</button>").join("") +
     "</div></div>" +
@@ -1699,6 +1895,27 @@ ROUTES.onboarding = async (el) => {
   el.querySelectorAll("#interestRow .chip").forEach((chip) => {
     chip.addEventListener("click", () => chip.classList.toggle("active"));
   });
+  const birthInput = el.querySelector("#birthdate");
+  const guardianFields = el.querySelector("#guardianFields");
+  const guardianNameInput = el.querySelector("#guardian_name");
+  const guardianEmailInput = el.querySelector("#guardian_email");
+  const syncGuardianFields = () => {
+    const raw = birthInput.value;
+    let under13 = false;
+    if (raw) {
+      const b = new Date(raw + "T00:00:00Z");
+      if (!Number.isNaN(b.getTime())) {
+        const age = Math.floor((Date.now() - b.getTime()) / (365.25 * 86400000));
+        under13 = age < 13;
+      }
+    }
+    guardianFields.hidden = !under13;
+    guardianNameInput.required = under13;
+    guardianEmailInput.required = under13;
+  };
+  birthInput.addEventListener("change", syncGuardianFields);
+  birthInput.addEventListener("input", syncGuardianFields);
+  syncGuardianFields();
   el.querySelector("#obForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = el.querySelector("#obForm button");
@@ -1712,6 +1929,8 @@ ROUTES.onboarding = async (el) => {
           display_name: el.querySelector("#display_name").value.trim(),
           birthdate: el.querySelector("#birthdate").value,
           interests,
+          guardian_name: guardianNameInput.value.trim(),
+          guardian_email: guardianEmailInput.value.trim(),
         },
       });
       await refreshMe();
@@ -1758,7 +1977,12 @@ function accountBannerHtml() {
   if (!me) return "";
   let out = "";
   if (me.guardian_consent_required) {
-    out += '<section class="status-banner warn"><strong>บัญชีอายุต่ำกว่า 13 ปี</strong><span>กำลังรอแอดมินยืนยันความยินยอมของผู้ปกครอง — ระหว่างนี้ยังทำเควสและดูเนื้อหาได้ แต่โพสต์ คอมเมนต์ ซื้อขาย และแชทจะถูกปิดไว้</span></section>';
+    const rejected = me.guardian_status === "rejected";
+    out += '<section class="status-banner warn"><strong>' + (rejected ? "ผู้ปกครองยังไม่ผ่านการยืนยัน" : "บัญชีอายุต่ำกว่า 13 ปี") + "</strong><span>" +
+      (rejected
+        ? "แอดมินปฏิเสธคำขอยืนยันผู้ปกครอง — กรุณาตรวจสอบ/แก้ไขชื่อและอีเมลผู้ปกครองที่หน้าตั้งค่าแล้วส่งใหม่ ระหว่างนี้ยังทำเควสและดูเนื้อหาได้ แต่โพสต์ คอมเมนต์ ซื้อขาย และแชทจะถูกปิดไว้"
+        : "กำลังรอแอดมินยืนยันความยินยอมของผู้ปกครอง — ระหว่างนี้ยังทำเควสและดูเนื้อหาได้ แต่โพสต์ คอมเมนต์ ซื้อขาย และแชทจะถูกปิดไว้") +
+      "</span></section>";
   } else if (me.age_zone === "under13" || me.age_zone === "13_17") {
     out += '<section class="status-banner info"><strong>โซนเยาวชน</strong><span>โพสต์และคอมเมนต์ของคุณจะถูกส่งให้แอดมินตรวจก่อนเผยแพร่</span></section>';
   }
@@ -2096,7 +2320,7 @@ ROUTES.quest = async (el, id) => {
         '<div class="item-title">' + esc(p.display_name) + "</div>" +
         '<div class="evidence-box" style="margin-top:8px">' + esc(p.evidence || "-") + "</div>" +
         '<div class="ai-note" style="margin-top:8px">' + esc(p.ai_advice || "") + "</div>" +
-        '<div class="field" style="margin:10px 0 0"><input type="text" placeholder="โน้ตการตรวจ (ไม่บังคับ)" data-note="' + p.id + '"></div>' +
+        '<div class="field" style="margin:10px 0 0"><input type="text" placeholder="โน้ตการตรวจ/เหตุผลที่ปฏิเสธ (บังคับเมื่อปฏิเสธ)" data-note="' + p.id + '"></div>' +
         '<div class="inline-actions" style="margin-top:10px">' +
         '<button class="btn btn-primary btn-sm" data-approve="' + p.id + '">อนุมัติ (+' + q.exp_reward + " EXP)</button>" +
         '<button class="btn btn-ghost btn-sm" data-reject="' + p.id + '">ปฏิเสธ</button></div>' +
@@ -2171,10 +2395,20 @@ ROUTES.quest = async (el, id) => {
       const approve = !!btn.dataset.approve;
       const submissionId = btn.dataset.approve || btn.dataset.reject;
       const noteInput = el.querySelector('[data-note="' + submissionId + '"]');
+      let note = noteInput ? noteInput.value.trim() : "";
+      if (!approve && note.length < 3) {
+        const reason = await reasonDialog({
+          title: biText("เหตุผลที่ปฏิเสธเควส", "Reason for rejecting the quest"),
+          message: biText("ผู้ทำเควสจะเห็นเหตุผลนี้", "The adventurer will see this reason."),
+          label: biText("เหตุผล (บังคับ)", "Reason (required)"),
+        });
+        if (!reason) return;
+        note = reason;
+      }
       try {
         await api("/quest-submissions/" + submissionId + "/decision", {
           method: "POST",
-          body: { approve, note: noteInput ? noteInput.value : "" },
+          body: { approve, note },
         });
         toast(approve ? "อนุมัติแล้ว ผู้ทำเควสได้ EXP" : "ปฏิเสธแล้ว");
         ROUTES.quest(el, id);
@@ -4058,6 +4292,16 @@ ROUTES.settings = async (el) => {
   document.title = "ตั้งค่า — Amanah up";
   await refreshMe();
   const u = me.user;
+  const guardianPanel =
+    me.age_zone === "under13"
+      ? '<div class="panel" id="guardianPanel"><div class="panel-title">ข้อมูลผู้ปกครอง (บัญชีอายุต่ำกว่า 13 ปี)</div>' +
+        '<p class="hint" style="margin-bottom:12px">เก็บเฉพาะชื่อและอีเมลผู้ปกครองเพื่อให้แอดมินยืนยันความยินยอม · สถานะ: <b>' +
+        (me.guardian_status === "approved" ? "ยืนยันแล้ว" : me.guardian_status === "rejected" ? "ถูกปฏิเสธ — แก้ไขแล้วส่งใหม่ได้" : "รอแอดมินยืนยัน") + "</b></p>" +
+        '<form id="guardianForm">' +
+        '<div class="field"><label for="guardianName">ชื่อผู้ปกครอง</label><input type="text" id="guardianName" maxlength="80" value="' + esc(me.guardian_name || "") + '" required></div>' +
+        '<div class="field"><label for="guardianEmail">อีเมลผู้ปกครอง</label><input type="email" id="guardianEmail" maxlength="120" value="' + esc(me.guardian_mail || "") + '" required></div>' +
+        '<button class="btn btn-primary">บันทึกและส่งให้แอดมินตรวจ</button></form></div>'
+      : "";
   el.innerHTML =
     '<div class="page-head"><div><h1 class="page-title">ตั้งค่า</h1><p class="page-sub">ข้อมูลส่วนตัว ความปลอดภัย และการยืนยันตัวตน</p></div></div>' +
     '<div class="grid-2"><div class="panel"><div class="panel-title">โปรไฟล์ (สาธารณะ)</div>' +
@@ -4077,7 +4321,7 @@ ROUTES.settings = async (el) => {
         '<div class="field"><label>รหัสอ้างอิงตัวตนจำลอง (เดโม) — ห้ามใช้เลขบัตรประชาชนจริง</label><input type="text" id="identityRef" maxlength="60" placeholder="DEMO-1234" required></div>' +
         '<button class="btn btn-primary">ยืนยันตัวตน (ระบบจำลอง KYC)</button></form>' +
         '<p class="hint" style="margin-top:10px">ยังไม่ยืนยันตัวตน = โอน XEN และซื้อขายในมาร์เก็ตเพลสไม่ได้</p>') +
-    "</div>" +
+    "</div>" + guardianPanel +
     '<div class="panel"><div class="panel-title">เปลี่ยนรหัสผ่าน</div>' +
     '<form id="pwForm">' +
     '<div class="field"><label>รหัสผ่านเดิม</label><input type="password" id="oldPw" required></div>' +
@@ -4117,6 +4361,25 @@ ROUTES.settings = async (el) => {
         await refreshMe();
         updateNav();
         toast("ยืนยันตัวตนสำเร็จ! ได้ยศและเบดจ์ verified ✅");
+        ROUTES.settings(el);
+      } catch (err) { toast(err.message, true); }
+    });
+  }
+  const gf = el.querySelector("#guardianForm");
+  if (gf) {
+    gf.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/me/guardian", {
+          method: "PUT",
+          body: {
+            guardian_name: el.querySelector("#guardianName").value.trim(),
+            guardian_email: el.querySelector("#guardianEmail").value.trim(),
+          },
+        });
+        await refreshMe();
+        updateNav();
+        toast("บันทึกข้อมูลผู้ปกครองแล้ว — ส่งให้แอดมินตรวจใหม่");
         ROUTES.settings(el);
       } catch (err) { toast(err.message, true); }
     });
@@ -4206,12 +4469,14 @@ ROUTES.admin = async (el) => {
       ).join("") + "</table></div>";
   } else if (adminTab === "guardian") {
     const list = await api("/admin/guardian-pending");
-    body = '<p class="hint" style="margin-bottom:12px">ตรวจสอบความยินยอมของผู้ปกครองสำหรับบัญชีอายุต่ำกว่า 13 ปี — อนุมัติแล้วผู้ใช้จึงจะโพสต์ คอมเมนต์ ซื้อขาย และแชทได้</p>' +
+    body = '<p class="hint" style="margin-bottom:12px">ตรวจสอบความยินยอมของผู้ปกครองสำหรับบัญชีอายุต่ำกว่า 13 ปี — ระบบเก็บเฉพาะชื่อและอีเมลผู้ปกครอง อนุมัติแล้วผู้ใช้จึงจะโพสต์ คอมเมนต์ ซื้อขาย และแชทได้</p>' +
       '<div class="item-rows">' +
       (list.length ? list.map((u) =>
         '<div class="item-row"><div class="item-main"><div class="item-title">' + esc(u.display_name) + ' <small class="muted">@' + esc(u.username) + "</small></div>" +
-        '<div class="item-sub">อายุ ' + (u.age ?? "-") + " ปี · สมัคร " + fmtDT(u.created_at) + "</div></div>" +
-        '<div class="item-side"><button class="btn btn-primary btn-sm" data-guardian-ok="' + u.id + '">ยืนยันผู้ปกครองยินยอม</button></div></div>'
+        '<div class="item-sub">อายุ ' + (u.age ?? "-") + " ปี · สมัคร " + fmtDT(u.created_at) + "</div>" +
+        '<div class="item-sub">ผู้ปกครอง: <b>' + esc(u.guardian_name || "ยังไม่ระบุ") + '</b> · อีเมล: <b>' + esc(u.guardian_email || "ยังไม่ระบุ") + "</b></div></div>" +
+        '<div class="item-side inline-actions"><button class="btn btn-primary btn-sm" data-guardian-ok="' + u.id + '">ยืนยันผู้ปกครองยินยอม</button>' +
+        '<button class="btn btn-ghost btn-sm" data-guardian-no="' + u.id + '">ปฏิเสธ</button></div></div>'
       ).join("") : '<div class="empty">ไม่มีบัญชีที่รอการยืนยันผู้ปกครอง</div>') + "</div>";
   } else if (adminTab === "users") {
     const users = await api("/admin/users");
@@ -4264,10 +4529,25 @@ ROUTES.admin = async (el) => {
     try { await fn(); toast(msg); ROUTES.admin(el); } catch (err) { toast(err.message, true); }
   };
   el.querySelectorAll("[data-a],[data-r]").forEach((btn) => {
-    btn.addEventListener("click", () => act(
-      () => api("/quest-submissions/" + (btn.dataset.a || btn.dataset.r) + "/decision", { method: "POST", body: { approve: !!btn.dataset.a, note: "ตรวจสอบโดยแอดมิน" } }),
-      btn.dataset.a ? "อนุมัติแล้ว" : "ปฏิเสธแล้ว"
-    ));
+    btn.addEventListener("click", async () => {
+      const approve = !!btn.dataset.a;
+      const submissionId = btn.dataset.a || btn.dataset.r;
+      let note = "ตรวจสอบโดยแอดมิน";
+      if (!approve) {
+        const reason = await reasonDialog({
+          title: biText("เหตุผลที่ปฏิเสธเควส", "Reason for rejecting the quest"),
+          message: biText("ผู้ทำเควสจะเห็นเหตุผลนี้และสามารถส่งใหม่ได้", "The adventurer will see this reason and can submit again."),
+          label: biText("เหตุผล (บังคับ)", "Reason (required)"),
+          placeholder: biText("เช่น หลักฐานไม่ชัดเจน ไม่ตรงกับคำอธิบายเควส", "e.g. evidence is unclear or does not match the quest"),
+        });
+        if (!reason) return;
+        note = reason;
+      }
+      await act(
+        () => api("/quest-submissions/" + submissionId + "/decision", { method: "POST", body: { approve, note } }),
+        approve ? "อนุมัติแล้ว" : "ปฏิเสธแล้ว"
+      );
+    });
   });
   el.querySelectorAll("[data-post-ok],[data-post-no]").forEach((btn) => {
     btn.addEventListener("click", () => act(
@@ -4292,6 +4572,21 @@ ROUTES.admin = async (el) => {
       () => api("/admin/users/" + btn.dataset.guardianOk + "/guardian-consent", { method: "POST", body: { approve: true } }),
       "ยืนยันความยินยอมผู้ปกครองแล้ว"
     ));
+  });
+  el.querySelectorAll("[data-guardian-no]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const reason = await reasonDialog({
+        title: biText("เหตุผลที่ปฏิเสธความยินยอมผู้ปกครอง", "Reason for rejecting guardian consent"),
+        message: biText("ผู้ใช้จะเห็นสถานะถูกปฏิเสธและแก้ไขข้อมูลผู้ปกครองเพื่อส่งใหม่ได้", "The user will see the rejected status and can resubmit guardian details."),
+        label: biText("เหตุผล (บังคับ)", "Reason (required)"),
+        placeholder: biText("เช่น ติดต่อผู้ปกครองไม่ได้ ข้อมูลไม่ครบ", "e.g. guardian could not be reached"),
+      });
+      if (!reason) return;
+      await act(
+        () => api("/admin/users/" + btn.dataset.guardianNo + "/guardian-consent", { method: "POST", body: { approve: false, note: reason } }),
+        "ปฏิเสธคำขอผู้ปกครองแล้ว"
+      );
+    });
   });
   el.querySelectorAll("[data-grant]").forEach((btn) => {
     btn.addEventListener("click", async () => {

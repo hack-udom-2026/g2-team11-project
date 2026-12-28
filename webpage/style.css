@@ -7935,6 +7935,14 @@ body[data-mode="light"] .title-chip {
   z-index: 2;
 }
 
+/* ---------- Phase 3: legal pages + dialogs ---------- */
+.confirm-error { margin: -8px 0 12px; color: var(--danger); font-size: 0.84rem; }
+.legal-panel { max-width: 860px; margin: 0 auto; }
+.legal-section + .legal-section { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line); }
+.legal-section h2 { font-size: 1.02rem; margin-bottom: 8px; }
+.legal-section p { color: var(--muted); font-size: 0.9rem; line-height: 1.8; }
+.legal-section p + p { margin-top: 6px; }
+
 /* ---------- Phase 1: confirm dialog ---------- */
 .confirm-overlay {
   position: fixed;

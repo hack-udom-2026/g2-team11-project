@@ -626,6 +626,9 @@ const SCHEMA = [
     google_sub TEXT,
     email_verified INTEGER DEFAULT 0,
     status TEXT DEFAULT 'active',
+    guardian_name TEXT,
+    guardian_email TEXT,
+    guardian_status TEXT DEFAULT 'pending',
     guardian_consent_at TEXT,
     guardian_consent_by INTEGER,
     display_name TEXT,
@@ -1207,6 +1210,9 @@ const MIGRATIONS = [
   "ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0",
   "ALTER TABLE users ADD COLUMN guardian_consent_at TEXT",
   "ALTER TABLE users ADD COLUMN guardian_consent_by INTEGER",
+  "ALTER TABLE users ADD COLUMN guardian_name TEXT",
+  "ALTER TABLE users ADD COLUMN guardian_email TEXT",
+  "ALTER TABLE users ADD COLUMN guardian_status TEXT DEFAULT 'pending'",
   "ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'active'",
   "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users (google_sub)",
   "ALTER TABLE quests ADD COLUMN status TEXT DEFAULT 'active'",
@@ -1978,6 +1984,9 @@ app.get("/api/me", requireAuth, async (req, res) => {
     age_zone: ageZoneOf(req.user),
     guardian_consent_required: needsGuardianConsent(req.user),
     guardian_consent_at: req.user.guardian_consent_at || null,
+    guardian_status: req.user.guardian_consent_at ? "approved" : (req.user.guardian_status || "pending"),
+    guardian_name: req.user.guardian_name || "",
+    guardian_mail: req.user.guardian_email || "",
   });
 });
 
@@ -2024,6 +2033,9 @@ app.get("/api/profile", requireAuth, async (req, res) => {
       age_zone: ageZoneOf(req.user),
       guardian_consent_required: needsGuardianConsent(req.user),
       guardian_consent_at: req.user.guardian_consent_at || null,
+      guardian_status: req.user.guardian_consent_at ? "approved" : (req.user.guardian_status || "pending"),
+      guardian_name: req.user.guardian_name || "",
+      guardian_mail: req.user.guardian_email || "",
     },
   });
 });
@@ -2259,8 +2271,12 @@ app.post("/api/me/title", requireAuth, async (req, res) => {
   res.json({ ok: true, active_title: { id: owned.id, name: owned.name } });
 });
 
+function validEmail(value) {
+  return /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(String(value || ""));
+}
+
 app.post("/api/me/onboarding", requireAuth, async (req, res) => {
-  const { display_name, birthdate, interests } = req.body || {};
+  const { display_name, birthdate, interests, guardian_name, guardian_email } = req.body || {};
   if (!display_name || String(display_name).trim().length < 2) {
     return res.status(400).json({ error: "กรุณาใส่ชื่อที่แสดง 2 ตัวอักษรขึ้นไป" });
   }
@@ -2268,22 +2284,60 @@ app.post("/api/me/onboarding", requireAuth, async (req, res) => {
   if (!birthdate || Number.isNaN(b.getTime()) || b.getTime() > Date.now()) {
     return res.status(400).json({ error: "กรุณาใส่วันเกิดให้ถูกต้อง" });
   }
+  const age = ageFrom(birthdate);
+  const isUnder13 = age !== null && age < MODERATION.guardian_consent_required_under;
+  const guardianName = String(guardian_name || "").trim().slice(0, 80);
+  const guardianEmail = String(guardian_email || "").trim().toLowerCase().slice(0, 120);
+  if (isUnder13) {
+    if (guardianName.length < 2) {
+      return res.status(400).json({ error: "บัญชีอายุต่ำกว่า 13 ปีต้องระบุชื่อผู้ปกครอง (อย่างน้อย 2 ตัวอักษร)" });
+    }
+    if (!validEmail(guardianEmail)) {
+      return res.status(400).json({ error: "กรุณาระบุอีเมลผู้ปกครองให้ถูกต้อง (ใช้ติดต่อยืนยันความยินยอมเท่านั้น)" });
+    }
+  }
   const list = Array.isArray(interests) ? interests.filter((i) => typeof i === "string").slice(0, 7) : [];
   const name = String(display_name).trim();
-  await env.DB.batch([
+  const stmts = [
     env.DB.prepare("UPDATE users SET display_name = ?, birthdate = ?, interests = ?, onboarded = 1 WHERE id = ?")
       .bind(name, birthdate, JSON.stringify(list), req.user.id),
     env.DB.prepare("UPDATE profiles SET display_name = ?, username = ?, interests = ? WHERE user_id = ?")
       .bind(name, req.user.username, JSON.stringify(list), req.user.id),
-  ]);
-  const age = ageFrom(birthdate);
-  if (age !== null && age < MODERATION.guardian_consent_required_under) {
-    await env.DB.prepare("UPDATE users SET guardian_consent_at = NULL, guardian_consent_by = NULL WHERE id = ?")
-      .bind(req.user.id).run();
+  ];
+  if (isUnder13) {
+    stmts.push(env.DB.prepare(
+      `UPDATE users SET guardian_name = ?, guardian_email = ?, guardian_status = 'pending',
+       guardian_consent_at = NULL, guardian_consent_by = NULL WHERE id = ?`
+    ).bind(guardianName, guardianEmail, req.user.id));
   }
+  await env.DB.batch(stmts);
   const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(req.user.id).first();
-  res.json({ user: await shapeUser(user), age_zone: ageZoneOf(user), guardian_consent_required: needsGuardianConsent(user) });
+  res.json({
+    user: await shapeUser(user),
+    age_zone: ageZoneOf(user),
+    guardian_consent_required: needsGuardianConsent(user),
+    guardian_status: user.guardian_consent_at ? "approved" : (user.guardian_status || "pending"),
+  });
 });
+
+// ผู้ใช้ที่อายุต่ำกว่า 13 แก้ไข/ส่งข้อมูลผู้ปกครองใหม่หลังถูกปฏิเสธ (เก็บแค่ชื่อกับอีเมล)
+async function saveGuardianInfo(req, res) {
+  if (ageZoneOf(req.user) !== "under13") {
+    return res.status(400).json({ error: "บัญชีนี้ไม่ต้องใช้ข้อมูลผู้ปกครอง" });
+  }
+  const guardianName = String((req.body || {}).guardian_name || "").trim().slice(0, 80);
+  const guardianEmail = String((req.body || {}).guardian_email || "").trim().toLowerCase().slice(0, 120);
+  if (guardianName.length < 2) return res.status(400).json({ error: "กรุณาระบุชื่อผู้ปกครองอย่างน้อย 2 ตัวอักษร" });
+  if (!validEmail(guardianEmail)) return res.status(400).json({ error: "กรุณาระบุอีเมลผู้ปกครองให้ถูกต้อง" });
+  await env.DB.prepare(
+    `UPDATE users SET guardian_name = ?, guardian_email = ?, guardian_status = 'pending',
+     guardian_consent_at = NULL, guardian_consent_by = NULL WHERE id = ?`
+  ).bind(guardianName, guardianEmail, req.user.id).run();
+  await auditLog(req.user.id, "guardian.resubmitted", "user", req.user.id, { guardian_name: guardianName });
+  res.json({ ok: true, guardian_name: guardianName, guardian_mail: guardianEmail, guardian_status: "pending" });
+}
+app.put("/api/me/guardian", requireAuth, saveGuardianInfo);
+app.post("/api/me/guardian", requireAuth, saveGuardianInfo);
 
 app.put("/api/me", requireAuth, async (req, res) => {
   const { display_name, bio, world_theme, avatar_url } = req.body || {};
@@ -2577,7 +2631,11 @@ async function submissionDecision(req, res) {
     return res.status(403).json({ error: "ผู้ทำเควสไม่สามารถอนุมัติผลงานของตัวเองได้ ต้องให้ผู้อื่นตรวจสอบ" });
   }
   const approve = !!(req.body || {}).approve;
-  const note = String((req.body || {}).note || "ตรวจสอบโดยผู้สร้างเควส").slice(0, 500);
+  const rawNote = String((req.body || {}).note || "").trim();
+  if (!approve && rawNote.length < 3) {
+    return res.status(400).json({ error: "กรุณาระบุเหตุผลที่ปฏิเสธอย่างน้อย 3 ตัวอักษร เพื่อให้ผู้ทำเควสแก้ไขได้" });
+  }
+  const note = (rawNote || "ตรวจสอบโดยผู้สร้างเควส").slice(0, 500);
   const status = approve ? "approved" : "rejected";
   const now = nowSql();
   await env.DB.batch([
@@ -4011,7 +4069,7 @@ app.get("/api/admin/stats", requireAuth, requireAdmin, async (req, res) => {
     posts_pending: await one("SELECT COUNT(*) c FROM posts WHERE status = 'pending' AND deleted = 0"),
     comments_pending: await one("SELECT COUNT(*) c FROM comments WHERE status = 'pending' AND deleted = 0"),
     products_pending: await one("SELECT COUNT(*) c FROM products WHERE status = 'pending'"),
-    guardian_pending: await one("SELECT COUNT(*) c FROM users WHERE birthdate IS NOT NULL AND guardian_consent_at IS NULL AND CAST((julianday('now') - julianday(birthdate)) / 365.25 AS INTEGER) < 13"),
+    guardian_pending: await one("SELECT COUNT(*) c FROM users WHERE birthdate IS NOT NULL AND guardian_consent_at IS NULL AND COALESCE(guardian_status, 'pending') = 'pending' AND CAST((julianday('now') - julianday(birthdate)) / 365.25 AS INTEGER) < 13"),
     xen_total: await one("SELECT COALESCE(SUM(balance), 0) c FROM xen_wallets"),
     xen_ledger_entries: await one("SELECT COUNT(*) c FROM xen_ledger_entries"),
     audit_logs: await one("SELECT COUNT(*) c FROM audit_logs"),
@@ -4136,28 +4194,45 @@ app.post("/api/admin/comments/:id/moderate", requireAuth, requireAdmin, async (r
 
 // คิวยินยอมผู้ปกครองสำหรับบัญชีอายุต่ำกว่า 13
 app.get("/api/admin/guardian-pending", requireAuth, requireAdmin, async (req, res) => {
-  const rows = await env.DB.prepare(
-    `SELECT id, username, display_name, birthdate, created_at, guardian_consent_at FROM users
-     WHERE birthdate IS NOT NULL AND guardian_consent_at IS NULL
-       AND CAST((julianday('now') - julianday(birthdate)) / 365.25 AS INTEGER) < 13
-     ORDER BY id`
-  ).all();
+  const q = String(req.query.q || "").trim();
+  let sql = `SELECT id, username, display_name, birthdate, created_at, guardian_consent_at,
+    guardian_name, guardian_email, guardian_status FROM users
+    WHERE birthdate IS NOT NULL AND guardian_consent_at IS NULL
+      AND COALESCE(guardian_status, 'pending') = 'pending'
+      AND CAST((julianday('now') - julianday(birthdate)) / 365.25 AS INTEGER) < 13`;
+  const binds = [];
+  if (q) {
+    sql += " AND (username LIKE ? OR display_name LIKE ? OR guardian_name LIKE ? OR guardian_email LIKE ?)";
+    const like = `%${q}%`;
+    binds.push(like, like, like, like);
+  }
+  sql += " ORDER BY id";
+  const rows = await env.DB.prepare(sql).bind(...binds).all();
   res.json(rows.results.map((u) => ({ ...u, age: ageFrom(u.birthdate) })));
 });
 
 app.post("/api/admin/users/:id/guardian-consent", requireAuth, requireAdmin, async (req, res) => {
-  const target = await env.DB.prepare("SELECT id, username, display_name, birthdate FROM users WHERE id = ?").bind(req.params.id).first();
+  const target = await env.DB.prepare(
+    "SELECT id, username, display_name, birthdate, guardian_status FROM users WHERE id = ?"
+  ).bind(req.params.id).first();
   if (!target) return res.status(404).json({ error: "ไม่พบผู้ใช้นี้" });
   const approve = (req.body || {}).approve !== false;
   const note = String((req.body || {}).note || "").slice(0, 300);
   const age = ageFrom(target.birthdate);
-  if (approve && (age === null || age >= 13)) {
+  if (age === null || age >= 13) {
     return res.status(400).json({ error: "บัญชีนี้ไม่ใช่ผู้ใช้อายุต่ำกว่า 13 ปี" });
   }
-  await env.DB.prepare("UPDATE users SET guardian_consent_at = ?, guardian_consent_by = ? WHERE id = ?")
-    .bind(approve ? nowSql() : null, approve ? req.user.id : null, target.id).run();
-  await auditLog(req.user.id, approve ? "guardian.consented" : "guardian.revoked", "user", target.id, { age, note });
-  res.json({ ok: true, guardian_consent: approve });
+  if (approve) {
+    await env.DB.prepare(
+      "UPDATE users SET guardian_consent_at = ?, guardian_consent_by = ?, guardian_status = 'approved' WHERE id = ?"
+    ).bind(nowSql(), req.user.id, target.id).run();
+  } else {
+    await env.DB.prepare(
+      "UPDATE users SET guardian_consent_at = NULL, guardian_consent_by = NULL, guardian_status = 'rejected' WHERE id = ?"
+    ).bind(target.id).run();
+  }
+  await auditLog(req.user.id, approve ? "guardian.consented" : "guardian.rejected", "user", target.id, { age, note });
+  res.json({ ok: true, guardian_consent: approve, guardian_status: approve ? "approved" : "rejected" });
 });
 
 app.get("/api/admin/audit-logs", requireAuth, requireAdmin, async (req, res) => {

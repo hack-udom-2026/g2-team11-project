@@ -7,14 +7,18 @@ const RUN = Date.now().toString(36);
 const TEST_PASSWORD = "test-pass-" + RUN + "-1";
 const ADMIN_PASSWORD = "test-admin-" + crypto.randomUUID();
 
-async function register(api, name, birthdate) {
+async function register(api, name, birthdate, extra = {}) {
   const username = (name + "_" + RUN).slice(0, 20).toLowerCase();
   const r = await api("/auth/register", { method: "POST", body: { username, password: TEST_PASSWORD } });
   assert.equal(r.status, 201, JSON.stringify(r.data));
   const cookie = r.sessionCookie;
   const ob = await api("/me/onboarding", {
     method: "POST", cookie,
-    body: { display_name: name + RUN, birthdate, interests: [] },
+    body: {
+      display_name: name + RUN, birthdate, interests: [],
+      guardian_name: "ผู้ปกครอง " + name, guardian_email: "parent_" + name + "@example.com",
+      ...extra,
+    },
   });
   assert.equal(ob.status, 200, JSON.stringify(ob.data));
   return { username, cookie, displayName: name + RUN };
@@ -44,10 +48,25 @@ test("upgrade — age zones / moderation / privacy / admin", async (t) => {
     assert.equal("password_hash" in sess.data.user, false);
   });
 
-  await t.test("ผู้ใช้ต่ำกว่า 13 ต้องรอผู้ปกครอง: โพสต์ถูกบล็อกจนแอดมินอนุมัติ", async () => {
+  await t.test("ผู้ใช้ต่ำกว่า 13 ต้องระบุชื่อ/อีเมลผู้ปกครอง และรอแอดมินอนุมัติ", async () => {
+    const raw = { username: "rawchild_" + RUN, password: TEST_PASSWORD };
+    const rr = await api("/auth/register", { method: "POST", body: raw });
+    const obNoGuardian = await api("/me/onboarding", {
+      method: "POST", cookie: rr.sessionCookie,
+      body: { display_name: "raw child", birthdate: "2018-04-04", interests: [] },
+    });
+    assert.equal(obNoGuardian.status, 400, "อายุต่ำกว่า 13 ต้องมีข้อมูลผู้ปกครอง");
+    const badEmail = await api("/me/onboarding", {
+      method: "POST", cookie: rr.sessionCookie,
+      body: { display_name: "raw child", birthdate: "2018-04-04", interests: [], guardian_name: "Parent", guardian_email: "bad" },
+    });
+    assert.equal(badEmail.status, 400);
+
     const meChild = await api("/me", { cookie: child.cookie });
     assert.equal(meChild.data.age_zone, "under13");
     assert.equal(meChild.data.guardian_consent_required, true);
+    assert.equal(meChild.data.guardian_name, "ผู้ปกครอง child");
+    assert.equal(meChild.data.guardian_mail, "parent_child@example.com");
     const blocked = await api("/posts", { method: "POST", cookie: child.cookie, body: { content: "test child post" } });
     assert.equal(blocked.status, 403);
     assert.equal(blocked.data.code, "GUARDIAN_CONSENT_REQUIRED");
@@ -55,6 +74,8 @@ test("upgrade — age zones / moderation / privacy / admin", async (t) => {
     assert.equal(queue.status, 200);
     const row = queue.data.find((u) => u.username === child.username);
     assert.ok(row, "child should be in guardian queue");
+    assert.equal(row.guardian_name, "ผู้ปกครอง child");
+    assert.equal(row.guardian_email, "parent_child@example.com");
     const approve = await api("/admin/users/" + row.id + "/guardian-consent", {
       method: "POST", cookie: adminCookie, body: { approve: true, note: "ผู้ปกครองยืนยันทางโทรศัพท์" },
     });
@@ -62,8 +83,56 @@ test("upgrade — age zones / moderation / privacy / admin", async (t) => {
     const after = await api("/me", { cookie: child.cookie });
     assert.equal(after.data.guardian_consent_required, false);
     assert.equal(after.data.guardian_consent_at !== null, true);
+    assert.equal(after.data.guardian_status, "approved");
     const audit = await api("/admin/audit-logs?limit=50", { cookie: adminCookie });
     assert.ok(audit.data.some((l) => l.action === "guardian.consented"));
+
+    // ปฏิเสธคำขอผู้ปกครอง + ผู้ใช้แก้ไขข้อมูลผู้ปกครองแล้วส่งใหม่ได้
+    const rejected = await register(api, "rejchild", "2018-05-05");
+    const rejMe = await api("/me", { cookie: rejected.cookie });
+    const beforeQueue = await api("/admin/guardian-pending", { cookie: adminCookie });
+    assert.ok(beforeQueue.data.some((u) => u.username === rejected.username));
+    const rejectRes = await api("/admin/users/" + rejMe.data.user.id + "/guardian-consent", {
+      method: "POST", cookie: adminCookie, body: { approve: false, note: "ติดต่อผู้ปกครองไม่ได้" },
+    });
+    assert.equal(rejectRes.status, 200);
+    assert.equal(rejectRes.data.guardian_status, "rejected");
+    const afterReject = await api("/me", { cookie: rejected.cookie });
+    assert.equal(afterReject.data.guardian_consent_required, true);
+    assert.equal(afterReject.data.guardian_status, "rejected");
+    const queueAfterReject = await api("/admin/guardian-pending", { cookie: adminCookie });
+    assert.equal(queueAfterReject.data.some((u) => u.username === rejected.username), false);
+    const resubmit = await api("/me/guardian", {
+      method: "PUT", cookie: rejected.cookie,
+      body: { guardian_name: "ผู้ปกครองใหม่", guardian_email: "new_parent@example.com" },
+    });
+    assert.equal(resubmit.status, 200);
+    const queueAfterResubmit = await api("/admin/guardian-pending", { cookie: adminCookie });
+    const resubmittedRow = queueAfterResubmit.data.find((u) => u.username === rejected.username);
+    assert.ok(resubmittedRow && resubmittedRow.guardian_email === "new_parent@example.com");
+  });
+
+  await t.test("ปฏิเสธเควสต้องระบุเหตุผล และเหตุผลถูกบันทึกให้ผู้ทำเควสเห็น", async () => {
+    const q = await api("/quests", {
+      method: "POST", cookie: adult.cookie,
+      body: { title: "เควสทดสอบเหตุผลปฏิเสธ " + RUN, description: "ทดสอบ", type: "skill", difficulty: "medium" },
+    });
+    assert.equal(q.status, 201);
+    await api("/quests/" + q.data.id + "/join", { method: "POST", cookie: teen.cookie });
+    const sub = await api("/quests/" + q.data.id + "/submit", {
+      method: "POST", cookie: teen.cookie,
+      body: { evidence: "หลักฐานสำหรับทดสอบการปฏิเสธโดยต้องมีเหตุผล ใช้เวลา 2 ชั่วโมง" },
+    });
+    const noReason = await api("/quest-submissions/" + sub.data.submission.id + "/decision", {
+      method: "POST", cookie: adult.cookie, body: { approve: false, note: "  " },
+    });
+    assert.equal(noReason.status, 400, "ต้องระบุเหตุผลเมื่อปฏิเสธ");
+    const ok = await api("/quest-submissions/" + sub.data.submission.id + "/decision", {
+      method: "POST", cookie: adult.cookie, body: { approve: false, note: "หลักฐานยังไม่ชัดเจน กรุณาแนบรายละเอียดเพิ่ม" },
+    });
+    assert.equal(ok.status, 200);
+    const questData = await api("/quests/" + q.data.id, { cookie: teen.cookie });
+    assert.match(questData.data.my_submission.note, /หลักฐานยังไม่ชัดเจน/);
   });
 
   let minorPostId = null;
