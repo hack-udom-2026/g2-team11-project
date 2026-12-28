@@ -701,6 +701,7 @@ const SCHEMA = [
     quest_id INTEGER NOT NULL,
     status TEXT DEFAULT 'in_progress',
     evidence TEXT DEFAULT '',
+    evidence_image TEXT DEFAULT '',
     note TEXT DEFAULT '',
     submitted_at TEXT,
     decided_at TEXT,
@@ -1214,6 +1215,7 @@ const MIGRATIONS = [
   "ALTER TABLE users ADD COLUMN guardian_email TEXT",
   "ALTER TABLE users ADD COLUMN guardian_status TEXT DEFAULT 'pending'",
   "ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'active'",
+  "ALTER TABLE quest_submissions ADD COLUMN evidence_image TEXT DEFAULT ''",
   "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users (google_sub)",
   "ALTER TABLE quests ADD COLUMN status TEXT DEFAULT 'active'",
   "ALTER TABLE quests ADD COLUMN visibility TEXT DEFAULT 'public'",
@@ -2575,6 +2577,15 @@ app.post("/api/quests/:id/submit", requireAuth, async (req, res) => {
   ).bind(req.user.id, quest.id).first();
   if (!submission) return res.status(409).json({ error: "ยังไม่ได้รับเควสนี้ หรือส่งผลไปแล้ว" });
   const evidence = String((req.body || {}).evidence || "").slice(0, 2000);
+  const evidenceImageRaw = String((req.body || {}).evidence_image || "").trim();
+  if (evidenceImageRaw) {
+    if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(evidenceImageRaw)) {
+      return res.status(400).json({ error: "รูปหลักฐานต้องเป็นไฟล์ PNG, JPEG หรือ WebP เท่านั้น" });
+    }
+    if (evidenceImageRaw.length > 1000000) {
+      return res.status(400).json({ error: "รูปหลักฐานต้องมีขนาดไม่เกิน 1MB หลังย่อ" });
+    }
+  }
   const method = normalizeVerifyMethod(quest.verification);
   let status = "submitted";
   let note = "รอผู้สร้างเควสหรือแอดมินตรวจสอบ";
@@ -2593,9 +2604,10 @@ app.post("/api/quests/:id/submit", requireAuth, async (req, res) => {
       ? `รอผู้สร้างเควสหรือแอดมินตรวจสอบ · ${aiAdvice}`
       : "รอผู้สร้างเควสหรือแอดมินตรวจสอบ";
   }
+  const storedImage = method === "manual_review" ? evidenceImageRaw : "";
   await env.DB.prepare(
-    "UPDATE quest_submissions SET status = ?, evidence = ?, note = ?, submitted_at = ?, decided_at = ? WHERE id = ?"
-  ).bind(status, evidence, note, nowSql(), status !== "submitted" ? nowSql() : null, submission.id).run();
+    "UPDATE quest_submissions SET status = ?, evidence = ?, evidence_image = ?, note = ?, submitted_at = ?, decided_at = ? WHERE id = ?"
+  ).bind(status, evidence, storedImage, note, nowSql(), status !== "submitted" ? nowSql() : null, submission.id).run();
   if (status === "approved") {
     expResult = await awardQuestExp(req.user.id, quest, submission.id);
     await checkQuestRewards(req.user.id);
@@ -2639,7 +2651,7 @@ async function submissionDecision(req, res) {
   const status = approve ? "approved" : "rejected";
   const now = nowSql();
   await env.DB.batch([
-    env.DB.prepare("UPDATE quest_submissions SET status = ?, note = ?, decided_at = ? WHERE id = ?")
+    env.DB.prepare("UPDATE quest_submissions SET status = ?, note = ?, evidence_image = '', decided_at = ? WHERE id = ?")
       .bind(status, note, now, submission.id),
     env.DB.prepare(
       "INSERT INTO quest_verifications (submission_id, method, reviewer_id, decision, reason, verified_at) VALUES (?, 'manual_review', ?, ?, ?, ?)"
@@ -4078,7 +4090,7 @@ app.get("/api/admin/stats", requireAuth, requireAdmin, async (req, res) => {
 
 app.get("/api/admin/attempts", requireAuth, requireAdmin, async (req, res) => {
   const rows = await env.DB.prepare(
-    `SELECT s.id, s.user_id, s.quest_id, s.evidence, s.note, s.submitted_at, s.status,
+    `SELECT s.id, s.user_id, s.quest_id, s.evidence, s.evidence_image, s.note, s.submitted_at, s.status,
        q.title quest_title, q.exp_reward, q.difficulty, q.verification,
        u.display_name, u.username
      FROM quest_submissions s

@@ -135,6 +135,44 @@ test("upgrade — age zones / moderation / privacy / admin", async (t) => {
     assert.match(questData.data.my_submission.note, /หลักฐานยังไม่ชัดเจน/);
   });
 
+  await t.test("แนบรูปหลักฐาน: ตรวจชนิด/ขนาดไม่เกิน 1MB และลบรูปหลังผู้ตรวจตัดสิน", async () => {
+    const q = await api("/quests", {
+      method: "POST", cookie: adult.cookie,
+      body: { title: "เควสทดสอบแนบรูป " + RUN, description: "ทดสอบ", type: "life", difficulty: "medium" },
+    });
+    assert.equal(q.status, 201);
+    await api("/quests/" + q.data.id + "/join", { method: "POST", cookie: teen.cookie });
+    const evidenceText = "ทำกิจกรรมตามเควสและแนบรูปเป็นหลักฐาน ใช้เวลา 30 นาที";
+    const badType = await api("/quests/" + q.data.id + "/submit", {
+      method: "POST", cookie: teen.cookie,
+      body: { evidence: evidenceText, evidence_image: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" },
+    });
+    assert.equal(badType.status, 400);
+    const tooBig = await api("/quests/" + q.data.id + "/submit", {
+      method: "POST", cookie: teen.cookie,
+      body: { evidence: evidenceText, evidence_image: "data:image/jpeg;base64," + "A".repeat(1000001) },
+    });
+    assert.equal(tooBig.status, 400);
+    const tinyPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZlGQAAAAASUVORK5CYII=";
+    const sub = await api("/quests/" + q.data.id + "/submit", {
+      method: "POST", cookie: teen.cookie,
+      body: { evidence: evidenceText, evidence_image: tinyPng },
+    });
+    assert.equal(sub.status, 200, JSON.stringify(sub.data));
+    assert.equal(sub.data.submission.evidence_image, tinyPng);
+    const attempts = await api("/admin/attempts", { cookie: adminCookie });
+    const row = attempts.data.find((a) => a.id === sub.data.submission.id);
+    assert.ok(row && row.evidence_image === tinyPng, "admin queue ต้องแสดงรูปหลักฐาน");
+    const ownerQuest = await api("/quests/" + q.data.id, { cookie: adult.cookie });
+    assert.ok(ownerQuest.data.pending.some((p) => p.id === sub.data.submission.id && p.evidence_image === tinyPng));
+    const decide = await api("/quest-submissions/" + sub.data.submission.id + "/decision", {
+      method: "POST", cookie: adult.cookie, body: { approve: true, note: "หลักฐานชัดเจน" },
+    });
+    assert.equal(decide.status, 200);
+    const after = await api("/quests/" + q.data.id, { cookie: teen.cookie });
+    assert.equal(after.data.my_submission.evidence_image, "", "ต้องลบรูปหลักฐานหลังตรวจ");
+  });
+
   let minorPostId = null;
   await t.test("โพสต์ของผู้ใช้อายุต่ำกว่า 18 ต้องรออนุมัติ และไม่ปรากฏในฟีดจนกว่าแอดมินจะอนุมัติ", async () => {
     const post = await api("/posts", { method: "POST", cookie: teen.cookie, body: { content: "teen pending post " + RUN, type: "general" } });

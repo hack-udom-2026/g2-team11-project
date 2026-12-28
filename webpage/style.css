@@ -7942,6 +7942,9 @@ body[data-mode="light"] .title-chip {
 .legal-section h2 { font-size: 1.02rem; margin-bottom: 8px; }
 .legal-section p { color: var(--muted); font-size: 0.9rem; line-height: 1.8; }
 .legal-section p + p { margin-top: 6px; }
+.evidence-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; padding: 10px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.evidence-img { display: block; max-width: min(220px, 100%); max-height: 180px; border-radius: 12px; border: 1px solid var(--line); object-fit: contain; background: #fff; }
+.evidence-preview .evidence-img { max-width: 140px; max-height: 110px; }
 
 /* ---------- Phase 1: confirm dialog ---------- */
 .confirm-overlay {

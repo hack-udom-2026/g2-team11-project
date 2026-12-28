@@ -800,6 +800,59 @@ function reasonDialog(opts = {}) {
   });
 }
 
+// ย่อรูปหลักฐานในเบราว์เซอร์ให้เป็น JPEG data URL ไม่เกิน 1MB ก่อนส่งขึ้น D1
+function resizeEvidenceImage(file, maxChars = 950000) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+      reject(new Error("รองรับเฉพาะไฟล์ PNG, JPEG หรือ WebP"));
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      reject(new Error("ไฟล์รูปใหญ่เกินไป (สูงสุด 12MB ก่อนย่อ)"));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("อ่านไฟล์รูปไม่สำเร็จ"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("เปิดไฟล์รูปไม่สำเร็จ"));
+      img.onload = () => {
+        const attempt = (maxDim) => {
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) { reject(new Error("เบราว์เซอร์ย่อรูปไม่สำเร็จ")); return; }
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          for (const quality of [0.82, 0.7, 0.58, 0.45, 0.32]) {
+            const dataUrl = canvas.toDataURL("image/jpeg", quality);
+            if (dataUrl.length <= maxChars) { resolve(dataUrl); return; }
+          }
+          if (maxDim <= 480) {
+            reject(new Error("รูปยังใหญ่เกินไปหลังย่อ กรุณาเลือกรูปที่เล็กลง"));
+            return;
+          }
+          attempt(Math.max(480, Math.round(maxDim * 0.78)));
+        };
+        attempt(1280);
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function evidenceImgHtml(dataUrl) {
+  const raw = String(dataUrl || "");
+  if (!/^data:image\/(png|jpeg|webp);base64,/.test(raw)) return "";
+  return '<img class="evidence-img" src="' + esc(raw) + '" alt="รูปหลักฐานที่แนบ" loading="lazy">';
+}
+
 function go(hash) {
   location.hash = hash;
 }
@@ -2297,6 +2350,8 @@ ROUTES.quest = async (el, id) => {
     manual_review: "เควสกลาง/ยาก — ส่งหลักฐานแล้วรอผู้สร้างเควสหรือแอดมินตรวจ (ผู้ทำเควสอนุมัติตัวเองไม่ได้) ระบบช่วยประเมินหลักฐานเป็นคำแนะนำผู้ตรวจเท่านั้น",
   }[verifyLabelKey(q.verification)];
   let mySection = "";
+  let evidenceImageData = "";
+  const canAttachEvidence = verifyLabelKey(q.verification) === "manual_review";
   if (!a || a.status === "rejected") {
     mySection =
       (a && a.status === "rejected"
@@ -2306,10 +2361,17 @@ ROUTES.quest = async (el, id) => {
   } else if (a.status === "in_progress") {
     mySection =
       '<div class="field"><label>หลักฐานการทำเควส</label><textarea id="evidence" placeholder="เล่าว่าคุณทำอะไร ใช้เวลาเท่าไหร่ ได้อะไรกลับมา (เควสยืนยันตัวเองใส่คร่าว ๆ ก็ได้)"></textarea></div>' +
+      (canAttachEvidence
+        ? '<div class="field"><label>แนบรูปหลักฐาน (ไม่บังคับ · PNG/JPEG/WebP)</label>' +
+          '<input type="file" id="evidenceFile" accept="image/png,image/jpeg,image/webp">' +
+          '<div id="evidencePreview" class="evidence-preview" hidden></div>' +
+          '<p class="hint">รูปจะถูกย่อในเบราว์เซอร์ก่อนส่ง ไม่เกิน 1MB และลบออกจากฐานข้อมูลหลังผู้ตรวจตัดสิน</p></div>'
+        : "") +
       '<div class="inline-actions"><button class="btn btn-primary" id="submitBtn">ส่งผลงาน</button>' +
       '<button class="btn btn-ghost" id="abandonBtn">ยกเลิกเควส</button></div>';
   } else if (a.status === "submitted") {
-    mySection = '<div class="ai-note"><b>สถานะ: รอตรวจ</b><br>' + esc(a.note) + "<br>ส่งแล้วเมื่อ " + fmtDT(a.submitted_at) + "</div>";
+    mySection = '<div class="ai-note"><b>สถานะ: รอตรวจ</b><br>' + esc(a.note) + "<br>ส่งแล้วเมื่อ " + fmtDT(a.submitted_at) +
+      (a.evidence_image ? '<div style="margin-top:10px">' + evidenceImgHtml(a.evidence_image) + "</div>" : "") + "</div>";
   } else {
     mySection = '<div class="ai-note ok" ><b>ผ่านแล้ว! +' + q.exp_reward + " EXP</b><br>" + esc(a.note) + "<br>ตัดสินเมื่อ " + fmtDT(a.decided_at) + "</div>";
   }
@@ -2319,6 +2381,7 @@ ROUTES.quest = async (el, id) => {
         '<div class="item-row" style="align-items:flex-start"><div class="item-main">' +
         '<div class="item-title">' + esc(p.display_name) + "</div>" +
         '<div class="evidence-box" style="margin-top:8px">' + esc(p.evidence || "-") + "</div>" +
+        (p.evidence_image ? '<div style="margin-top:8px">' + evidenceImgHtml(p.evidence_image) + "</div>" : "") +
         '<div class="ai-note" style="margin-top:8px">' + esc(p.ai_advice || "") + "</div>" +
         '<div class="field" style="margin:10px 0 0"><input type="text" placeholder="โน้ตการตรวจ/เหตุผลที่ปฏิเสธ (บังคับเมื่อปฏิเสธ)" data-note="' + p.id + '"></div>' +
         '<div class="inline-actions" style="margin-top:10px">' +
@@ -2356,13 +2419,50 @@ ROUTES.quest = async (el, id) => {
       } catch (err) { toast(err.message, true); }
     });
   }
+  const evidenceFileInput = el.querySelector("#evidenceFile");
+  const evidencePreview = el.querySelector("#evidencePreview");
+  if (evidenceFileInput) {
+    evidenceFileInput.addEventListener("change", async () => {
+      const file = evidenceFileInput.files && evidenceFileInput.files[0];
+      if (!evidencePreview) return;
+      if (!file) {
+        evidenceImageData = "";
+        evidencePreview.hidden = true;
+        evidencePreview.innerHTML = "";
+        return;
+      }
+      evidencePreview.hidden = false;
+      evidencePreview.innerHTML = '<span class="hint">กำลังย่อรูป...</span>';
+      try {
+        const dataUrl = await resizeEvidenceImage(file);
+        evidenceImageData = dataUrl;
+        const kb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+        evidencePreview.innerHTML = evidenceImgHtml(dataUrl) +
+          '<div><small class="muted">รูปย่อแล้วประมาณ ' + kb + ' KB (ไม่เกิน 1MB)</small><br>' +
+          '<button type="button" class="btn btn-ghost btn-sm" id="removeEvidenceBtn">ลบรูป</button></div>';
+        const removeBtn = evidencePreview.querySelector("#removeEvidenceBtn");
+        if (removeBtn) removeBtn.addEventListener("click", () => {
+          evidenceImageData = "";
+          evidenceFileInput.value = "";
+          evidencePreview.hidden = true;
+          evidencePreview.innerHTML = "";
+        });
+      } catch (err) {
+        evidenceImageData = "";
+        evidenceFileInput.value = "";
+        evidencePreview.hidden = true;
+        evidencePreview.innerHTML = "";
+        toast(err.message, true);
+      }
+    });
+  }
   const submitBtn = el.querySelector("#submitBtn");
   if (submitBtn) {
     submitBtn.addEventListener("click", async () => {
       try {
         const r = await api("/quests/" + id + "/submit", {
           method: "POST",
-          body: { evidence: el.querySelector("#evidence").value },
+          body: { evidence: el.querySelector("#evidence").value, evidence_image: evidenceImageData },
         });
         if (r.submission.status === "approved") {
           let msg = "ผ่านแล้ว! +" + r.exp_gained + " EXP";
@@ -4423,6 +4523,7 @@ ROUTES.admin = async (el) => {
           "<div><b>" + esc(a.display_name) + '</b> <small class="muted">@' + esc(a.username) + "</small><br>" +
           "<small>" + esc(a.quest_title) + " (+" + a.exp_reward + " EXP · " + DIFF_LABEL[a.difficulty] + " · " + verifyLabel(a.verification) + ") · " + fmtDT(a.submitted_at) + "</small></div></div>" +
           '<div class="evidence-box">' + esc(a.evidence) + "</div>" +
+          (a.evidence_image ? '<div style="margin-top:8px">' + evidenceImgHtml(a.evidence_image) + "</div>" : "") +
           '<div class="inline-actions" style="margin-top:12px">' +
           '<button class="btn btn-primary btn-sm" data-a="' + a.id + '">อนุมัติ</button>' +
           '<button class="btn btn-ghost btn-sm" data-r="' + a.id + '">ปฏิเสธ</button></div></div>'
