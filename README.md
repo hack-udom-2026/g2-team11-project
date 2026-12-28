@@ -87,9 +87,27 @@ Worker รัน Express ผ่าน `httpServerHandler` จาก `cloudflare:
 ```bash
 npm install
 npm run dev      # http://localhost:8787
-npm test         # 63 เทสต์: API invariants + upgrade + security + seed gating + XEN backfill + static Phase 2–4
+npm test         # 70 เทสต์: API invariants + upgrade + security + seed gating + XEN backfill + static Phase 2–4 + preview/Phase 5
 ```
 
 บัญชีทดสอบ (seed เฉพาะ localhost, Codespaces/Gitpod หรือเมื่อตั้ง `SEED_DEMO=true` สำหรับฐาน preview — production ไม่ถูก seed): `admin` ใช้รหัสจาก `ADMIN_PASSWORD` (ไม่มีรหัสฝังในโค้ด), `nat / 1234`, `tonkla / 1234`, `mint / 1234`
 
 **Deploy:** อัป GitHub → Cloudflare Dashboard (Workers) — ห้ามรัน `wrangler deploy` จากเครื่องนักเรียน ครูเป็นผู้ deploy
+
+## 6. Phase 5 — Preview / Production checklist
+
+### Preview (ฐานข้อมูลแยกจาก production)
+1. สร้าง D1 ฐานใหม่แยกสำหรับ preview แล้วผูก binding ชื่อ `DB` ให้ Worker เวอร์ชัน preview
+2. ตั้งค่า preview: `SEED_DEMO=true`, `ADMIN_PASSWORD` (≥8 ตัว), `APP_ORIGIN=https://<preview-url>` และ Google secrets ถ้าจะทดสอบ Google login
+3. ครู deploy Worker เวอร์ชัน preview แล้วทดสอบทุกหน้า/สิทธิ์/ภาษา/ธีม/มือถือ:
+   - หน้า public: หน้าแรก, `#/terms`, `#/privacy`, `#/contact`, login/register
+   - ผู้ใช้: dashboard, quests, quest detail (แนบรูปหลักฐาน), skills, community, market, product, wallet, achievements, settings, My World, Nova AI (เดโม)
+   - แอดมิน: ค้นหา/กรอง/แบ่งหน้า, คิวเควส/โพสต์/คอมเมนต์/สินค้า/ผู้ปกครอง, Audit Logs
+   - ภาษาไทย/อังกฤษ, โหมดสว่าง/มืด, ธีม Sapphire/Emerald/Copper, มือถือ 360px
+4. `npm test` ต้องผ่าน 70 tests (รวมเทสต์ preview DB แยก + รีสตาร์ทไม่ล้างข้อมูล)
+
+### Production (หลัง preview ผ่านและได้รับอนุมัติ)
+- ต้องได้รับอนุมัติก่อน deploy production; **ห้ามตั้ง `SEED_DEMO=true` บน production**
+- สำรอง D1 production ก่อน deploy และอย่า reset/เขียนทับข้อมูลเดิม
+- เปลี่ยน `[อีเมลทีม]` ในหน้า `#/contact` เป็นอีเมลจริงก่อน deploy
+- รหัสแอดมินเดิมเปลี่ยนได้ด้วย `node scripts/set-admin-password.mjs` แล้วรัน SQL ใน D1 Console
