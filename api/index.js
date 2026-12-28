@@ -4068,6 +4068,26 @@ app.post("/api/companion", requireAuth, requireGuardianConsent, async (req, res)
   res.json(reply);
 });
 
+function adminPaging(req) {
+  const paginated = req.query.paginated === "1";
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.max(1, Math.min(100, parseInt(req.query.limit, 10) || 20));
+  return { paginated, page, limit, offset: (page - 1) * limit };
+}
+
+function sendAdminList(req, res, items, total) {
+  if (req.query.paginated !== "1") return res.json(items);
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.max(1, Math.min(100, parseInt(req.query.limit, 10) || 20));
+  return res.json({
+    items,
+    total: Number(total) || 0,
+    page,
+    limit,
+    pages: Math.max(1, Math.ceil((Number(total) || 0) / limit)),
+  });
+}
+
 app.get("/api/admin/stats", requireAuth, requireAdmin, async (req, res) => {
   const one = async (sql) => (await env.DB.prepare(sql).first()).c;
   res.json({
@@ -4089,28 +4109,81 @@ app.get("/api/admin/stats", requireAuth, requireAdmin, async (req, res) => {
 });
 
 app.get("/api/admin/attempts", requireAuth, requireAdmin, async (req, res) => {
-  const rows = await env.DB.prepare(
-    `SELECT s.id, s.user_id, s.quest_id, s.evidence, s.evidence_image, s.note, s.submitted_at, s.status,
+  const p = adminPaging(req);
+  const statusMap = { pending: "submitted", submitted: "submitted", approved: "approved", rejected: "rejected", all: "all" };
+  const status = statusMap[String(req.query.status || "pending")] || "submitted";
+  const q = String(req.query.q || "").trim();
+  let where = "WHERE 1=1";
+  const binds = [];
+  if (status !== "all") {
+    where += " AND s.status = ?";
+    binds.push(status);
+  }
+  if (q) {
+    where += " AND (instr(lower(q.title), lower(?)) > 0 OR instr(lower(u.username), lower(?)) > 0 OR instr(lower(u.display_name), lower(?)) > 0 OR instr(lower(s.evidence), lower(?)) > 0)";
+    binds.push(q, q, q, q);
+  }
+  let sql = `SELECT s.id, s.user_id, s.quest_id, s.evidence, s.evidence_image, s.note, s.submitted_at, s.status,
        q.title quest_title, q.exp_reward, q.difficulty, q.verification,
        u.display_name, u.username
      FROM quest_submissions s
      JOIN quests q ON q.id = s.quest_id
-     JOIN users u ON u.id = s.user_id
-     WHERE s.status = 'submitted' ORDER BY s.id`
-  ).all();
-  res.json(rows.results.map((s) => ({ ...s, verification: normalizeVerifyMethod(s.verification) })));
+     JOIN users u ON u.id = s.user_id ${where} ORDER BY s.id`;
+  const dataBinds = [...binds];
+  if (p.paginated) {
+    sql += " LIMIT ? OFFSET ?";
+    dataBinds.push(p.limit, p.offset);
+  }
+  const rows = await env.DB.prepare(sql).bind(...dataBinds).all();
+  let total = rows.results.length;
+  if (p.paginated) {
+    const count = await env.DB.prepare(
+      `SELECT COUNT(*) c FROM quest_submissions s JOIN quests q ON q.id = s.quest_id JOIN users u ON u.id = s.user_id ${where}`
+    ).bind(...binds).first();
+    total = count.c;
+  }
+  sendAdminList(req, res, rows.results.map((s) => ({ ...s, verification: normalizeVerifyMethod(s.verification) })), total);
 });
 
 app.get("/api/admin/users", requireAuth, requireAdmin, async (req, res) => {
-  const rows = await env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.role, u.level, u.exp, u.created_at,
+  const p = adminPaging(req);
+  const q = String(req.query.q || "").trim();
+  const role = ["admin", "user"].includes(req.query.role) ? req.query.role : null;
+  const verified = ["1", "0", "verified", "unverified"].includes(String(req.query.verified || "")) ? String(req.query.verified) : null;
+  let where = "WHERE 1=1";
+  const binds = [];
+  if (q) {
+    where += " AND (instr(lower(u.username), lower(?)) > 0 OR instr(lower(u.display_name), lower(?)) > 0)";
+    binds.push(q, q);
+  }
+  if (role) {
+    where += " AND u.role = ?";
+    binds.push(role);
+  }
+  if (verified === "1" || verified === "verified") {
+    where += " AND i.verification_status = 'verified'";
+  } else if (verified === "0" || verified === "unverified") {
+    where += " AND COALESCE(i.verification_status, 'unverified') != 'verified'";
+  }
+  let sql = `SELECT u.id, u.username, u.display_name, u.role, u.level, u.exp, u.created_at,
        COALESCE(w.balance, 0) xen, i.verification_status
      FROM users u
      LEFT JOIN xen_wallets w ON w.user_id = u.id
-     LEFT JOIN user_identities i ON i.user_id = u.id
-     ORDER BY u.id`
-  ).all();
-  res.json(rows.results.map((u) => ({ ...u, verified: u.verification_status === "verified" })));
+     LEFT JOIN user_identities i ON i.user_id = u.id ${where} ORDER BY u.id`;
+  const dataBinds = [...binds];
+  if (p.paginated) {
+    sql += " LIMIT ? OFFSET ?";
+    dataBinds.push(p.limit, p.offset);
+  }
+  const rows = await env.DB.prepare(sql).bind(...dataBinds).all();
+  let total = rows.results.length;
+  if (p.paginated) {
+    const count = await env.DB.prepare(
+      `SELECT COUNT(*) c FROM users u LEFT JOIN user_identities i ON i.user_id = u.id ${where}`
+    ).bind(...binds).first();
+    total = count.c;
+  }
+  sendAdminList(req, res, rows.results.map((u) => ({ ...u, verified: u.verification_status === "verified" })), total);
 });
 
 app.post("/api/admin/users/:id/grant", requireAuth, requireAdmin, async (req, res) => {
@@ -4148,19 +4221,39 @@ app.post("/api/admin/users/:id/role", requireAuth, requireAdmin, async (req, res
 
 // คิวตรวจสอบโพสต์/คอมเมนต์ของผู้ใช้อายุต่ำกว่า 18
 app.get("/api/admin/posts", requireAuth, requireAdmin, async (req, res) => {
+  const p = adminPaging(req);
   const status = ["pending", "approved", "rejected", "all"].includes(req.query.status) ? req.query.status : "pending";
+  const q = String(req.query.q || "").trim();
+  let where = "WHERE p.deleted = 0";
+  const binds = [];
+  if (status !== "all") { where += " AND p.status = ?"; binds.push(status); }
+  if (q) {
+    where += " AND (instr(lower(p.title), lower(?)) > 0 OR instr(lower(p.content), lower(?)) > 0 OR instr(lower(u.username), lower(?)) > 0 OR instr(lower(u.display_name), lower(?)) > 0)";
+    binds.push(q, q, q, q);
+  }
   let sql = `SELECT p.id, p.user_id, p.title, p.content, p.type, p.category, p.status, p.visibility, p.created_at,
     p.moderation_note, u.display_name, u.username, u.birthdate
-    FROM posts p JOIN users u ON u.id = p.user_id WHERE p.deleted = 0`;
-  const binds = [];
-  if (status !== "all") { sql += " AND p.status = ?"; binds.push(status); }
-  sql += " ORDER BY p.id DESC LIMIT 100";
-  const rows = await env.DB.prepare(sql).bind(...binds).all();
-  res.json(rows.results.map((p) => ({
+    FROM posts p JOIN users u ON u.id = p.user_id ${where} ORDER BY p.id DESC`;
+  const dataBinds = [...binds];
+  if (p.paginated) {
+    sql += " LIMIT ? OFFSET ?";
+    dataBinds.push(p.limit, p.offset);
+  } else {
+    sql += " LIMIT 100";
+  }
+  const rows = await env.DB.prepare(sql).bind(...dataBinds).all();
+  let total = rows.results.length;
+  if (p.paginated) {
+    const count = await env.DB.prepare(
+      `SELECT COUNT(*) c FROM posts p JOIN users u ON u.id = p.user_id ${where}`
+    ).bind(...binds).first();
+    total = count.c;
+  }
+  sendAdminList(req, res, rows.results.map((p) => ({
     id: p.id, user_id: p.user_id, title: p.title, content: p.content, type: p.type, category: p.category,
     status: p.status, visibility: p.visibility, created_at: p.created_at, moderation_note: p.moderation_note,
     display_name: p.display_name, age: ageFrom(p.birthdate),
-  })));
+  })), total);
 });
 
 app.post("/api/admin/posts/:id/moderate", requireAuth, requireAdmin, async (req, res) => {
@@ -4177,19 +4270,39 @@ app.post("/api/admin/posts/:id/moderate", requireAuth, requireAdmin, async (req,
 });
 
 app.get("/api/admin/comments", requireAuth, requireAdmin, async (req, res) => {
+  const p = adminPaging(req);
   const status = ["pending", "approved", "rejected", "all"].includes(req.query.status) ? req.query.status : "pending";
+  const q = String(req.query.q || "").trim();
+  let where = "WHERE c.deleted = 0";
+  const binds = [];
+  if (status !== "all") { where += " AND c.status = ?"; binds.push(status); }
+  if (q) {
+    where += " AND (instr(lower(c.content), lower(?)) > 0 OR instr(lower(p.title), lower(?)) > 0 OR instr(lower(u.username), lower(?)) > 0 OR instr(lower(u.display_name), lower(?)) > 0)";
+    binds.push(q, q, q, q);
+  }
   let sql = `SELECT c.id, c.post_id, c.user_id, c.content, c.parent_id, c.status, c.created_at, c.moderation_note,
     u.display_name, u.username, u.birthdate, p.title AS post_title
-    FROM comments c JOIN users u ON u.id = c.user_id JOIN posts p ON p.id = c.post_id WHERE c.deleted = 0`;
-  const binds = [];
-  if (status !== "all") { sql += " AND c.status = ?"; binds.push(status); }
-  sql += " ORDER BY c.id DESC LIMIT 100";
-  const rows = await env.DB.prepare(sql).bind(...binds).all();
-  res.json(rows.results.map((c) => ({
+    FROM comments c JOIN users u ON u.id = c.user_id JOIN posts p ON p.id = c.post_id ${where} ORDER BY c.id DESC`;
+  const dataBinds = [...binds];
+  if (p.paginated) {
+    sql += " LIMIT ? OFFSET ?";
+    dataBinds.push(p.limit, p.offset);
+  } else {
+    sql += " LIMIT 100";
+  }
+  const rows = await env.DB.prepare(sql).bind(...dataBinds).all();
+  let total = rows.results.length;
+  if (p.paginated) {
+    const count = await env.DB.prepare(
+      `SELECT COUNT(*) c FROM comments c JOIN users u ON u.id = c.user_id JOIN posts p ON p.id = c.post_id ${where}`
+    ).bind(...binds).first();
+    total = count.c;
+  }
+  sendAdminList(req, res, rows.results.map((c) => ({
     id: c.id, post_id: c.post_id, user_id: c.user_id, content: c.content, parent_id: c.parent_id,
     status: c.status, created_at: c.created_at, moderation_note: c.moderation_note,
     display_name: c.display_name, post_title: c.post_title, age: ageFrom(c.birthdate),
-  })));
+  })), total);
 });
 
 app.post("/api/admin/comments/:id/moderate", requireAuth, requireAdmin, async (req, res) => {
@@ -4214,9 +4327,8 @@ app.get("/api/admin/guardian-pending", requireAuth, requireAdmin, async (req, re
       AND CAST((julianday('now') - julianday(birthdate)) / 365.25 AS INTEGER) < 13`;
   const binds = [];
   if (q) {
-    sql += " AND (username LIKE ? OR display_name LIKE ? OR guardian_name LIKE ? OR guardian_email LIKE ?)";
-    const like = `%${q}%`;
-    binds.push(like, like, like, like);
+    sql += " AND (instr(lower(username), lower(?)) > 0 OR instr(lower(display_name), lower(?)) > 0 OR instr(lower(guardian_name), lower(?)) > 0 OR instr(lower(guardian_email), lower(?)) > 0)";
+    binds.push(q, q, q, q);
   }
   sql += " ORDER BY id";
   const rows = await env.DB.prepare(sql).bind(...binds).all();
@@ -4248,13 +4360,34 @@ app.post("/api/admin/users/:id/guardian-consent", requireAuth, requireAdmin, asy
 });
 
 app.get("/api/admin/audit-logs", requireAuth, requireAdmin, async (req, res) => {
-  const limit = Math.max(1, Math.min(200, parseInt(req.query.limit, 10) || 50));
+  const p = adminPaging(req);
+  const q = String(req.query.q || "").trim();
+  const action = String(req.query.action || "").trim();
+  const pageLimit = p.paginated ? p.limit : Math.max(1, Math.min(200, parseInt(req.query.limit, 10) || 50));
+  const offset = p.paginated ? p.offset : 0;
+  let where = "WHERE 1=1";
+  const binds = [];
+  if (q) {
+    where += " AND (instr(lower(a.action), lower(?)) > 0 OR instr(lower(a.target_type), lower(?)) > 0 OR instr(lower(a.target_id), lower(?)) > 0 OR instr(lower(a.metadata_json), lower(?)) > 0 OR instr(lower(u.username), lower(?)) > 0 OR instr(lower(u.display_name), lower(?)) > 0)";
+    binds.push(q, q, q, q, q, q);
+  }
+  if (action && action !== "all") {
+    where += " AND a.action = ?";
+    binds.push(action);
+  }
   const rows = await env.DB.prepare(
     `SELECT a.*, u.display_name actor_name, u.username actor_username
-     FROM audit_logs a LEFT JOIN users u ON u.id = a.actor_id
-     ORDER BY a.id DESC LIMIT ?`
-  ).bind(limit).all();
-  res.json(rows.results.map((a) => ({
+     FROM audit_logs a LEFT JOIN users u ON u.id = a.actor_id ${where}
+     ORDER BY a.id DESC LIMIT ? OFFSET ?`
+  ).bind(...binds, pageLimit, offset).all();
+  let total = rows.results.length;
+  if (p.paginated) {
+    const count = await env.DB.prepare(
+      `SELECT COUNT(*) c FROM audit_logs a LEFT JOIN users u ON u.id = a.actor_id ${where}`
+    ).bind(...binds).first();
+    total = count.c;
+  }
+  sendAdminList(req, res, rows.results.map((a) => ({
     id: a.id,
     actor_id: a.actor_id,
     actor_name: a.actor_name || (a.actor_id ? null : "ระบบ"),
@@ -4264,15 +4397,40 @@ app.get("/api/admin/audit-logs", requireAuth, requireAdmin, async (req, res) => 
     target_id: a.target_id,
     metadata: (() => { try { return JSON.parse(a.metadata_json || "{}"); } catch (e) { return {}; } })(),
     created_at: a.created_at,
-  })));
+  })), total);
 });
 
 app.get("/api/admin/products", requireAuth, requireAdmin, async (req, res) => {
-  const rows = await env.DB.prepare(
-    `SELECT p.*, u.display_name seller_name, (SELECT COUNT(*) FROM purchases x WHERE x.product_id = p.id) sold
-    FROM products p JOIN users u ON u.id = p.seller_id ORDER BY p.id`
-  ).all();
-  res.json(rows.results);
+  const p = adminPaging(req);
+  const statusAllowed = ["pending", "active", "rejected", "removed", "all"];
+  const status = statusAllowed.includes(req.query.status) ? req.query.status : "pending";
+  const q = String(req.query.q || "").trim();
+  let where = "WHERE 1=1";
+  const binds = [];
+  if (status !== "all") {
+    where += " AND p.status = ?";
+    binds.push(status);
+  }
+  if (q) {
+    where += " AND (instr(lower(p.title), lower(?)) > 0 OR instr(lower(u.username), lower(?)) > 0 OR instr(lower(u.display_name), lower(?)) > 0)";
+    binds.push(q, q, q);
+  }
+  let sql = `SELECT p.*, u.display_name seller_name, (SELECT COUNT(*) FROM purchases x WHERE x.product_id = p.id) sold
+    FROM products p JOIN users u ON u.id = p.seller_id ${where} ORDER BY p.id`;
+  const dataBinds = [...binds];
+  if (p.paginated) {
+    sql += " LIMIT ? OFFSET ?";
+    dataBinds.push(p.limit, p.offset);
+  }
+  const rows = await env.DB.prepare(sql).bind(...dataBinds).all();
+  let total = rows.results.length;
+  if (p.paginated) {
+    const count = await env.DB.prepare(
+      `SELECT COUNT(*) c FROM products p JOIN users u ON u.id = p.seller_id ${where}`
+    ).bind(...binds).first();
+    total = count.c;
+  }
+  sendAdminList(req, res, rows.results, total);
 });
 
 app.post("/api/admin/products/:id/moderate", requireAuth, requireAdmin, async (req, res) => {

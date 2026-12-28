@@ -3080,7 +3080,7 @@ ROUTES.world = async (el) => {
   });
 };
 
-const cs = { section: "feed", feed: "foryou", type: "", forum: "all", page: 1, posts: [], more: false, editing: null, openComments: null, draft: null, groupDomain: null, openGroup: null };
+const cs = { section: "feed", feed: "foryou", type: "", forum: "all", page: 1, posts: [], more: false, editing: null, openComments: null, draft: null, groupDomain: null, openGroup: null, createOpen: false };
 
 function freshDraft() {
   return { type: "general", title: "", content: "", category: "life", tags: "", media_url: "", poll_options: "", visibility: "public" };
@@ -3291,7 +3291,11 @@ async function renderFeedMain() {
   const mainEl = document.getElementById("cMain");
   if (!mainEl) return;
   const d = cs.draft || (cs.draft = freshDraft());
-  mainEl.innerHTML = createPanelHtml(d) + feedBarHtml() + '<div class="item-rows" id="feedRows">' + skeletonHtml(3) + "</div>";
+  const createHtml = cs.createOpen || cs.editing
+    ? createPanelHtml(d)
+    : '<div class="panel create-toggle"><div><b>แชร์เรื่องราวกับชุมชน</b><div class="hint">เขียนโพสต์ ถามคำถาม หรือแชร์ผลงานของคุณ</div></div>' +
+      '<button class="btn btn-primary" type="button" data-cact="opencreate">+ สร้างโพสต์</button></div>';
+  mainEl.innerHTML = createHtml + feedBarHtml() + '<div class="item-rows" id="feedRows">' + skeletonHtml(3) + "</div>";
   const typeSel = mainEl.querySelector("#feedType");
   if (typeSel) typeSel.addEventListener("change", () => { cs.type = typeSel.value; fetchFeed(false); });
   await fetchFeed(false);
@@ -3621,6 +3625,7 @@ async function submitCreatePost() {
   }
   cs.editing = null;
   cs.draft = freshDraft();
+  cs.createOpen = false;
   await renderFeedMain();
 }
 
@@ -3640,6 +3645,13 @@ async function communityClickHandler(e) {
       collectDraft();
       cs.feed = btn.dataset.feed;
       await renderFeedMain();
+    } else if (act === "opencreate") {
+      cs.editing = null;
+      cs.createOpen = true;
+      cs.draft = freshDraft();
+      await renderFeedMain();
+      const contentInput = document.getElementById("cpContent");
+      if (contentInput) contentInput.focus();
     } else if (act === "typeselect") {
       collectDraft();
       cs.draft.type = btn.dataset.type;
@@ -3649,9 +3661,9 @@ async function communityClickHandler(e) {
       await submitCreatePost();
     } else if (act === "canceledit") {
       cs.editing = null;
+      cs.createOpen = false;
       cs.draft = freshDraft();
-      const panel = document.getElementById("createPanel");
-      if (panel) panel.outerHTML = createPanelHtml(cs.draft);
+      await renderFeedMain();
     } else if (act === "more") {
       cs.page += 1;
       await fetchFeed(true);
@@ -3740,6 +3752,7 @@ async function communityClickHandler(e) {
       const p = cs.posts.find((x) => x.id === Number(btn.dataset.post));
       if (!p) return;
       cs.editing = p.id;
+      cs.createOpen = true;
       cs.draft = {
         type: p.type, title: p.title, content: p.content, category: p.category,
         tags: p.tags.join(", "), media_url: p.media_url,
@@ -4505,6 +4518,50 @@ ROUTES.settings = async (el) => {
 };
 
 let adminTab = "attempts";
+const adminState = { q: "", status: "", page: 1, limit: 8 };
+
+function adminEnvelope(res) {
+  if (Array.isArray(res)) return { items: res, total: res.length, page: 1, pages: 1 };
+  return {
+    items: Array.isArray(res && res.items) ? res.items : [],
+    total: Number(res && res.total) || 0,
+    page: Number(res && res.page) || 1,
+    pages: Number(res && res.pages) || 1,
+  };
+}
+
+function adminToolbarHtml(placeholder, selectHtml) {
+  return '<form class="admin-search" id="adminFilterForm" role="search">' +
+    '<input type="search" id="adminQ" placeholder="' + esc(placeholder) + '" value="' + esc(adminState.q) + '" aria-label="ค้นหา">' +
+    (selectHtml || "") +
+    '<button class="btn btn-primary btn-sm" type="submit">ค้นหา</button>' +
+    ((adminState.q || adminState.status) ? '<button class="btn btn-ghost btn-sm" type="button" id="adminClear">ล้างตัวกรอง</button>' : "") +
+    "</form>";
+}
+
+function adminSelectHtml(options, selected) {
+  return '<select id="adminStatus" aria-label="ตัวกรอง">' +
+    options.map((o) => '<option value="' + esc(o[0]) + '"' + (selected === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>").join("") +
+    "</select>";
+}
+
+function adminPagerHtml(env) {
+  return '<div class="admin-pager"><span class="hint">ทั้งหมด ' + fmtN(env.total) + " รายการ · หน้า " + env.page + "/" + env.pages + "</span>" +
+    '<div class="inline-actions">' +
+    '<button type="button" class="btn btn-ghost btn-sm" data-admin-page="' + (env.page - 1) + '"' + (env.page <= 1 ? " disabled" : "") + ">← ก่อนหน้า</button>" +
+    '<button type="button" class="btn btn-ghost btn-sm" data-admin-page="' + (env.page + 1) + '"' + (env.page >= env.pages ? " disabled" : "") + ">ถัดไป →</button>" +
+    "</div></div>";
+}
+
+function auditMetaHtml(meta) {
+  if (!meta || typeof meta !== "object") return '<span class="muted">-</span>';
+  const entries = Object.entries(meta);
+  if (!entries.length) return '<span class="muted">-</span>';
+  return '<div class="meta-list">' + entries.map(([k, v]) => {
+    const val = v && typeof v === "object" ? JSON.stringify(v) : String(v ?? "");
+    return '<span class="meta-chip"><b>' + esc(k) + "</b> " + esc(val) + "</span>";
+  }).join("") + "</div>";
+}
 
 ROUTES.admin = async (el) => {
   document.title = "ห้องแอดมิน — Amanah up";
@@ -4513,12 +4570,27 @@ ROUTES.admin = async (el) => {
     ["attempts", "รอตรวจเควส"], ["posts", "คิวโพสต์"], ["comments", "คิวคอมเมนต์"],
     ["products", "คิวสินค้า"], ["guardian", "ผู้ปกครอง"], ["users", "ผู้ใช้"], ["audit", "Audit Logs"],
   ];
+  const listParams = () => {
+    const params = new URLSearchParams({
+      paginated: "1",
+      page: String(adminState.page),
+      limit: String(adminState.limit),
+    });
+    if (adminState.q) params.set("q", adminState.q);
+    return params;
+  };
   let body = "";
   if (adminTab === "attempts") {
-    const list = await api("/admin/attempts");
-    body = '<div class="item-rows">' +
-      (list.length
-        ? list.map((a) =>
+    const statusVal = adminState.status || "pending";
+    const params = listParams();
+    params.set("status", statusVal);
+    const env = adminEnvelope(await api("/admin/attempts?" + params.toString()));
+    body = adminToolbarHtml("ค้นหาชื่อผู้ใช้/ชื่อเควส/หลักฐาน", adminSelectHtml([
+      ["pending", "รอตรวจ"], ["approved", "อนุมัติแล้ว"], ["rejected", "ปฏิเสธแล้ว"], ["all", "ทั้งหมด"],
+    ], statusVal)) +
+      '<div class="item-rows">' +
+      (env.items.length
+        ? env.items.map((a) =>
           '<div class="post-card"><div class="post-head">' + avatarHtml(a.display_name) +
           "<div><b>" + esc(a.display_name) + '</b> <small class="muted">@' + esc(a.username) + "</small><br>" +
           "<small>" + esc(a.quest_title) + " (+" + a.exp_reward + " EXP · " + DIFF_LABEL[a.difficulty] + " · " + verifyLabel(a.verification) + ") · " + fmtDT(a.submitted_at) + "</small></div></div>" +
@@ -4528,49 +4600,78 @@ ROUTES.admin = async (el) => {
           '<button class="btn btn-primary btn-sm" data-a="' + a.id + '">อนุมัติ</button>' +
           '<button class="btn btn-ghost btn-sm" data-r="' + a.id + '">ปฏิเสธ</button></div></div>'
         ).join("")
-        : '<div class="empty">ไม่มีรายการรอตรวจ</div>') + "</div>";
+        : '<div class="empty">ไม่มีรายการในคิวนี้</div>') + "</div>" + adminPagerHtml(env);
   } else if (adminTab === "posts") {
-    const list = await api("/admin/posts?status=pending");
-    body = '<div class="item-rows">' +
-      (list.length ? list.map((p) =>
+    const statusVal = adminState.status || "pending";
+    const params = listParams();
+    params.set("status", statusVal);
+    const env = adminEnvelope(await api("/admin/posts?" + params.toString()));
+    body = adminToolbarHtml("ค้นหาหัวข้อ/เนื้อหา/ผู้ใช้", adminSelectHtml([
+      ["pending", "รอตรวจ"], ["approved", "อนุมัติแล้ว"], ["rejected", "ปฏิเสธแล้ว"], ["all", "ทั้งหมด"],
+    ], statusVal)) +
+      '<div class="item-rows">' +
+      (env.items.length ? env.items.map((p) =>
         '<div class="post-card"><div class="post-head">' + avatarHtml(p.display_name) +
         '<div><b>' + esc(p.display_name) + '</b> <small class="muted">@' + esc(p.username) + " · อายุ " + (p.age ?? "-") + " ปี · " + fmtDT(p.created_at) + "</small><br>" +
         '<small>' + (POST_TYPE_LABEL[p.type] || p.type) + " · " + (CATEGORY_LABEL[p.category] || p.category) + "</small></div></div>" +
         (p.title ? '<h4 class="post-title">' + esc(p.title) + "</h4>" : "") +
         '<div class="evidence-box">' + esc(p.content) + "</div>" +
+        (p.moderation_note ? '<div class="hint" style="margin-top:6px">โน้ตผู้ตรวจ: ' + esc(p.moderation_note) + "</div>" : "") +
         '<div class="inline-actions" style="margin-top:12px">' +
-        '<button class="btn btn-primary btn-sm" data-post-ok="' + p.id + '">อนุมัติ</button>' +
-        '<button class="btn btn-ghost btn-sm" data-post-no="' + p.id + '">ปฏิเสธ</button></div></div>'
-      ).join("") : '<div class="empty">ไม่มีโพสต์รออนุมัติ</div>') + "</div>";
+        (p.status === "pending"
+          ? '<button class="btn btn-primary btn-sm" data-post-ok="' + p.id + '">อนุมัติ</button><button class="btn btn-ghost btn-sm" data-post-no="' + p.id + '">ปฏิเสธ</button>'
+          : '<span class="badge ' + (p.status === "approved" ? "s-approved" : "s-rejected") + '">' + (p.status === "approved" ? "อนุมัติแล้ว" : "ปฏิเสธแล้ว") + "</span>") +
+        "</div></div>"
+      ).join("") : '<div class="empty">ไม่มีโพสต์ในคิวนี้</div>') + "</div>" + adminPagerHtml(env);
   } else if (adminTab === "comments") {
-    const list = await api("/admin/comments?status=pending");
-    body = '<div class="item-rows">' +
-      (list.length ? list.map((c) =>
+    const statusVal = adminState.status || "pending";
+    const params = listParams();
+    params.set("status", statusVal);
+    const env = adminEnvelope(await api("/admin/comments?" + params.toString()));
+    body = adminToolbarHtml("ค้นหาคอมเมนต์/โพสต์/ผู้ใช้", adminSelectHtml([
+      ["pending", "รอตรวจ"], ["approved", "อนุมัติแล้ว"], ["rejected", "ปฏิเสธแล้ว"], ["all", "ทั้งหมด"],
+    ], statusVal)) +
+      '<div class="item-rows">' +
+      (env.items.length ? env.items.map((c) =>
         '<div class="post-card"><div class="post-head">' + avatarHtml(c.display_name) +
         '<div><b>' + esc(c.display_name) + '</b> <small class="muted">@' + esc(c.username) + " · อายุ " + (c.age ?? "-") + " ปี · " + fmtDT(c.created_at) + "</small><br>" +
         '<small>บนโพสต์: ' + esc(c.post_title || "-") + "</small></div></div>" +
         '<div class="evidence-box">' + esc(c.content) + "</div>" +
+        (c.moderation_note ? '<div class="hint" style="margin-top:6px">โน้ตผู้ตรวจ: ' + esc(c.moderation_note) + "</div>" : "") +
         '<div class="inline-actions" style="margin-top:12px">' +
-        '<button class="btn btn-primary btn-sm" data-comment-ok="' + c.id + '">อนุมัติ</button>' +
-        '<button class="btn btn-ghost btn-sm" data-comment-no="' + c.id + '">ปฏิเสธ</button></div></div>'
-      ).join("") : '<div class="empty">ไม่มีคอมเมนต์รออนุมัติ</div>') + "</div>";
+        (c.status === "pending"
+          ? '<button class="btn btn-primary btn-sm" data-comment-ok="' + c.id + '">อนุมัติ</button><button class="btn btn-ghost btn-sm" data-comment-no="' + c.id + '">ปฏิเสธ</button>'
+          : '<span class="badge ' + (c.status === "approved" ? "s-approved" : "s-rejected") + '">' + (c.status === "approved" ? "อนุมัติแล้ว" : "ปฏิเสธแล้ว") + "</span>") +
+        "</div></div>"
+      ).join("") : '<div class="empty">ไม่มีคอมเมนต์ในคิวนี้</div>') + "</div>" + adminPagerHtml(env);
   } else if (adminTab === "products") {
-    const products = await api("/admin/products");
-    body = '<div class="table-wrap"><table class="table"><tr><th>สินค้า</th><th>ผู้ขาย</th><th>ราคา</th><th>สถานะ</th><th>จัดการ</th></tr>' +
-      products.map((p) =>
-        "<tr><td><b>" + esc(p.title) + "</b><br><small class='muted'>" + PRODUCT_TYPE_LABEL[p.type] + "</small></td>" +
-        "<td>" + esc(p.seller_name) + "</td><td>◈ " + fmtN(p.price) + "</td>" +
-        "<td>" + (p.status === "active" ? '<span class="badge s-approved">ขายอยู่</span>' :
-          p.status === "pending" ? '<span class="badge s-submitted">รออนุมัติ</span>' :
-          p.status === "rejected" ? '<span class="badge s-rejected">ปฏิเสธ</span>' : '<span class="badge s-rejected">ถูกถอด</span>') + "</td>" +
-        '<td><div class="inline-actions">' +
-        (p.status === "pending" ? '<button class="btn btn-primary btn-sm" data-prod-ok="' + p.id + '">อนุมัติ</button><button class="btn btn-ghost btn-sm" data-prod-no="' + p.id + '">ปฏิเสธ</button>' : "") +
-        (p.status === "active" ? '<button class="btn btn-ghost btn-sm" data-remove="' + p.id + '">ถอดออก</button>' : "") +
-        "</div></td></tr>"
-      ).join("") + "</table></div>";
+    const statusVal = adminState.status || "pending";
+    const params = listParams();
+    params.set("status", statusVal);
+    const env = adminEnvelope(await api("/admin/products?" + params.toString()));
+    body = adminToolbarHtml("ค้นหาชื่อสินค้า/ผู้ขาย", adminSelectHtml([
+      ["pending", "รออนุมัติ"], ["active", "ขายอยู่"], ["rejected", "ปฏิเสธแล้ว"], ["removed", "ถูกถอด"], ["all", "ทั้งหมด"],
+    ], statusVal)) +
+      (env.items.length
+        ? '<div class="table-wrap"><table class="table"><tr><th>สินค้า</th><th>ผู้ขาย</th><th>ราคา</th><th>สถานะ</th><th>จัดการ</th></tr>' +
+          env.items.map((p) =>
+            "<tr><td><b>" + esc(p.title) + "</b><br><small class='muted'>" + PRODUCT_TYPE_LABEL[p.type] + "</small></td>" +
+            "<td>" + esc(p.seller_name) + "</td><td>◈ " + fmtN(p.price) + "</td>" +
+            "<td>" + (p.status === "active" ? '<span class="badge s-approved">ขายอยู่</span>' :
+              p.status === "pending" ? '<span class="badge s-submitted">รออนุมัติ</span>' :
+              p.status === "rejected" ? '<span class="badge s-rejected">ปฏิเสธ</span>' : '<span class="badge s-rejected">ถูกถอด</span>') + "</td>" +
+            '<td><div class="inline-actions">' +
+            (p.status === "pending" ? '<button class="btn btn-primary btn-sm" data-prod-ok="' + p.id + '">อนุมัติ</button><button class="btn btn-ghost btn-sm" data-prod-no="' + p.id + '">ปฏิเสธ</button>' : "") +
+            (p.status === "active" ? '<button class="btn btn-ghost btn-sm" data-remove="' + p.id + '">ถอดออก</button>' : "") +
+            "</div></td></tr>"
+          ).join("") + "</table></div>"
+        : '<div class="empty">ไม่มีสินค้าในคิวนี้</div>') + adminPagerHtml(env);
   } else if (adminTab === "guardian") {
-    const list = await api("/admin/guardian-pending");
+    const params = new URLSearchParams();
+    if (adminState.q) params.set("q", adminState.q);
+    const list = await api("/admin/guardian-pending" + (params.toString() ? "?" + params.toString() : ""));
     body = '<p class="hint" style="margin-bottom:12px">ตรวจสอบความยินยอมของผู้ปกครองสำหรับบัญชีอายุต่ำกว่า 13 ปี — ระบบเก็บเฉพาะชื่อและอีเมลผู้ปกครอง อนุมัติแล้วผู้ใช้จึงจะโพสต์ คอมเมนต์ ซื้อขาย และแชทได้</p>' +
+      adminToolbarHtml("ค้นหาชื่อผู้ใช้/ผู้ปกครอง/อีเมล", "") +
       '<div class="item-rows">' +
       (list.length ? list.map((u) =>
         '<div class="item-row"><div class="item-main"><div class="item-title">' + esc(u.display_name) + ' <small class="muted">@' + esc(u.username) + "</small></div>" +
@@ -4580,9 +4681,15 @@ ROUTES.admin = async (el) => {
         '<button class="btn btn-ghost btn-sm" data-guardian-no="' + u.id + '">ปฏิเสธ</button></div></div>'
       ).join("") : '<div class="empty">ไม่มีบัญชีที่รอการยืนยันผู้ปกครอง</div>') + "</div>";
   } else if (adminTab === "users") {
-    const users = await api("/admin/users");
-    body = '<div class="table-wrap"><table class="table"><tr><th>ผู้ใช้</th><th>สถานะ</th><th>LV</th><th>EXP</th><th>' + CURRENCY + '</th><th>ยืนยันตัวตน</th><th>มอบ ' + CURRENCY + "</th><th>สิทธิ์</th></tr>" +
-      users.map((u) =>
+    const roleVal = adminState.status || "all";
+    const params = listParams();
+    if (roleVal !== "all") params.set("role", roleVal);
+    const env = adminEnvelope(await api("/admin/users?" + params.toString()));
+    body = adminToolbarHtml("ค้นหาชื่อผู้ใช้/ชื่อที่แสดง", adminSelectHtml([
+      ["all", "ทุกสิทธิ์"], ["admin", "แอดมิน"], ["user", "ผู้ใช้"],
+    ], roleVal)) +
+      '<div class="table-wrap"><table class="table"><tr><th>ผู้ใช้</th><th>สถานะ</th><th>LV</th><th>EXP</th><th>' + CURRENCY + '</th><th>ยืนยันตัวตน</th><th>มอบ ' + CURRENCY + "</th><th>สิทธิ์</th></tr>" +
+      env.items.map((u) =>
         "<tr><td><b>" + esc(u.display_name) + "</b> <small class='muted'>@" + esc(u.username) + "</small><br><small class='muted'>เข้าร่วม " + fmtDT(u.created_at) + "</small></td>" +
         "<td>" + (u.role === "admin" ? '<span class="badge b-ai">แอดมิน</span>' : '<span class="badge b-self">ผู้ใช้</span>') + "</td>" +
         "<td>" + u.level + "</td><td>" + fmtN(u.exp) + "</td><td>◈ " + fmtN(u.xen) + "</td>" +
@@ -4591,41 +4698,109 @@ ROUTES.admin = async (el) => {
         '<button class="btn btn-primary btn-sm" data-grant="' + u.id + '">มอบ</button></div></td>' +
         '<td><button class="btn btn-ghost btn-sm" data-role="' + u.id + '" data-val="' + (u.role === "admin" ? "user" : "admin") + '"' + (u.id === me.user.id ? " disabled" : "") + ">" +
         (u.role === "admin" ? "ปลดสิทธิ์แอดมิน" : "ตั้งเป็นแอดมิน") + "</button></td></tr>"
-      ).join("") + "</table></div>";
+      ).join("") + "</table></div>" + adminPagerHtml(env);
   } else {
-    const logs = await api("/admin/audit-logs?limit=100");
-    body = '<p class="hint" style="margin-bottom:12px">ทุกการอนุมัติเควส โพสต์ คอมเมนต์ สินค้า การยินยอมผู้ปกครอง การมอบ/โอน ' + CURRENCY + " การเปลี่ยนสิทธิ์ และการยืนยันตัวตน ถูกบันทึกไว้ที่นี่ (append-only)</p>" +
+    const actionVal = adminState.status || "all";
+    const params = listParams();
+    if (actionVal !== "all") params.set("action", actionVal);
+    const env = adminEnvelope(await api("/admin/audit-logs?" + params.toString()));
+    body = adminToolbarHtml("ค้นหาการกระทำ/ผู้กระทำ/รายละเอียด", adminSelectHtml([
+      ["all", "ทุกการกระทำ"], ["quest.approved", "quest.approved"], ["quest.rejected", "quest.rejected"],
+      ["xen.admin_grant", "xen.admin_grant"], ["xen.marketplace_purchase", "xen.marketplace_purchase"],
+      ["admin.role_changed", "admin.role_changed"], ["guardian.consented", "guardian.consented"],
+      ["guardian.rejected", "guardian.rejected"], ["post.approved", "post.approved"], ["post.rejected", "post.rejected"],
+      ["product.approved", "product.approved"], ["product.rejected", "product.rejected"], ["identity.verified", "identity.verified"],
+    ], actionVal)) +
+      '<p class="hint" style="margin-bottom:12px">ทุกการอนุมัติเควส โพสต์ คอมเมนต์ สินค้า การยินยอมผู้ปกครอง การมอบ/โอน ' + CURRENCY + " การเปลี่ยนสิทธิ์ และการยืนยันตัวตน ถูกบันทึกไว้ที่นี่ (append-only)</p>" +
       '<div class="table-wrap"><table class="table"><tr><th>เวลา</th><th>ผู้กระทำ</th><th>การกระทำ</th><th>เป้าหมาย</th><th>รายละเอียด</th></tr>' +
-      (logs.length
-        ? logs.map((l) =>
+      (env.items.length
+        ? env.items.map((l) =>
           "<tr><td class='small'>" + fmtDT(l.created_at) + "</td>" +
           "<td><b>" + esc(l.actor_name || "ระบบ") + "</b>" + (l.actor_username ? " <small class='muted'>@" + esc(l.actor_username) + "</small>" : "") + "</td>" +
           "<td><span class='badge b-dom'>" + esc(l.action) + "</span></td>" +
           "<td class='small'>" + esc(l.target_type) + " #" + esc(l.target_id) + "</td>" +
-          "<td class='small muted'>" + esc(JSON.stringify(l.metadata)) + "</td></tr>"
+          "<td class='small muted'>" + auditMetaHtml(l.metadata) + "</td></tr>"
         ).join("")
         : "<tr><td colspan='5'>ยังไม่มีบันทึก</td></tr>") +
-      "</table></div>";
+      "</table></div>" + adminPagerHtml(env);
   }
-  const statCards = [
-    ["ผู้ใช้", stats.users], ["เควส", stats.quests], ["รอตรวจเควส", stats.attempts_pending],
-    ["เควสผ่านแล้ว", stats.attempts_approved], ["สินค้า", stats.products], ["การซื้อขาย", stats.purchases],
-    ["โพสต์", stats.posts], ["รอตรวจโพสต์", stats.posts_pending], ["รอตรวจคอมเมนต์", stats.comments_pending],
-    ["รออนุมัติสินค้า", stats.products_pending], ["รอผู้ปกครอง", stats.guardian_pending],
+  const quickCards = [
+    ["รอตรวจเควส", stats.attempts_pending, "attempts"],
+    ["รอตรวจโพสต์/คอมเมนต์", stats.posts_pending + stats.comments_pending, "posts"],
+    ["รออนุมัติสินค้า", stats.products_pending, "products"],
+    ["รอผู้ปกครอง", stats.guardian_pending, "guardian"],
+  ];
+  const otherStats = [
+    ["ผู้ใช้", fmtN(stats.users)], ["เควสทั้งหมด", fmtN(stats.quests)], ["เควสผ่านแล้ว", fmtN(stats.attempts_approved)],
+    ["สินค้าที่ขายอยู่", fmtN(stats.products)], ["การซื้อขาย", fmtN(stats.purchases)], ["โพสต์", fmtN(stats.posts)],
     ["XEN รวมในระบบ", "◈ " + fmtN(stats.xen_total)], ["Audit Logs", fmtN(stats.audit_logs)],
   ];
   el.innerHTML =
     '<div class="page-head"><div><h1 class="page-title">ห้องแอดมิน</h1>' +
     '<p class="page-sub">ภาพรวมระบบ การตรวจสอบเนื้อหา และการมอบ ' + CURRENCY + " (ทุกการกระทำถูกบันทึกใน audit log)</p></div></div>" +
-    '<div class="grid-4" style="margin-bottom:18px">' +
-    statCards.map((s) => '<div class="stat-mini"><span>' + s[0] + "</span><b>" + s[1] + "</b></div>").join("") + "</div>" +
+    '<div class="grid-4 admin-quick" style="margin-bottom:18px">' +
+    quickCards.map((c) => '<button type="button" class="stat-mini admin-quick-card' + (c[1] > 0 ? " has-pending" : "") + '" data-jump-tab="' + c[2] + '"><span>' + c[0] + "</span><b>" + fmtN(c[1]) + "</b></button>").join("") + "</div>" +
     '<div class="tab-bar">' + tabs.map((t) =>
       '<button class="tab' + (adminTab === t[0] ? " active" : "") + '" data-tab="' + t[0] + '">' + t[1] + "</button>"
     ).join("") + "</div>" +
-    '<div class="panel">' + body + "</div>";
+    '<div class="panel">' + body + "</div>" +
+    '<details class="panel admin-more-stats"><summary>สถิติรวมระบบ</summary><div class="grid-4" style="margin-top:14px">' +
+    otherStats.map((s) => '<div class="stat-mini"><span>' + s[0] + "</span><b>" + s[1] + "</b></div>").join("") + "</div></details>";
   el.querySelectorAll("[data-tab]").forEach((tab) => {
-    tab.addEventListener("click", () => { adminTab = tab.dataset.tab; ROUTES.admin(el); });
+    tab.addEventListener("click", () => {
+      adminTab = tab.dataset.tab;
+      adminState.q = "";
+      adminState.status = "";
+      adminState.page = 1;
+      ROUTES.admin(el);
+    });
   });
+  el.querySelectorAll("[data-jump-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      adminTab = btn.dataset.jumpTab;
+      adminState.q = "";
+      adminState.status = "";
+      adminState.page = 1;
+      ROUTES.admin(el);
+    });
+  });
+  el.querySelectorAll("[data-admin-page]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = Number(btn.dataset.adminPage);
+      if (!next || next < 1 || btn.disabled) return;
+      adminState.page = next;
+      ROUTES.admin(el);
+    });
+  });
+  const filterForm = el.querySelector("#adminFilterForm");
+  if (filterForm) {
+    filterForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const qInput = el.querySelector("#adminQ");
+      adminState.q = qInput ? qInput.value.trim() : "";
+      const sel = el.querySelector("#adminStatus");
+      if (sel) adminState.status = sel.value;
+      adminState.page = 1;
+      ROUTES.admin(el);
+    });
+  }
+  const statusSelect = el.querySelector("#adminStatus");
+  if (statusSelect) {
+    statusSelect.addEventListener("change", () => {
+      adminState.status = statusSelect.value;
+      adminState.page = 1;
+      ROUTES.admin(el);
+    });
+  }
+  const clearBtn = el.querySelector("#adminClear");
+  if (clearBtn) {
+    clearBtn.addEventListener("click", () => {
+      adminState.q = "";
+      adminState.status = "";
+      adminState.page = 1;
+      ROUTES.admin(el);
+    });
+  }
   const act = async (fn, msg) => {
     try { await fn(); toast(msg); ROUTES.admin(el); } catch (err) { toast(err.message, true); }
   };

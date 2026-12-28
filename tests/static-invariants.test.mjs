@@ -191,3 +191,35 @@ test("Phase 2: landing UX, accessibility, demo labels and text honesty", () => {
   assert.ok(/function replaceThaiPhrase/.test(js) && !/out\.split\(k\)\.join/.test(js), "i18n must not replace Thai substrings mid-word");
   assert.ok(/countMonthlyQualifiedQuests/.test(api) && /reviewer\.role = 'admin'/.test(api), "monthly XEN must count only admin-approved manual_review quests");
 });
+
+test("Phase 3: legal pages, guardian details, evidence upload, admin tables and OG image", () => {
+  const html = readFileSync(path.join(ROOT, "webpage/index.html"), "utf8");
+  const js = readFileSync(path.join(ROOT, "webpage/script.js"), "utf8");
+  const api = readFileSync(path.join(ROOT, "api/index.js"), "utf8");
+  const css = readFileSync(path.join(ROOT, "webpage/style.css"), "utf8");
+
+  for (const route of ["terms", "privacy", "contact"]) {
+    assert.ok(new RegExp('ROUTES\\.' + route + '\\s*=').test(js), "missing legal route " + route);
+    assert.ok(html.includes('href="#/' + route + '"'), "footer must link to " + route);
+  }
+  assert.ok(js.includes("[อีเมลทีม]"), "contact page must show team email placeholder");
+  assert.ok(/guardian_name TEXT/.test(api) && /guardian_email TEXT/.test(api) && /guardian_status TEXT/.test(api), "guardian columns missing");
+  assert.ok(api.includes('/api/me/guardian'), "missing guardian update endpoint");
+  assert.ok(js.includes('id="guardianFields"') && js.includes('id="guardianForm"'), "guardian forms missing");
+  assert.ok(/data-guardian-no/.test(js) && /guardian\.rejected/.test(api), "guardian reject action missing");
+  assert.ok(/rawNote\.length < 3/.test(api) && /function reasonDialog/.test(js), "rejection reason must be required in API and UI");
+  assert.ok(/evidence_image TEXT/.test(api) && /1000000/.test(api) && /evidence_image = ''/.test(api), "evidence image limits and cleanup missing");
+  assert.ok(/function resizeEvidenceImage/.test(js) && /function evidenceImgHtml/.test(js), "frontend evidence resize missing");
+  assert.ok(/function adminPaging/.test(api) && /function sendAdminList/.test(api), "admin pagination helpers missing");
+  assert.ok(/function adminToolbarHtml/.test(js) && /function adminPagerHtml/.test(js) && /function auditMetaHtml/.test(js), "admin controls missing");
+  assert.ok(!/JSON\.stringify\(l\.metadata\)/.test(js), "audit logs must not show raw JSON");
+  assert.ok(/adminState\.page/.test(js) && /data-admin-page/.test(js), "admin pagination UI missing");
+  assert.ok(/statusAllowed.*pending/.test(api), "admin product queue must default to pending");
+  assert.ok(/data-jump-tab/.test(js) && /admin-more-stats/.test(css), "admin queue stats layout missing");
+  assert.ok(/createOpen:\s*false/.test(js) && /cs\.createOpen = false/.test(js), "post form must collapse after publishing");
+  assert.ok(/property="og:image"/.test(html) && /property="og:image:width" content="1200"/.test(html) && /property="og:image:height" content="630"/.test(html), "OG meta missing");
+  const png = readFileSync(path.join(ROOT, "webpage/og-image.png"));
+  assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], "og-image.png must be PNG");
+  assert.equal(png.readUInt32BE(16), 1200, "OG width must be 1200");
+  assert.equal(png.readUInt32BE(20), 630, "OG height must be 630");
+});

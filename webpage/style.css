@@ -7946,6 +7946,30 @@ body[data-mode="light"] .title-chip {
 .evidence-img { display: block; max-width: min(220px, 100%); max-height: 180px; border-radius: 12px; border: 1px solid var(--line); object-fit: contain; background: #fff; }
 .evidence-preview .evidence-img { max-width: 140px; max-height: 110px; }
 
+/* ---------- Phase 3: admin toolbar, pagination, audit metadata, post form ---------- */
+.admin-quick-card {
+  display: block; width: 100%; text-align: left; font-family: inherit; color: inherit;
+  appearance: none; cursor: pointer;
+}
+.admin-quick-card.has-pending b { color: var(--accent-strong); }
+.admin-quick-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.admin-search { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.admin-search input[type="search"], .admin-search select {
+  min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--surface-2);
+  border: 1px solid var(--line); color: var(--text); font-family: var(--font); font-size: 0.86rem;
+}
+.admin-search input[type="search"] { flex: 1 1 220px; }
+.admin-pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.meta-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.meta-chip {
+  display: inline-flex; flex-wrap: wrap; gap: 5px; padding: 4px 8px; border-radius: 9px;
+  background: var(--surface-2); border: 1px solid var(--line); font-size: 0.72rem; color: var(--muted);
+  max-width: 360px; overflow-wrap: anywhere;
+}
+.meta-chip b { color: var(--text); font-weight: 600; }
+.admin-more-stats summary { cursor: pointer; font-weight: 600; color: var(--text); min-height: 44px; display: flex; align-items: center; }
+.create-toggle { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+
 /* ---------- Phase 1: confirm dialog ---------- */
 .confirm-overlay {
   position: fixed;

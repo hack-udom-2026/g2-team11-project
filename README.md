@@ -87,7 +87,7 @@ Worker รัน Express ผ่าน `httpServerHandler` จาก `cloudflare:
 ```bash
 npm install
 npm run dev      # http://localhost:8787
-npm test         # 58 เทสต์: API invariants + upgrade + security + seed gating + XEN backfill
+npm test         # 62 เทสต์: API invariants + upgrade + security + seed gating + XEN backfill
 ```
 
 บัญชีทดสอบ (seed เฉพาะ localhost, Codespaces/Gitpod หรือเมื่อตั้ง `SEED_DEMO=true` สำหรับฐาน preview — production ไม่ถูก seed): `admin` ใช้รหัสจาก `ADMIN_PASSWORD` (ไม่มีรหัสฝังในโค้ด), `nat / 1234`, `tonkla / 1234`, `mint / 1234`

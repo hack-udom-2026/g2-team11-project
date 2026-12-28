@@ -259,4 +259,38 @@ test("upgrade — age zones / moderation / privacy / admin", async (t) => {
     const adminCount = await api("/admin/stats", { cookie: adminCookie });
     assert.ok(adminCount.data.users >= 4);
   });
+
+  await t.test("ตารางแอดมิน: ค้นหา/กรอง/แบ่งหน้า และคิวสินค้าแยกสถานะ", async () => {
+    const p1 = await api("/admin/users?paginated=1&limit=2&page=1", { cookie: adminCookie });
+    assert.equal(p1.status, 200);
+    assert.ok(Array.isArray(p1.data.items) && p1.data.items.length === 2, "page 1 ต้องมี 2 รายการ");
+    assert.ok(p1.data.total >= 4 && p1.data.pages >= 2, "ต้องมี total/pages");
+    const p2 = await api("/admin/users?paginated=1&limit=2&page=2", { cookie: adminCookie });
+    assert.notEqual(p1.data.items[0].id, p2.data.items[0].id, "page 2 ต้องเป็นคนละรายการ");
+    const searchUser = await api("/admin/users?paginated=1&q=adult&role=user", { cookie: adminCookie });
+    assert.equal(searchUser.status, 200);
+    assert.ok(searchUser.data.items.length >= 1 && searchUser.data.items.every((u) => u.username.includes("adult") || u.display_name.includes("adult")));
+    const auditSearch = await api("/admin/audit-logs?paginated=1&limit=3&q=guardian", { cookie: adminCookie });
+    assert.equal(auditSearch.status, 200);
+    assert.ok(Array.isArray(auditSearch.data.items) && auditSearch.data.items.length <= 3);
+    assert.ok(auditSearch.data.total >= 1);
+    const auditAction = await api("/admin/audit-logs?paginated=1&action=guardian.rejected", { cookie: adminCookie });
+    assert.equal(auditAction.status, 200);
+    assert.ok(auditAction.data.items.length >= 1 && auditAction.data.items.every((l) => l.action === "guardian.rejected"));
+
+    const desc = "รายละเอียดสินค้าทดสอบคิวแอดมินให้ยาวพอผ่านเงื่อนไขการสร้างสินค้าในระบบมาร์เก็ตเพลส";
+    const created = await api("/products", { method: "POST", cookie: adult.cookie, body: { title: "สินค้าคิวทดสอบ " + RUN, type: "guide", description: desc, price: 90 } });
+    assert.equal(created.status, 201);
+    const pendingList = await api("/admin/products?paginated=1&status=pending", { cookie: adminCookie });
+    assert.equal(pendingList.status, 200);
+    assert.ok(pendingList.data.items.some((p) => p.id === created.data.id), "คิวรออนุมัติต้องมีสินค้าใหม่");
+    const defaultList = await api("/admin/products", { cookie: adminCookie });
+    assert.ok(Array.isArray(defaultList.data) && defaultList.data.every((p) => p.status === "pending"), "ค่าเริ่มต้นต้องเป็นคิว pending เท่านั้น");
+    const approve = await api("/admin/products/" + created.data.id + "/moderate", { method: "POST", cookie: adminCookie, body: { approve: true } });
+    assert.equal(approve.status, 200);
+    const pendingAfter = await api("/admin/products?paginated=1&status=pending&q=" + encodeURIComponent("สินค้าคิวทดสอบ " + RUN), { cookie: adminCookie });
+    assert.equal(pendingAfter.data.items.length, 0, "อนุมัติแล้วต้องออกจากคิว pending");
+    const activeList = await api("/admin/products?paginated=1&status=active&q=" + encodeURIComponent("สินค้าคิวทดสอบ " + RUN), { cookie: adminCookie });
+    assert.ok(activeList.data.items.some((p) => p.id === created.data.id));
+  });
 });
