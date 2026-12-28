@@ -3,3 +3,5 @@ node_modules/
 .dev.vars
 .env
 tests/.tmp/
+FIX_PROMPT.md
+PROGRESS.md
