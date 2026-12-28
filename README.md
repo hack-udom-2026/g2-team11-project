@@ -87,7 +87,7 @@ Worker รัน Express ผ่าน `httpServerHandler` จาก `cloudflare:
 ```bash
 npm install
 npm run dev      # http://localhost:8787
-npm test         # 70 เทสต์: API invariants + upgrade + security + seed gating + XEN backfill + static Phase 2–4 + preview/Phase 5
+npm test         # 77 เทสต์: API invariants + upgrade + security + seed gating + XEN backfill + static Phase 2–4 + preview/Phase 5
 ```
 
 บัญชีทดสอบ (seed เฉพาะ localhost, Codespaces/Gitpod หรือเมื่อตั้ง `SEED_DEMO=true` สำหรับฐาน preview — production ไม่ถูก seed): `admin` ใช้รหัสจาก `ADMIN_PASSWORD` (ไม่มีรหัสฝังในโค้ด), `nat / 1234`, `tonkla / 1234`, `mint / 1234`
@@ -104,7 +104,7 @@ npm test         # 70 เทสต์: API invariants + upgrade + security + see
    - ผู้ใช้: dashboard, quests, quest detail (แนบรูปหลักฐาน), skills, community, market, product, wallet, achievements, settings, My World, Nova AI (เดโม)
    - แอดมิน: ค้นหา/กรอง/แบ่งหน้า, คิวเควส/โพสต์/คอมเมนต์/สินค้า/ผู้ปกครอง, Audit Logs
    - ภาษาไทย/อังกฤษ, โหมดสว่าง/มืด, ธีม Sapphire/Emerald/Copper, มือถือ 360px
-4. `npm test` ต้องผ่าน 70 tests (รวมเทสต์ preview DB แยก + รีสตาร์ทไม่ล้างข้อมูล)
+4. `npm test` ต้องผ่าน 77 tests (รวมเทสต์ preview DB แยก + รีสตาร์ทไม่ล้างข้อมูล)
 
 ### Production (หลัง preview ผ่านและได้รับอนุมัติ)
 - ต้องได้รับอนุมัติก่อน deploy production; **ห้ามตั้ง `SEED_DEMO=true` บน production**
