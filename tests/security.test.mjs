@@ -149,6 +149,59 @@ test("security — cookie session / CSRF / admin 403 / password rules / legacy r
     assert.equal(sum.total, wallet.data.balance);
   });
 
+  await t.test("โอน XEN: หักผู้ส่งและเพิ่มผู้รับอยู่ใน batch เดียวกัน และย้อนกลับทั้งหมดถ้าฝั่งใดล้มเหลว", async () => {
+    const db = await worker.mf.getD1Database("DB");
+    const adminLogin = await api("/auth/login", { method: "POST", body: { username: "admin", password: ADMIN_PASSWORD } });
+    assert.equal(adminLogin.status, 200);
+    const adminSelfCookie = adminLogin.sessionCookie;
+    const natLogin = await api("/auth/login", { method: "POST", body: { username: "nat", password: "1234" } });
+    assert.equal(natLogin.status, 200);
+    const natCookie = natLogin.sessionCookie;
+    const adminBefore = (await api("/wallet", { cookie: adminSelfCookie })).data.balance;
+    const natBefore = (await api("/wallet", { cookie: natCookie })).data.balance;
+    const transferId = "atomic-" + RUN;
+    const outKey = `xen:transfer:${transferId}:out`;
+    const inKey = `xen:transfer:${transferId}:in`;
+
+    const ok = await api("/xen/transfer", {
+      method: "POST", cookie: adminSelfCookie,
+      body: { to_username: "nat", amount: 25, idempotency_key: transferId },
+    });
+    assert.equal(ok.status, 201);
+    assert.equal(ok.data.balance, adminBefore - 25);
+    assert.equal((await api("/wallet", { cookie: natCookie })).data.balance, natBefore + 25);
+    const ledger = await db.prepare(
+      "SELECT user_id, amount, allowed_source FROM xen_ledger_entries WHERE idempotency_key IN (?, ?) ORDER BY user_id"
+    ).bind(outKey, inKey).all();
+    assert.deepEqual(
+      ledger.results.map((r) => [r.user_id, r.amount, r.allowed_source]),
+      [[1, -25, "p2p_transfer_out"], [2, 25, "p2p_transfer_in"]]
+    );
+
+    // บังคับให้ insert ฝั่งผู้รับล้มเหลว → ทั้ง batch (รวมการหักผู้ส่ง) ต้องไม่ถูกบันทึกเลย
+    await db.prepare(
+      `CREATE TRIGGER test_fail_transfer_in BEFORE INSERT ON xen_ledger_entries
+       WHEN NEW.allowed_source = 'p2p_transfer_in' AND NEW.user_id = 2
+       BEGIN SELECT RAISE(ABORT, 'TEST_TRANSFER_FAIL'); END`
+    ).run();
+    try {
+      const failId = "atomic-fail-" + RUN;
+      const failed = await api("/xen/transfer", {
+        method: "POST", cookie: adminSelfCookie,
+        body: { to_username: "nat", amount: 25, idempotency_key: failId },
+      });
+      assert.equal(failed.status, 400);
+      assert.equal((await api("/wallet", { cookie: adminSelfCookie })).data.balance, adminBefore - 25);
+      assert.equal((await api("/wallet", { cookie: natCookie })).data.balance, natBefore + 25);
+      const failedRows = await db.prepare(
+        "SELECT COUNT(*) c FROM xen_ledger_entries WHERE idempotency_key IN (?, ?)"
+      ).bind(`xen:transfer:${failId}:out`, `xen:transfer:${failId}:in`).first();
+      assert.equal(failedRows.c, 0, "ฝั่งผู้ส่งต้องถูกย้อนกลับด้วยเมื่อฝั่งผู้รับล้มเหลว");
+    } finally {
+      await db.prepare("DROP TRIGGER IF EXISTS test_fail_transfer_in").run();
+    }
+  });
+
   await t.test("frontend มี confirmDialog ก่อนมอบ XEN/เปลี่ยนสิทธิ์/ถอดสินค้า/โอน", () => {
     const src = readFileSync(path.resolve(import.meta.dirname, "../webpage/script.js"), "utf8");
     assert.ok(/function confirmDialog/.test(src));
