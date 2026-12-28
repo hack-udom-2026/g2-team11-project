@@ -24,9 +24,36 @@ const app = express();
 // อัปโหลดอวาตาร์เป็น data URL ได้ (ฝั่งหน้าเว็บจำกัดรูป 2MB) — ค่าเริ่มต้นของ express.json คือ 100KB
 // ซึ่งทำให้บันทึกโปรไฟล์ที่มีรูปใหญ่ขึ้นแล้วเด้ง 413/500 จึงตั้งขอบเขตให้พอดีกับที่ API รับจริง
 const JSON_BODY_LIMIT = "2mb";
+app.disable("x-powered-by");
 app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
 // routes here, all under /api/
+
+// security headers พื้นฐาน (ไม่เพิ่ม dependency)
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' https:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  );
+  next();
+});
+
+// API ส่วนตัวไม่ควรถูก cache และคำขอเปลี่ยนข้อมูลต้องมาจาก origin เดียวกัน (กัน CSRF คู่กับ SameSite=Lax)
+app.use("/api", (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return next();
+  const origin = String(req.headers.origin || "").trim().replace(/\/+$/, "");
+  if (!origin) return next();
+  const expected = requestOrigin(req).replace(/\/+$/, "");
+  if (origin !== expected) {
+    return res.status(403).json({ error: "คำขอถูกปฏิเสธเนื่องจากต้นทางไม่ถูกต้อง" });
+  }
+  next();
+});
 
 const QUEST_TYPES = ["daily", "learning", "skill", "life", "challenge", "longterm"];
 const QUEST_STRUCTURES = ["main", "side", "special", "boss"];
@@ -447,13 +474,8 @@ function parseCookies(req) {
   return out;
 }
 
-function getBearerToken(req) {
-  const header = req.headers.authorization || "";
-  return header.startsWith("Bearer ") ? header.slice(7) : null;
-}
-
 function getRequestToken(req) {
-  return getBearerToken(req) || parseCookies(req).session_token || null;
+  return parseCookies(req).session_token || null;
 }
 
 function appendCookie(res, cookie) {
@@ -469,33 +491,74 @@ function setSessionCookie(res, token, req) {
   appendCookie(res, "session_token=" + encodeURIComponent(token) + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" + (60 * 60 * 24 * 30) + secure);
 }
 
-function clearSessionCookie(res) {
-  appendCookie(res, "session_token=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
+function clearSessionCookie(res, req) {
+  const secure = req && requestOrigin(req).startsWith("https://") ? "; Secure" : "";
+  appendCookie(res, "session_token=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" + secure);
 }
 
-async function hashPassword(password, salt) {
+const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_SCHEME = "pbkdf2_sha256";
+const PASSWORD_ITERATIONS = 100000;
+const PASSWORD_LEGACY_ITERATIONS = 10000;
+
+async function hashPassword(password, salt, iterations = PASSWORD_ITERATIONS) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", salt: enc.encode(salt), iterations: 10000, hash: "SHA-256" },
+    { name: "PBKDF2", salt: enc.encode(salt), iterations, hash: "SHA-256" },
     key,
     256
   );
   return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+function safeEqualHex(a, b) {
+  const x = String(a || "");
+  const y = String(b || "");
+  let diff = x.length ^ y.length;
+  const len = Math.max(x.length, y.length);
+  for (let i = 0; i < len; i++) diff |= (x.charCodeAt(i) || 0) ^ (y.charCodeAt(i) || 0);
+  return diff === 0;
+}
+
 async function makePasswordHash(password) {
   const salt = [...crypto.getRandomValues(new Uint8Array(16))]
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
-  const hash = await hashPassword(password, salt);
-  return `${salt}:${hash}`;
+  const hash = await hashPassword(password, salt, PASSWORD_ITERATIONS);
+  return `${PASSWORD_SCHEME}$${PASSWORD_ITERATIONS}$${salt}$${hash}`;
 }
 
+// รองรับทั้ง hash เก่า (salt:hash, 10,000 รอบ) และ hash ใหม่ — คืน ok + ต้อง rehash หรือไม่
 async function verifyPassword(password, stored) {
-  const parts = String(stored).split(":");
-  const hash = await hashPassword(password, parts[0]);
-  return hash === parts[1];
+  const raw = String(stored || "");
+  let iterations = PASSWORD_ITERATIONS;
+  let salt = "";
+  let expected = "";
+  let legacy = false;
+  if (raw.startsWith(PASSWORD_SCHEME + "$")) {
+    const parts = raw.split("$");
+    if (parts.length !== 4) return { ok: false, needsRehash: false };
+    iterations = parseInt(parts[1], 10);
+    if (!Number.isInteger(iterations) || iterations < 1000 || iterations > 1000000) {
+      return { ok: false, needsRehash: false };
+    }
+    salt = parts[2];
+    expected = parts[3];
+  } else {
+    const parts = raw.split(":");
+    if (parts.length !== 2) return { ok: false, needsRehash: false };
+    iterations = PASSWORD_LEGACY_ITERATIONS;
+    salt = parts[0];
+    expected = parts[1];
+    legacy = true;
+  }
+  const hash = await hashPassword(password, salt, iterations);
+  const ok = safeEqualHex(hash, expected);
+  return {
+    ok,
+    needsRehash: ok && (legacy || iterations !== PASSWORD_ITERATIONS || !raw.startsWith(PASSWORD_SCHEME + "$")),
+  };
 }
 
 function makeToken() {
@@ -565,6 +628,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL,
+    expires_at TEXT,
     created_at TEXT DEFAULT (datetime('now'))
   )`,
   `CREATE TABLE IF NOT EXISTS profiles (
@@ -838,7 +902,16 @@ const SCHEMA = [
 async function seed() {
   const count = await env.DB.prepare("SELECT COUNT(*) c FROM users").first();
   if (count.c > 0) return;
-  const adminHash = await makePasswordHash("admin123");
+  // ไม่มีรหัสแอดมินฝังในโค้ด: ตั้งผ่าน secret/ตัวแปร ADMIN_PASSWORD (อย่างน้อย 8 ตัว) ตอนสร้างฐานใหม่
+  // ถ้าไม่ได้ตั้ง จะสร้างรหัสสุ่มที่ไม่มีใครรู้เพื่อไม่ให้บัญชีแอดมินถูกเดารหัสได้
+  const envAdminPassword = String(env.ADMIN_PASSWORD || "");
+  if (envAdminPassword && envAdminPassword.length < PASSWORD_MIN_LENGTH) {
+    console.warn("[seed] ADMIN_PASSWORD must be at least 8 characters; admin account will use a random password");
+  }
+  const adminSeedPassword = envAdminPassword.length >= PASSWORD_MIN_LENGTH
+    ? envAdminPassword
+    : crypto.randomUUID() + ":" + crypto.randomUUID();
+  const adminHash = await makePasswordHash(adminSeedPassword);
   const natHash = await makePasswordHash("1234");
   const tonklaHash = await makePasswordHash("1234");
   const mintHash = await makePasswordHash("1234");
@@ -1143,6 +1216,10 @@ const MIGRATIONS = [
   "ALTER TABLE comments ADD COLUMN moderated_at TEXT",
   "ALTER TABLE purchases ADD COLUMN idempotency_key TEXT",
   "CREATE UNIQUE INDEX IF NOT EXISTS idx_purchases_idempotency ON purchases (idempotency_key)",
+  // sessions มีวันหมดอายุ (30 วัน) — เซสชันเก่าที่ไม่มีค่าจะถูกเติมใน backfill
+  "ALTER TABLE sessions ADD COLUMN expires_at TEXT",
+  // กันรับเควสเดียวกันซ้ำจากคำขอที่ชนกัน (partial unique index)
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_quest_submissions_active ON quest_submissions (user_id, quest_id) WHERE status IN ('in_progress','submitted','approved')",
 ];
 
 // การย้ายข้อมูลเดิม (run ทุกครั้งแบบ idempotent — ใช้ INSERT OR IGNORE / UPDATE แบบไม่ทับของใหม่)
@@ -1171,6 +1248,26 @@ const BACKFILL_SQL = [
   // submissions: ย้าย attempts เดิมเข้า quest_submissions (กันซ้ำด้วย legacy_attempt_id UNIQUE)
   `INSERT OR IGNORE INTO quest_submissions (user_id, quest_id, status, evidence, note, submitted_at, decided_at, created_at, legacy_attempt_id)
    SELECT a.user_id, a.quest_id, a.status, a.evidence, a.note, a.submitted_at, a.decided_at, a.created_at, a.id FROM attempts a`,
+  // เซสชันเก่าที่ยังไม่มี expires_at: ให้มีอายุ 30 วันนับจากวันที่สร้าง (ไม่ลบข้อมูลผู้ใช้)
+  `UPDATE sessions SET expires_at = datetime(created_at, '+30 days') WHERE expires_at IS NULL`,
+];
+
+// Trigger กันธุรกรรม XEN ผิดกฎแบบ atomic แม้มีคำขอชนกัน (ลิมิตโอนออกรายวัน + แหล่งที่มา)
+const TRIGGER_SQL = [
+  `CREATE TRIGGER IF NOT EXISTS trg_xen_ledger_guard
+   BEFORE INSERT ON xen_ledger_entries
+   BEGIN
+     SELECT CASE
+       WHEN NEW.allowed_source IN ('quest_completion', 'quest_reward')
+         THEN RAISE(ABORT, 'XEN_SOURCE_NOT_ALLOWED')
+       WHEN NEW.allowed_source = 'p2p_transfer_out' AND (
+         SELECT COALESCE(SUM(-amount), 0) FROM xen_ledger_entries
+         WHERE user_id = NEW.user_id AND allowed_source = 'p2p_transfer_out'
+           AND substr(created_at, 1, 10) = date('now')
+       ) + (-NEW.amount) > ${XEN_LIMITS.max_out_per_day}
+         THEN RAISE(ABORT, 'XEN_DAILY_LIMIT')
+     END;
+   END`,
 ];
 
 async function backfill() {
@@ -1253,6 +1350,7 @@ function ready() {
       for (const sql of MIGRATIONS) {
         try { await env.DB.prepare(sql).run(); } catch (err) {}
       }
+      for (const sql of TRIGGER_SQL) await env.DB.prepare(sql).run();
       await ensureRewards();
       await seed();
       await ensureSeedQuests();
@@ -1272,7 +1370,7 @@ async function currentUser(req) {
   const token = getRequestToken(req);
   if (!token) return null;
   const row = await env.DB.prepare(
-    "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?"
+    "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND (s.expires_at IS NULL OR s.expires_at > datetime('now'))"
   ).bind(token).first();
   if (!row) return null;
   if (row.status && row.status !== "active") return null;
@@ -1425,16 +1523,29 @@ async function postXen({ userId, amount, source, idempotencyKey, note = "", sour
       { status: 400 }
     );
   }
-  const ins = await env.DB.prepare(
-    "INSERT OR IGNORE INTO xen_ledger_entries (user_id, amount, allowed_source, source_ref, idempotency_key, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
-  ).bind(userId, amount, source, sourceRef, idempotencyKey, note, nowSql()).run();
-  if ((ins.meta.changes || 0) === 0) return { duplicate: true };
-  const wallet = await ensureWallet(userId);
-  const balance = wallet.balance + amount;
-  if (balance < 0) throw Object.assign(new Error("ยอด XEN ไม่พอ"), { status: 400 });
-  await env.DB.prepare("UPDATE xen_wallets SET balance = ?, updated_at = ? WHERE user_id = ?")
-    .bind(balance, nowSql(), userId).run();
-  return { duplicate: false, balance };
+  await ensureWallet(userId);
+  const now = nowSql();
+  let results;
+  try {
+    // ledger insert + คำนวณยอดจาก ledger ใน batch เดียว: สำเร็จหรือย้อนกลับทั้งหมด และกัน double-credit จาก idempotency
+    results = await env.DB.batch([
+      env.DB.prepare(
+        "INSERT OR IGNORE INTO xen_ledger_entries (user_id, amount, allowed_source, source_ref, idempotency_key, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).bind(userId, amount, source, sourceRef, idempotencyKey, note, now),
+      env.DB.prepare(
+        "UPDATE xen_wallets SET balance = (SELECT COALESCE(SUM(amount), 0) FROM xen_ledger_entries WHERE user_id = ?), updated_at = ? WHERE user_id = ?"
+      ).bind(userId, now, userId),
+    ]);
+  } catch (err) {
+    const msg = String((err && err.message) || "");
+    if (/CHECK constraint failed/i.test(msg) || /balance/i.test(msg)) {
+      throw Object.assign(new Error("ยอด XEN ไม่พอ"), { status: 400 });
+    }
+    throw err;
+  }
+  const inserted = ((results[0] && results[0].meta && results[0].meta.changes) || 0) > 0;
+  if (!inserted) return { duplicate: true, balance: await getXenBalance(userId) };
+  return { duplicate: false, balance: await getXenBalance(userId) };
 }
 
 async function isVerifiedUser(userId) {
@@ -1501,8 +1612,11 @@ app.post("/api/auth/register", async (req, res) => {
   if (!/^[a-zA-Z0-9_]{3,20}$/.test(String(username || ""))) {
     return res.status(400).json({ error: "ชื่อผู้ใช้ต้องเป็นตัวอักษรอังกฤษหรือตัวเลข 3-20 ตัว" });
   }
-  if (String(password || "").length < 4) {
-    return res.status(400).json({ error: "รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร" });
+  if (String(password || "").length < PASSWORD_MIN_LENGTH) {
+    return res.status(400).json({ error: `รหัสผ่านต้องมีอย่างน้อย ${PASSWORD_MIN_LENGTH} ตัวอักษร` });
+  }
+  if (String(password || "").length > 200) {
+    return res.status(400).json({ error: "รหัสผ่านยาวเกินไป (สูงสุด 200 ตัวอักษร)" });
   }
   const exists = await env.DB.prepare("SELECT 1 FROM users WHERE username = ?").bind(username).first();
   if (exists) return res.status(409).json({ error: "ชื่อผู้ใช้นี้ถูกใช้แล้ว" });
@@ -1520,9 +1634,9 @@ app.post("/api/auth/register", async (req, res) => {
   ]);
   const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first();
   const token = makeToken();
-  await env.DB.prepare("INSERT INTO sessions (token, user_id) VALUES (?, ?)").bind(token, user.id).run();
+  await env.DB.prepare("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+30 days'))").bind(token, user.id).run();
   setSessionCookie(res, token, req);
-  res.status(201).json({ token, user: await shapeUser(user) });
+  res.status(201).json({ user: await shapeUser(user) });
 });
 
 app.post("/api/auth/login", async (req, res) => {
@@ -1531,18 +1645,24 @@ app.post("/api/auth/login", async (req, res) => {
     .bind(String(username || "")).first();
   if (!user) return res.status(401).json({ error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" });
   if (user.status && user.status !== "active") return res.status(403).json({ error: "บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อแอดมิน" });
-  const ok = await verifyPassword(String(password || ""), user.password_hash);
-  if (!ok) return res.status(401).json({ error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" });
+  const passwordCheck = await verifyPassword(String(password || ""), user.password_hash);
+  if (!passwordCheck.ok) return res.status(401).json({ error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" });
+  if (passwordCheck.needsRehash) {
+    try {
+      const upgradedHash = await makePasswordHash(String(password || ""));
+      await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(upgradedHash, user.id).run();
+    } catch (err) {}
+  }
   const token = makeToken();
-  await env.DB.prepare("INSERT INTO sessions (token, user_id) VALUES (?, ?)").bind(token, user.id).run();
+  await env.DB.prepare("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+30 days'))").bind(token, user.id).run();
   setSessionCookie(res, token, req);
-  res.json({ token, user: await shapeUser(user) });
+  res.json({ user: await shapeUser(user) });
 });
 
 app.post("/api/auth/logout", requireAuth, async (req, res) => {
   const token = getRequestToken(req);
   if (token) await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
-  clearSessionCookie(res);
+  clearSessionCookie(res, req);
   res.status(204).end();
 });
 
@@ -1663,7 +1783,7 @@ app.get("/api/auth/google/callback", async (req, res) => {
   }
   if (user.status && user.status !== "active") return fail("suspended");
   const token = makeToken();
-  await env.DB.prepare("INSERT INTO sessions (token, user_id) VALUES (?, ?)").bind(token, user.id).run();
+  await env.DB.prepare("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+30 days'))").bind(token, user.id).run();
   setSessionCookie(res, token, req);
   res.redirect(origin + "/#/dashboard");
 });
@@ -2024,7 +2144,7 @@ app.get("/api/profiles/:username", requireAuth, async (req, res) => {
 app.post("/api/me/identity/verify", requireAuth, async (req, res) => {
   const ref = String((req.body || {}).identity_ref || "").trim();
   if (ref.length < 4 || ref.length > 60) {
-    return res.status(400).json({ error: "กรุณาใส่รหัสอ้างอิงตัวตน เช่น เลขบัตรประชาชนหรือรหัสนักเรียน (4-60 ตัวอักษร)" });
+    return res.status(400).json({ error: "กรุณาใส่รหัสอ้างอิงตัวตนจำลอง (4-60 ตัวอักษร) เช่น DEMO-1234 — ระบบนี้เป็นเดโม ไม่ต้องใช้ข้อมูลจริง" });
   }
   const now = nowSql();
   await env.DB.prepare(
@@ -2100,10 +2220,13 @@ app.put("/api/me", requireAuth, async (req, res) => {
 
 app.post("/api/me/password", requireAuth, async (req, res) => {
   const { old_password, new_password } = req.body || {};
-  const ok = await verifyPassword(String(old_password || ""), req.user.password_hash);
-  if (!ok) return res.status(400).json({ error: "รหัสผ่านเดิมไม่ถูกต้อง" });
-  if (String(new_password || "").length < 4) {
-    return res.status(400).json({ error: "รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร" });
+  const oldCheck = await verifyPassword(String(old_password || ""), req.user.password_hash);
+  if (!oldCheck.ok) return res.status(400).json({ error: "รหัสผ่านเดิมไม่ถูกต้อง" });
+  if (String(new_password || "").length < PASSWORD_MIN_LENGTH) {
+    return res.status(400).json({ error: `รหัสผ่านใหม่ต้องมีอย่างน้อย ${PASSWORD_MIN_LENGTH} ตัวอักษร` });
+  }
+  if (String(new_password || "").length > 200) {
+    return res.status(400).json({ error: "รหัสผ่านยาวเกินไป (สูงสุด 200 ตัวอักษร)" });
   }
   const hash = await makePasswordHash(new_password);
   await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(hash, req.user.id).run();
@@ -2286,8 +2409,16 @@ app.post("/api/quests/:id/join", requireAuth, async (req, res) => {
     "SELECT * FROM quest_submissions WHERE user_id = ? AND quest_id = ? AND status IN ('in_progress','submitted','approved')"
   ).bind(req.user.id, quest.id).first();
   if (existing) return res.status(409).json({ error: "คุณรับเควสนี้อยู่แล้ว" });
-  const result = await env.DB.prepare("INSERT INTO quest_submissions (user_id, quest_id) VALUES (?, ?)")
-    .bind(req.user.id, quest.id).run();
+  let result;
+  try {
+    result = await env.DB.prepare("INSERT INTO quest_submissions (user_id, quest_id) VALUES (?, ?)")
+      .bind(req.user.id, quest.id).run();
+  } catch (err) {
+    if (/UNIQUE constraint failed/i.test(String((err && err.message) || ""))) {
+      return res.status(409).json({ error: "คุณรับเควสนี้อยู่แล้ว" });
+    }
+    throw err;
+  }
   const submission = await env.DB.prepare("SELECT * FROM quest_submissions WHERE id = ?")
     .bind(result.meta.last_row_id).first();
   res.status(201).json(submission);
@@ -3027,7 +3158,7 @@ app.post("/api/friends/:id", requireAuth, requireGuardianConsent, async (req, re
   res.status(201).json({ status: "pending" });
 });
 
-app.post("/api/friends/:id/accept", requireAuth, async (req, res) => {
+app.post("/api/friends/:id/accept", requireAuth, requireGuardianConsent, async (req, res) => {
   const row = await env.DB.prepare(
     "SELECT * FROM friends WHERE user_id = ? AND friend_id = ? AND status = 'pending'"
   ).bind(req.params.id, req.user.id).first();
@@ -3366,8 +3497,6 @@ app.post("/api/products/:id/purchase", requireAuth, requireGuardianConsent, asyn
   // D1 batch = ทรานแซกชันเดียว: ตัด XEN + เพิ่มเข้าคลัง (purchases) + ledger + audit สำเร็จหรือย้อนกลับทั้งหมด
   try {
     await env.DB.batch([
-      env.DB.prepare("UPDATE xen_wallets SET balance = balance - ?, updated_at = ? WHERE user_id = ?")
-        .bind(price, now, req.user.id),
       env.DB.prepare(
         "INSERT INTO purchases (product_id, buyer_id, license_type, price_paid, idempotency_key, created_at) VALUES (?, ?, ?, ?, ?, ?)"
       ).bind(product.id, req.user.id, license, price, idempotencyKey, now),
@@ -3381,8 +3510,12 @@ app.post("/api/products/:id/purchase", requireAuth, requireGuardianConsent, asyn
          VALUES (?, ?, 'marketplace_sale',
            COALESCE((SELECT CAST(id AS TEXT) FROM purchases WHERE idempotency_key = ?), ''), ?, ?, ?)`
       ).bind(product.seller_id, price, idempotencyKey, sellerLedgerKey, `ขาย: ${product.title} (${license})`, now),
-      env.DB.prepare("UPDATE xen_wallets SET balance = balance + ?, updated_at = ? WHERE user_id = ?")
-        .bind(price, now, product.seller_id),
+      env.DB.prepare(
+        "UPDATE xen_wallets SET balance = (SELECT COALESCE(SUM(amount), 0) FROM xen_ledger_entries WHERE user_id = ?), updated_at = ? WHERE user_id = ?"
+      ).bind(req.user.id, now, req.user.id),
+      env.DB.prepare(
+        "UPDATE xen_wallets SET balance = (SELECT COALESCE(SUM(amount), 0) FROM xen_ledger_entries WHERE user_id = ?), updated_at = ? WHERE user_id = ?"
+      ).bind(product.seller_id, now, product.seller_id),
       env.DB.prepare(
         "INSERT INTO audit_logs (actor_id, action, target_type, target_id, metadata_json) VALUES (?, 'xen.marketplace_purchase', 'product', ?, ?)"
       ).bind(req.user.id, String(product.id), JSON.stringify({
@@ -3577,6 +3710,8 @@ app.post("/api/xen/transfer", requireAuth, requireGuardianConsent, async (req, r
   const outKey = KEYS.transfer(transferId, "out");
   const dup = await env.DB.prepare("SELECT 1 FROM xen_ledger_entries WHERE idempotency_key = ?").bind(outKey).first();
   if (dup) return res.status(409).json({ error: "รายการโอนนี้ถูกบันทึกไปแล้ว (idempotency key ซ้ำ) ยอดเงินไม่ถูกหักซ้ำ" });
+  await ensureWallet(req.user.id);
+  await ensureWallet(target.id);
   const safeNote = String(note || "").slice(0, 200);
   const now = nowSql();
   try {
@@ -3584,19 +3719,31 @@ app.post("/api/xen/transfer", requireAuth, requireGuardianConsent, async (req, r
       env.DB.prepare(
         "INSERT INTO xen_ledger_entries (user_id, amount, allowed_source, source_ref, idempotency_key, note, created_at) VALUES (?, ?, 'p2p_transfer_out', ?, ?, ?, ?)"
       ).bind(req.user.id, -amt, transferId, outKey, `โอนให้ @${target.username}${safeNote ? " · " + safeNote : ""}`, now),
-      env.DB.prepare("UPDATE xen_wallets SET balance = balance - ?, updated_at = ? WHERE user_id = ?")
-        .bind(amt, now, req.user.id),
       env.DB.prepare(
         "INSERT INTO xen_ledger_entries (user_id, amount, allowed_source, source_ref, idempotency_key, note, created_at) VALUES (?, ?, 'p2p_transfer_in', ?, ?, ?, ?)"
       ).bind(target.id, amt, transferId, KEYS.transfer(transferId, "in"), `รับโอนจาก @${req.user.username}${safeNote ? " · " + safeNote : ""}`, now),
-      env.DB.prepare("UPDATE xen_wallets SET balance = balance + ?, updated_at = ? WHERE user_id = ?")
-        .bind(amt, now, target.id),
+      env.DB.prepare(
+        "UPDATE xen_wallets SET balance = (SELECT COALESCE(SUM(amount), 0) FROM xen_ledger_entries WHERE user_id = ?), updated_at = ? WHERE user_id = ?"
+      ).bind(req.user.id, now, req.user.id),
+      env.DB.prepare(
+        "UPDATE xen_wallets SET balance = (SELECT COALESCE(SUM(amount), 0) FROM xen_ledger_entries WHERE user_id = ?), updated_at = ? WHERE user_id = ?"
+      ).bind(target.id, now, target.id),
       env.DB.prepare(
         "INSERT INTO audit_logs (actor_id, action, target_type, target_id, metadata_json) VALUES (?, 'xen.p2p_transfer', 'user', ?, ?)"
       ).bind(req.user.id, String(target.id), JSON.stringify({ transfer_id: transferId, amount: amt, from: req.user.id, to: target.id, note: safeNote })),
     ]);
   } catch (err) {
-    return res.status(409).json({ error: "ธุรกรรมนี้ถูกบันทึกไปแล้ว หรือยอด XEN ไม่พอ" });
+    const msg = String((err && err.message) || "");
+    if (/XEN_DAILY_LIMIT/i.test(msg)) {
+      return res.status(400).json({ error: `เกินวงเงินโอนออกต่อวัน (${XEN_LIMITS.max_out_per_day} XEN/วัน)` });
+    }
+    if (/UNIQUE constraint failed/i.test(msg)) {
+      return res.status(409).json({ error: "รายการโอนนี้ถูกบันทึกไปแล้ว (idempotency key ซ้ำ) ยอดเงินไม่ถูกหักซ้ำ" });
+    }
+    if (/CHECK constraint failed/i.test(msg) || /balance/i.test(msg)) {
+      return res.status(400).json({ error: `XEN ไม่พอ มีอยู่ ${await getXenBalance(req.user.id)} XEN (ต้องใช้ ${amt} XEN)` });
+    }
+    return res.status(400).json({ error: "โอนไม่สำเร็จ ลองอีกครั้ง" });
   }
   res.status(201).json({
     ok: true,

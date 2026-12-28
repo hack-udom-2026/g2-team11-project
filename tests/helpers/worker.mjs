@@ -110,7 +110,7 @@ function hybridNodejsCompatPlugin() {
   };
 }
 
-export async function bootWorker() {
+export async function bootWorker(options = {}) {
   mkdirSync(OUT_DIR, { recursive: true });
   const bundlePath = path.join(OUT_DIR, "worker-bundle.mjs");
   // แบนเดิลแบบเดียวกับที่ wrangler ทำก่อน deploy (esbuild + cloudflare:* เป็น external + unenv preset)
@@ -130,19 +130,29 @@ export async function bootWorker() {
     compatibilityDate: COMPATIBILITY_DATE,
     compatibilityFlags: COMPATIBILITY_FLAGS,
     d1Databases: { DB: "test-d1" },
+    bindings: { APP_ORIGIN: "http://localhost", ...(options.bindings || {}) },
   }));
-  const api = async (pathname, { method = "GET", token, body } = {}) => {
+  const api = async (pathname, { method = "GET", cookie, body, origin = "http://localhost" } = {}) => {
     const headers = {};
-    if (token) headers.Authorization = "Bearer " + token;
+    if (cookie) headers.Cookie = cookie;
+    if (method !== "GET" && method !== "HEAD" && origin) headers.Origin = origin;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const res = await mf.dispatchFetch("http://localhost/api" + pathname, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
-    if (res.status === 204) return { status: 204, data: null };
+    const rawCookies = typeof res.headers.getSetCookie === "function"
+      ? res.headers.getSetCookie()
+      : [res.headers.get("set-cookie") || ""];
+    let sessionCookie = null;
+    for (const raw of rawCookies) {
+      const m = String(raw || "").match(/(?:^|,\s*)(session_token=[^;]+)/);
+      if (m && !m[1].endsWith("=")) sessionCookie = m[1];
+    }
+    if (res.status === 204) return { status: 204, data: null, sessionCookie };
     const data = await res.json().catch(() => ({}));
-    return { status: res.status, data };
+    return { status: res.status, data, sessionCookie };
   };
   return {
     mf,

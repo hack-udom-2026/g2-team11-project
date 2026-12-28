@@ -1,6 +1,5 @@
-let token = null;
-try { token = localStorage.getItem("lu_token") || null; } catch (err) {}
 let sessionCookie = false;
+try { localStorage.removeItem("lu_token"); } catch (err) {}
 let me = null;
 let adminGenPreview = null;
 let googleEnabled = false;
@@ -73,7 +72,7 @@ const I18N_EN = {
   "เริ่มต้นการผจญภัยครั้งใหญ่ของคุณ ฟรี ไม่มีค่าใช้จ่าย": "Begin your big adventure. Free, no cost.",
   "ชื่อผู้ใช้": "Username", "รหัสผ่าน": "Password", "ชื่อผู้ใช้หรือรหัสผ่าน": "Username or password",
   "ชื่อผู้ใช้ (ภาษาอังกฤษ/ตัวเลข 3-20 ตัว)": "Username (letters/numbers, 3-20 characters)",
-  "รหัสผ่าน (อย่างน้อย 4 ตัวอักษร)": "Password (at least 4 characters)",
+  "รหัสผ่าน (อย่างน้อย 8 ตัวอักษร)": "Password (at least 8 characters)",
   "หรือ": "or", "เข้าสู่ระบบด้วย Google": "Continue with Google", "กำลังโหลด...": "Loading...",
   "หน้าหลัก": "Home", "แดชบอร์ด": "Dashboard", "เควส": "Quests", "ศูนย์เควส": "Quest Hub", "สกิล": "Skills",
   "ต้นไม้สกิล": "Skill Tree", "โปรไฟล์": "Profile", "โปรไฟล์ตัวละคร": "Character Profile", "ชุมชน": "Community",
@@ -321,7 +320,7 @@ if (systemLight.addEventListener) {
   });
 }
 
-function hasSession() { return !!(token || sessionCookie); }
+function hasSession() { return !!sessionCookie; }
 
 syncModeUI();
 syncLangUI();
@@ -624,7 +623,6 @@ function fmtN(n) {
 
 async function api(path, options = {}) {
   const opts = { method: options.method || "GET", headers: {}, credentials: "same-origin" };
-  if (token) opts.headers.Authorization = "Bearer " + token;
   if (options.body !== undefined) {
     opts.headers["Content-Type"] = "application/json";
     opts.body = JSON.stringify(options.body);
@@ -663,6 +661,45 @@ function toast(message, isError) {
   el.innerHTML = '<span class="toast-dot" aria-hidden="true"></span><span>' + esc(currentLang === "en" ? translateText(message) : message) + '</span><i class="toast-progress" aria-hidden="true"></i>';
   zone.appendChild(el);
   setTimeout(() => { el.classList.add("toast-out"); setTimeout(() => el.remove(), 230); }, 3400);
+}
+
+function biText(th, en) {
+  return currentLang === "en" ? en : th;
+}
+
+// กล่องยืนยันก่อนทำรายการสำคัญ (มอบ XEN / เปลี่ยนสิทธิ์ / ถอดสินค้า / โอน XEN)
+function confirmDialog(opts = {}) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = "confirm-overlay";
+    overlay.innerHTML =
+      '<div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">' +
+        '<h3 class="confirm-title" id="confirmTitle">' + esc(opts.title || "") + "</h3>" +
+        '<p class="confirm-message">' + esc(opts.message || "") + "</p>" +
+        '<div class="confirm-actions">' +
+          '<button type="button" class="btn btn-ghost" data-confirm-cancel>' + esc(opts.cancelLabel || biText("ยกเลิก", "Cancel")) + "</button>" +
+          '<button type="button" class="btn ' + (opts.danger ? "btn-danger" : "btn-primary") + '" data-confirm-ok>' + esc(opts.confirmLabel || biText("ยืนยัน", "Confirm")) + "</button>" +
+        "</div>" +
+      "</div>";
+    let done = false;
+    const onKey = (e) => { if (e.key === "Escape") close(false); };
+    const close = (value) => {
+      if (done) return;
+      done = true;
+      document.removeEventListener("keydown", onKey);
+      overlay.remove();
+      if (!document.getElementById("readerOverlay")) document.body.classList.remove("modal-open");
+      resolve(value);
+    };
+    document.addEventListener("keydown", onKey);
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(false); });
+    overlay.querySelector("[data-confirm-cancel]").addEventListener("click", () => close(false));
+    overlay.querySelector("[data-confirm-ok]").addEventListener("click", () => close(true));
+    document.body.appendChild(overlay);
+    document.body.classList.add("modal-open");
+    const cancelBtn = overlay.querySelector("[data-confirm-cancel]");
+    if (cancelBtn) cancelBtn.focus();
+  });
 }
 
 function go(hash) {
@@ -995,7 +1032,6 @@ document.getElementById("navAuth").addEventListener("click", async (e) => {
   if (e.target.id === "logoutBtn") {
     e.preventDefault();
     try { await api("/auth/logout", { method: "POST" }); } catch (err) {}
-    token = null;
     sessionCookie = false;
     try { localStorage.removeItem("lu_token"); } catch (err) {}
     me = null;
@@ -1016,17 +1052,13 @@ function parseHash() {
   return { name: parts[0] || "", arg: parts[1] || null };
 }
 
-function setSession(tokenValue) {
-  token = tokenValue || null;
-  sessionCookie = !!tokenValue;
-  try {
-    if (token) localStorage.setItem("lu_token", token);
-    else localStorage.removeItem("lu_token");
-  } catch (err) {}
+// เซสชันอยู่ใน HttpOnly cookie เท่านั้น — ไม่เก็บโทเคนใน localStorage
+function setSession() {
+  sessionCookie = true;
+  try { localStorage.removeItem("lu_token"); } catch (err) {}
 }
 
 function clearSession() {
-  token = null;
   sessionCookie = false;
   me = null;
   adminGenPreview = null;
@@ -1383,7 +1415,6 @@ async function render() {
   }
   if (hasSession() && !me && !["login", "register"].includes(name)) {
     try { await refreshMe(); } catch (err) {
-      token = null;
       sessionCookie = false;
       me = null;
       try { localStorage.removeItem("lu_token"); } catch (e) {}
@@ -1555,7 +1586,7 @@ ROUTES.login = async (el) => {
         method: "POST",
         body: { username: el.querySelector("#username").value.trim(), password: el.querySelector("#password").value },
       });
-      setSession(data.token);
+      setSession();
       await refreshMe();
       updateNav();
       toast("ยินดีต้อนรับกลับมา " + data.user.display_name);
@@ -1572,7 +1603,7 @@ ROUTES.register = async (el) => {
   el.innerHTML = authShell(
     '<form id="regForm">' +
     '<div class="field"><label>ชื่อผู้ใช้ (ภาษาอังกฤษ/ตัวเลข 3-20 ตัว)</label><input type="text" id="username" autocomplete="username" required></div>' +
-    '<div class="field"><label>รหัสผ่าน (อย่างน้อย 4 ตัวอักษร)</label><input type="password" id="password" autocomplete="new-password" required></div>' +
+    '<div class="field"><label>รหัสผ่าน (อย่างน้อย 8 ตัวอักษร)</label><input type="password" id="password" autocomplete="new-password" minlength="8" required></div>' +
     '<button class="btn btn-primary btn-lg" style="width:100%">สร้างตัวละคร</button></form>' +
     '<div class="auth-alt">มีบัญชีแล้ว? <a href="#/login">เข้าสู่ระบบ</a></div>',
     "สร้างตัวละครใหม่",
@@ -1588,7 +1619,7 @@ ROUTES.register = async (el) => {
         method: "POST",
         body: { username: el.querySelector("#username").value.trim(), password: el.querySelector("#password").value },
       });
-      setSession(data.token);
+      setSession();
       await refreshMe();
       updateNav();
       toast("สร้างตัวละครสำเร็จ! ตั้งค่าข้อมูลนักผจญภัยกันต่อ");
@@ -3889,14 +3920,24 @@ ROUTES.wallet = async (el) => {
     tf.addEventListener("submit", async (e) => {
       e.preventDefault();
       const box = el.querySelector("#transferResult");
+      const toUsername = el.querySelector("#toUsername").value.trim();
+      const amount = Number(el.querySelector("#transferAmount").value);
+      const note = el.querySelector("#transferNote").value.trim();
+      if (!toUsername || !Number.isFinite(amount)) return;
+      const confirmed = await confirmDialog({
+        title: biText("ยืนยันการโอน XEN", "Confirm XEN transfer"),
+        message: biText(
+          `โอน ${fmtN(amount)} ${CURRENCY} ให้ @${toUsername}${note ? " · " + note : ""} — ตรวจสอบชื่อผู้รับให้ถูกต้องก่อนยืนยัน`,
+          `Send ${fmtN(amount)} ${CURRENCY} to @${toUsername}${note ? " · " + note : ""}. Check the recipient before confirming.`
+        ),
+        confirmLabel: biText("ยืนยันโอน", "Transfer"),
+        danger: true,
+      });
+      if (!confirmed) return;
       try {
         const r = await api("/xen/transfer", {
           method: "POST",
-          body: {
-            to_username: el.querySelector("#toUsername").value.trim(),
-            amount: Number(el.querySelector("#transferAmount").value),
-            note: el.querySelector("#transferNote").value.trim(),
-          },
+          body: { to_username: toUsername, amount, note },
         });
         await refreshMe();
         updateNav();
@@ -3932,7 +3973,7 @@ ROUTES.achievements = async (el) => {
       '<p class="hint" style="margin-bottom:14px">' + desc + "</p>" +
       '<div class="ach-grid">' +
       items.map((r) => {
-        const icon = type === "badge" ? (r.icon_url || "🎖️") + " " : type === "title" ? "👑 " : "🏆 ";
+        const icon = type === "badge" ? esc(r.icon_url || "🎖️") + " " : type === "title" ? "👑 " : "🏆 ";
         const titleCtl = type === "title" && r.earned_at
           ? (data.active_title_id === r.id
             ? '<div class="ach-when active">★ กำลังใช้ยศนี้</div>'
@@ -3978,19 +4019,19 @@ ROUTES.settings = async (el) => {
     '<div class="kv"><span>วันเกิด (ข้อมูลส่วนตัว — เก็บเพื่อคัดกรองเควสตามช่วงวัยเท่านั้น ไม่เปิดเผยสาธารณะ)</span><b>' + (u.age !== null && u.age !== undefined ? "ตั้งค่าแล้ว (อายุในเกม " + u.age + " ปี)" : "ยังไม่ได้ตั้ง (ตั้งตอนเริ่มใช้งาน)") + "</b></div>" +
     '<button class="btn btn-primary" style="margin-top:14px">บันทึกโปรไฟล์</button></form></div>' +
     '<div><div class="panel"><div class="panel-title">ยืนยันตัวตน (Identity Verification)</div>' +
-    '<p class="hint" style="margin-bottom:12px">ข้อมูลการยืนยันตัวตนถูกเก็บแยกในตารางส่วนตัว <b>user_identities</b> — ไม่เปิดเผยต่อสาธารณะ จะแสดงเพียง "ตรวจสอบแล้ว ✓" บนโปรไฟล์</p>' +
+    '<p class="hint" style="margin-bottom:12px">ข้อมูลการยืนยันตัวตนถูกเก็บเป็นข้อมูลส่วนตัว — ไม่เปิดเผยต่อสาธารณะ จะแสดงเพียง "ตรวจสอบแล้ว ✓" บนโปรไฟล์</p>' +
     '<div class="kv"><span>สถานะ</span>' + verifiedChip(u.verified) + "</div>" +
     (u.verified
       ? '<div class="ai-note ok">บัญชีของคุณผ่านการยืนยันตัวตนแล้ว — โอน XEN (P2P) และซื้อขายในมาร์เก็ตเพลสได้ตามปกติ</div>'
       : '<form id="verifyForm" style="margin-top:12px">' +
-        '<div class="field"><label>รหัสอ้างอิงตัวตน (เช่น เลขบัตรประชาชนหรือรหัสนักเรียน 4-60 ตัว)</label><input type="text" id="identityRef" maxlength="60" placeholder="1-2345-67890-12-1" required></div>' +
+        '<div class="field"><label>รหัสอ้างอิงตัวตนจำลอง (เดโม) — ห้ามใช้เลขบัตรประชาชนจริง</label><input type="text" id="identityRef" maxlength="60" placeholder="DEMO-1234" required></div>' +
         '<button class="btn btn-primary">ยืนยันตัวตน (ระบบจำลอง KYC)</button></form>' +
         '<p class="hint" style="margin-top:10px">ยังไม่ยืนยันตัวตน = โอน XEN และซื้อขายในมาร์เก็ตเพลสไม่ได้</p>') +
     "</div>" +
     '<div class="panel"><div class="panel-title">เปลี่ยนรหัสผ่าน</div>' +
     '<form id="pwForm">' +
     '<div class="field"><label>รหัสผ่านเดิม</label><input type="password" id="oldPw" required></div>' +
-    '<div class="field"><label>รหัสผ่านใหม่ (อย่างน้อย 4 ตัว)</label><input type="password" id="newPw" required></div>' +
+    '<div class="field"><label>รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)</label><input type="password" id="newPw" minlength="8" required></div>' +
     '<button class="btn btn-primary">เปลี่ยนรหัสผ่าน</button></form></div>' +
     '<div class="panel"><div class="panel-title">โลกของฉัน</div>' +
     '<p class="hint" style="margin-bottom:12px">เปลี่ยนธีมสีของทั้งเว็บได้ที่หน้า My World</p>' +
@@ -4203,25 +4244,51 @@ ROUTES.admin = async (el) => {
     ));
   });
   el.querySelectorAll("[data-grant]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       const id = btn.dataset.grant;
       const input = el.querySelector('[data-gamount="' + id + '"]');
       const amount = parseInt(input.value, 10);
       if (!amount) { toast("กรอกจำนวน " + CURRENCY + " ก่อน", true); return; }
-      act(() => api("/admin/users/" + id + "/grant", { method: "POST", body: { amount, reason: "รางวัลพิเศษ" } }), "มอบ " + fmtN(amount) + " " + CURRENCY + " แล้ว");
+      const confirmed = await confirmDialog({
+        title: biText("ยืนยันการมอบ XEN", "Confirm XEN grant"),
+        message: biText(`มอบ ${fmtN(amount)} ${CURRENCY} ให้ผู้ใช้ #${id} (รางวัลพิเศษ)`, `Grant ${fmtN(amount)} ${CURRENCY} to user #${id} (special reward)`),
+        confirmLabel: biText("ยืนยันมอบ", "Grant"),
+        danger: true,
+      });
+      if (!confirmed) return;
+      await act(() => api("/admin/users/" + id + "/grant", { method: "POST", body: { amount, reason: "รางวัลพิเศษ" } }), "มอบ " + fmtN(amount) + " " + CURRENCY + " แล้ว");
     });
   });
   el.querySelectorAll("[data-role]").forEach((btn) => {
-    btn.addEventListener("click", () => act(
-      () => api("/admin/users/" + btn.dataset.role + "/role", { method: "POST", body: { role: btn.dataset.val } }),
-      "เปลี่ยนสิทธิ์แล้ว (บันทึกใน audit log)"
-    ));
+    btn.addEventListener("click", async () => {
+      const role = btn.dataset.val;
+      const confirmed = await confirmDialog({
+        title: biText("ยืนยันการเปลี่ยนสิทธิ์", "Confirm role change"),
+        message: biText(`เปลี่ยนสิทธิ์ผู้ใช้ #${btn.dataset.role} เป็น ${role === "admin" ? "แอดมิน" : "ผู้ใช้"}`, `Change user #${btn.dataset.role} role to ${role === "admin" ? "Admin" : "User"}`),
+        confirmLabel: biText("ยืนยันเปลี่ยนสิทธิ์", "Change role"),
+        danger: true,
+      });
+      if (!confirmed) return;
+      await act(
+        () => api("/admin/users/" + btn.dataset.role + "/role", { method: "POST", body: { role } }),
+        "เปลี่ยนสิทธิ์แล้ว (บันทึกใน audit log)"
+      );
+    });
   });
   el.querySelectorAll("[data-remove]").forEach((btn) => {
-    btn.addEventListener("click", () => act(
-      () => api("/admin/products/" + btn.dataset.remove + "/remove", { method: "POST" }),
-      "ถอดสินค้าออกแล้ว"
-    ));
+    btn.addEventListener("click", async () => {
+      const confirmed = await confirmDialog({
+        title: biText("ยืนยันการถอดสินค้า", "Confirm product removal"),
+        message: biText(`ถอดสินค้า #${btn.dataset.remove} ออกจากมาร์เก็ตเพลส?`, `Remove product #${btn.dataset.remove} from the marketplace?`),
+        confirmLabel: biText("ยืนยันถอดสินค้า", "Remove product"),
+        danger: true,
+      });
+      if (!confirmed) return;
+      await act(
+        () => api("/admin/products/" + btn.dataset.remove + "/remove", { method: "POST" }),
+        "ถอดสินค้าออกแล้ว"
+      );
+    });
   });
 };
 
@@ -4503,9 +4570,6 @@ window.addEventListener("resize", () => {
       }
     }
   } catch (err) {}
-  if (!me && token) {
-    try { await refreshMe(); } catch (err) { token = null; try { localStorage.removeItem("lu_token"); } catch (e) {} }
-  }
   updateNav();
   syncModeUI();
   syncLangUI();

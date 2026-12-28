@@ -80,7 +80,7 @@ Worker รัน Express ผ่าน `httpServerHandler` จาก `cloudflare:
    - `http://localhost:8787/api/auth/google/callback`
    - `https://<worker-url>/api/auth/google/callback`
 4. คัดลอก Client ID / Client Secret ไปใส่ Cloudflare Secrets ตามข้อ 4 (ห้ามใส่ในโค้ดหรือ commit)
-5. ทดสอบในเครื่อง: สร้าง `.dev.vars` (ถูก ignore ใน `.gitignore`) แล้วใส่ `GOOGLE_CLIENT_ID=...`, `GOOGLE_CLIENT_SECRET=...` จากนั้น `npm run dev`
+5. ทดสอบในเครื่อง: สร้าง `.dev.vars` (ถูก ignore ใน `.gitignore`) แล้วใส่ `GOOGLE_CLIENT_ID=...`, `GOOGLE_CLIENT_SECRET=...` และ `ADMIN_PASSWORD=...` (อย่างน้อย 8 ตัว ใช้ตอนสร้างฐานข้อมูลใหม่) จากนั้น `npm run dev`
 
 ## 5. รันในเครื่อง / ทดสอบ
 
@@ -90,6 +90,6 @@ npm run dev      # http://localhost:8787
 npm test         # 35 เทสต์: API invariants + upgrade (age/moderation/privacy/Google config)
 ```
 
-บัญชีทดสอบ (seed): `admin / admin123` (แอดมิน), `nat / 1234`, `tonkla / 1234`, `mint / 1234`
+บัญชีทดสอบ (seed): `admin` ใช้รหัสจาก `ADMIN_PASSWORD` (ไม่มีรหัสฝังในโค้ด), `nat / 1234`, `tonkla / 1234`, `mint / 1234`
 
 **Deploy:** อัป GitHub → Cloudflare Dashboard (Workers) — ห้ามรัน `wrangler deploy` จากเครื่องนักเรียน ครูเป็นผู้ deploy
