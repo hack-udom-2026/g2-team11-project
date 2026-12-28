@@ -423,6 +423,23 @@ function nowMonth() {
   return new Date().toISOString().slice(0, 7);
 }
 
+// รางวัลรายเดือนนับเฉพาะเควสที่ต้องตรวจ (manual_review) และแอดมินเป็นผู้อนุมัติในเดือนนั้น
+async function countMonthlyQualifiedQuests(userId, month) {
+  const row = await env.DB.prepare(
+    `SELECT COUNT(DISTINCT s.id) c
+     FROM quest_submissions s
+     JOIN quests q ON q.id = s.quest_id
+     JOIN quest_verifications v ON v.submission_id = s.id
+     JOIN users reviewer ON reviewer.id = v.reviewer_id
+     WHERE s.user_id = ? AND s.status = 'approved'
+       AND q.verification = 'manual_review'
+       AND v.decision = 'approved'
+       AND reviewer.role = 'admin'
+       AND substr(COALESCE(s.decided_at, v.verified_at), 1, 7) = ?`
+  ).bind(userId, month).first();
+  return Number(row && row.c) || 0;
+}
+
 function nowSql() {
   return new Date().toISOString().slice(0, 19).replace("T", " ");
 }
@@ -977,7 +994,7 @@ async function seed() {
       (2, 1, 'approved', 'อ่านหนังสือคนจนเก่งมาก จบ 3 บท', 'ยืนยันด้วยตนเอง (self-check)', datetime('now'), datetime('now'), datetime('now', '-2 days')),
       (2, 3, 'approved', 'ทบทวนฟิสิกส์ บทที่ 4 เรื่องแรง ทำโจทย์ 20 ข้อ ถูก 17 ข้อ', 'ผู้สร้างเควสอนุมัติ', datetime('now'), datetime('now'), datetime('now', '-1 days')),
       (2, 5, 'approved', 'ทำวิดีโอออกกำลังกาย 20 นาที เหงื่อแตกพอดี', 'ยืนยันด้วยตนเอง (self-check)', datetime('now'), datetime('now'), datetime('now')),
-      (2, 11, 'approved', 'อ่านจบ The Alchemist ใน 25 วัน ได้บทเรียนเรื่องการตามความฝัน', 'ผู้สร้างเควสอนุมัติ (AI ช่วยประเมินหลักฐานไว้ก่อน: น่าเชื่อถือ 3/3)', datetime('now', '-35 days'), datetime('now', '-35 days'), datetime('now', '-35 days')),
+      (2, 11, 'approved', 'อ่านจบ The Alchemist ใน 25 วัน ได้บทเรียนเรื่องการตามความฝัน', 'ผู้สร้างเควสอนุมัติ (ระบบช่วยประเมินหลักฐานไว้ก่อน: น่าเชื่อถือ 3/3)', datetime('now', '-35 days'), datetime('now', '-35 days'), datetime('now', '-35 days')),
       (3, 4, 'approved', 'ท่องคำศัพท์ 20 คำ แต่งประโยคได้ 3 ประโยค', 'ยืนยันด้วยตนเอง (self-check)', datetime('now'), datetime('now'), datetime('now', '-1 days')),
       (4, 9, 'submitted', 'ทำไข่เจียวหมูสับ รสเด็ด ใช้เวลา 40 นาที', 'รอผู้สร้างเควสหรือแอดมินตรวจสอบ', datetime('now'), NULL, datetime('now')),
       (4, 2, 'in_progress', '', '', NULL, NULL, datetime('now'))`),
@@ -1360,8 +1377,16 @@ async function backfill() {
   } catch (err) {}
 }
 
+function shouldSeedDemoData(req) {
+  if (String(env.SEED_DEMO || "").toLowerCase() === "true") return true;
+  const rawHost = requestHost(req);
+  if (isLocalHost(rawHost)) return true;
+  const host = rawHost.toLowerCase().replace(/:\d+$/, "");
+  return host.endsWith(".app.github.dev") || host.endsWith(".gitpod.io");
+}
+
 let initPromise = null;
-function ready() {
+function ready(req) {
   if (!initPromise) {
     initPromise = (async () => {
       for (const sql of SCHEMA) await env.DB.prepare(sql).run();
@@ -1370,10 +1395,12 @@ function ready() {
       }
       for (const sql of TRIGGER_SQL) await env.DB.prepare(sql).run();
       await ensureRewards();
-      await seed();
-      await ensureSeedQuests();
-      await ensureSeedPosts();
-      await ensureSeedMarket();
+      if (shouldSeedDemoData(req)) {
+        await seed();
+        await ensureSeedQuests();
+        await ensureSeedPosts();
+        await ensureSeedMarket();
+      }
       await backfill();
     })();
   }
@@ -1381,7 +1408,7 @@ function ready() {
 }
 
 app.use((req, res, next) => {
-  ready().then(() => next()).catch((err) => next(err));
+  ready(req).then(() => next()).catch((err) => next(err));
 });
 
 async function currentUser(req) {
@@ -1593,8 +1620,8 @@ function aiEvidenceAdvice(evidence) {
   if (/\d/.test(text)) score += 1;
   else notes.push("ควรระบุตัวเลข เช่น เวลา จำนวนครั้ง หรือระยะทาง");
   return score >= 2
-    ? `AI แนะนำ: หลักฐานน่าเชื่อถือ (${score}/3)`
-    : `AI แนะนำ: ${notes.join(" ; ")} (${score}/3)`;
+    ? `ระบบแนะนำ (กฎอัตโนมัติ): หลักฐานน่าเชื่อถือ (${score}/3)`
+    : `ระบบแนะนำ (กฎอัตโนมัติ): ${notes.join(" ; ")} (${score}/3)`;
 }
 
 function evaluateProductAI(input, sellerLevel) {
@@ -2354,7 +2381,7 @@ app.get("/api/quests", requireAuth, async (req, res) => {
     })
     .map((q) => questApiShape({
       ...q,
-      creator_name: q.source === "ai" ? "AI" : (q.creator_name || "AI"),
+      creator_name: q.source === "ai" ? "Nova AI (เดโม)" : (q.creator_name || "Nova AI (เดโม)"),
       my_submission: myMap[q.id] || null,
     }));
 
@@ -2452,7 +2479,7 @@ app.get("/api/quests/:id", requireAuth, async (req, res) => {
   }
   res.json({
     quest: questApiShape(quest),
-    creator_name: quest.source === "ai" ? "AI" : (creator ? creator.display_name : "AI"),
+    creator_name: quest.source === "ai" ? "Nova AI (เดโม)" : (creator ? creator.display_name : "Nova AI (เดโม)"),
     my_submission: mine || null,
     is_owner: isOwner,
     pending,
@@ -3427,7 +3454,7 @@ app.post("/api/products/evaluate", requireAuth, async (req, res) => {
   if (title.length < 3) return res.status(400).json({ error: "กรุณาใส่ชื่อสินค้าก่อน" });
   if (!PRODUCT_TYPES.includes(input.type)) return res.status(400).json({ error: "ประเภทสินค้าไม่ถูกต้อง" });
   if (desc.length < 50) {
-    return res.status(400).json({ error: "คำอธิบายต้องมีอย่างน้อย 50 ตัวอักษร เพื่อให้ AI ประเมินคุณภาพได้" });
+    return res.status(400).json({ error: "คำอธิบายต้องมีอย่างน้อย 50 ตัวอักษร เพื่อให้ระบบประเมินราคาได้" });
   }
   const result = evaluateProductAI(input, req.user.level);
   res.json(result);
@@ -3640,9 +3667,7 @@ app.get("/api/wallet", requireAuth, async (req, res) => {
   const ledger = await env.DB.prepare(
     "SELECT id, amount, allowed_source, source_ref, note, created_at FROM xen_ledger_entries WHERE user_id = ? ORDER BY id DESC LIMIT 50"
   ).bind(req.user.id).all();
-  const approvedThisMonth = await env.DB.prepare(
-    "SELECT COUNT(*) c FROM quest_submissions WHERE user_id = ? AND status = 'approved' AND substr(decided_at, 1, 7) = ?"
-  ).bind(req.user.id, month).first();
+  const approvedThisMonth = await countMonthlyQualifiedQuests(req.user.id, month);
   const monthlyKey = KEYS.monthly(req.user.id, month);
   const claimedThisMonth = await env.DB.prepare(
     "SELECT 1 FROM xen_ledger_entries WHERE user_id = ? AND idempotency_key = ?"
@@ -3679,9 +3704,9 @@ app.get("/api/wallet", requireAuth, async (req, res) => {
     ledger: ledgerRows,
     library: library.results,
     monthly: {
-      approved_this_month: approvedThisMonth.c,
+      approved_this_month: approvedThisMonth,
       required: XEN_MONTHLY.min_quests,
-      eligible: approvedThisMonth.c >= XEN_MONTHLY.min_quests && !claimedThisMonth,
+      eligible: approvedThisMonth >= XEN_MONTHLY.min_quests && !claimedThisMonth,
       claimed: !!claimedThisMonth,
     },
     anniversary: {
@@ -3701,21 +3726,19 @@ app.get("/api/wallet", requireAuth, async (req, res) => {
 
 app.post("/api/wallet/claim/monthly", requireAuth, async (req, res) => {
   const month = nowMonth();
-  const approved = await env.DB.prepare(
-    "SELECT COUNT(*) c FROM quest_submissions WHERE user_id = ? AND status = 'approved' AND substr(decided_at, 1, 7) = ?"
-  ).bind(req.user.id, month).first();
-  if (approved.c < XEN_MONTHLY.min_quests) {
+  const approved = await countMonthlyQualifiedQuests(req.user.id, month);
+  if (approved < XEN_MONTHLY.min_quests) {
     return res.status(400).json({
-      error: `ต้องทำเควสผ่านอย่างน้อย ${XEN_MONTHLY.min_quests} อันในเดือนนี้ (ตอนนี้ ${approved.c})`,
+      error: `ต้องมีเควสกลาง/ยากที่แอดมินอนุมัติแล้วอย่างน้อย ${XEN_MONTHLY.min_quests} อันในเดือนนี้ (ตอนนี้ ${approved})`,
     });
   }
-  const amount = XEN_MONTHLY.base + Math.min(approved.c * XEN_MONTHLY.bonus_per_quest, XEN_MONTHLY.bonus_max);
+  const amount = XEN_MONTHLY.base + Math.min(approved * XEN_MONTHLY.bonus_per_quest, XEN_MONTHLY.bonus_max);
   const r = await postXen({
     userId: req.user.id,
     amount,
     source: "monthly_stipend",
     idempotencyKey: KEYS.monthly(req.user.id, month),
-    note: `รางวัลกิจกรรมรายเดือน ${month} (เควสผ่าน ${approved.c} อัน)`,
+    note: `รางวัลกิจกรรมรายเดือน ${month} (เควสที่แอดมินอนุมัติ ${approved} อัน)`,
   });
   if (r.duplicate) return res.status(409).json({ error: "รับรางวัลรายเดือนของเดือนนี้ไปแล้ว" });
   await auditLog(req.user.id, "xen.monthly_stipend", "user", req.user.id, { month, amount });
@@ -3883,7 +3906,7 @@ async function companionReply(user, message) {
       .join("\n");
     return {
       agent: "quest",
-      content: `${gen ? `คุณอยู่ช่วง GEN ${gen.gen}: ${gen.label} — เริ่มจากเควสหลักก่อน แล้วค่อยทำเควสรอย\n` : ""}เควสที่เหมาะกับคุณตอนนี้:\n${list || "คุณรับเควสที่เหมาะสุดไปหมดแล้ว ลองสร้างเควสของตัวเองดูสิ"}\nเปิดหน้าศูนย์เควสเพื่อรับได้เลย`,
+      content: `${gen ? `คุณอยู่ช่วง GEN ${gen.gen}: ${gen.label} — เริ่มจากเควสหลักก่อน แล้วค่อยทำเควสรอง\n` : ""}เควสที่เหมาะกับคุณตอนนี้:\n${list || "คุณรับเควสที่เหมาะสุดไปหมดแล้ว ลองสร้างเควสของตัวเองดูสิ"}\nเปิดหน้าศูนย์เควสเพื่อรับได้เลย`,
     };
   }
   if (/เจน|พัฒนาการ|ช่วงวัย|รุ่นพัฒนา/.test(text)) {
@@ -3915,18 +3938,16 @@ async function companionReply(user, message) {
   }
   if (/xen|เงิน|กระเป๋า|รายเดือน|ครบรอบ|โอน/.test(lower) || /เหรียญ/.test(text)) {
     const month = nowMonth();
-    const approved = await env.DB.prepare(
-      "SELECT COUNT(*) c FROM quest_submissions WHERE user_id = ? AND status = 'approved' AND substr(decided_at, 1, 7) = ?"
-    ).bind(user.id, month).first();
+    const approved = await countMonthlyQualifiedQuests(user.id, month);
     return {
       agent: "economy",
-      content: `ยอด XEN ของคุณ: ${u.xen} XEN\nกติกาเหล็ก: ทำเควสได้ EXP อย่างเดียว ไม่ได้ XEN จากเควสเด็ดขาด\nXEN มาจากรางวัลกิจกรรมรายเดือน (ผ่านเควส 3 อัน/เดือน = 300 XEN + โบนัสสูงสุด 200) รางวัลครบรอบ 1 ปี (1,000 XEN) และการขายของในมาร์เก็ตเพลส\nโอน XEN ให้เพื่อน (P2P) ทำได้ที่หน้ากระเป๋า XEN แต่ต้องยืนยันตัวตนทั้งสองฝ่ายก่อน\nเดือนนี้คุณผ่านไปแล้ว ${approved.c}/3 เควส`,
+      content: `ยอด XEN ของคุณ: ${u.xen} XEN\nกติกาเหล็ก: ทำเควสได้ EXP อย่างเดียว ไม่มีรางวัล XEN ต่อเควส\nXEN มาจากรางวัลกิจกรรมรายเดือน (นับเฉพาะเควสกลาง/ยากที่แอดมินอนุมัติ 3 อัน/เดือน = 300 XEN + โบนัสสูงสุด 200) รางวัลครบรอบ 1 ปี (1,000 XEN) การขายของในมาร์เก็ตเพลส และแอดมินมอบ\nโอน XEN ให้เพื่อน (P2P) ทำได้ที่หน้ากระเป๋า XEN แต่ต้องยืนยันตัวตนทั้งสองฝ่ายก่อน\nเดือนนี้คุณมีเควสที่เข้าเงื่อนไข ${approved}/3 อัน`,
     };
   }
   if (/ขาย|ราคา|ตั้งราคา|มาร์เก็ต/.test(text)) {
     return {
       agent: "marketplace",
-      content: `อยากขายความรู้ใช่ไหม? ขั้นตอนมีแค่ 3 ขั้น:\n1. เตรียมชื่อ คำอธิบาย (อย่างน้อย 50 ตัวอักษร) และเค้าโครงเนื้อหา\n2. ให้ AI ประเมินราคา (ดูจากคุณภาพ ความครบถ้วน ความต้องการตลาด)\n3. ตั้งขายแล้วรอรายได้\nผู้ซื้อเลือกสัญญาได้ 4 แบบ ตั้งแต่ใช้ส่วนตัว (ราคาปกติ) ถึง Extended (x5)`,
+      content: `อยากขายความรู้ใช่ไหม? ขั้นตอนมีแค่ 3 ขั้น:\n1. เตรียมชื่อ คำอธิบาย (อย่างน้อย 50 ตัวอักษร) และเค้าโครงเนื้อหา\n2. กดประเมินราคาตามกฎอัตโนมัติ (เดโม — คิดจากประเภท ความยาว และเค้าโครง)\n3. ตั้งขายแล้วรอรายได้\nผู้ซื้อเลือกสัญญาได้ 4 แบบ ตั้งแต่ใช้ส่วนตัว (ราคาปกติ) ถึงแบบขยายสิทธิ์ (Extended, x5)`,
     };
   }
   if (/เพื่อน|ชุมชน|กลุ่ม/.test(text)) {
@@ -3949,18 +3970,18 @@ async function companionReply(user, message) {
   if (/ตรวจ|ยืนยัน|หลักฐาน/.test(text)) {
     return {
       agent: "verification",
-      content: `กติกาการตรวจเควส:\n- เควสง่าย = ยืนยันด้วยตัวเอง (self-check) ได้เลย\n- เควสกลางและเควสยาก = ต้องส่งหลักฐาน แล้วรอผู้สร้างเควสหรือแอดมินตรวจ (manual review)\n- ผู้ทำเควสอนุมัติผลงานตัวเองไม่ได้ ต้องให้คนอื่นตรวจเสมอ\n- AI ช่วยประเมินหลักฐานเป็นคำแนะนำผู้ตรวจเท่านั้น ไม่ใช่ผู้ตัดสิน\nเคล็ดลับ: เขียนหลักฐานให้ละเอียด มีตัวเลข อย่างน้อย 80 ตัวอักษร`,
+      content: `กติกาการตรวจเควส:\n- เควสง่าย = ยืนยันด้วยตัวเอง (self-check) ได้เลย\n- เควสกลางและเควสยาก = ต้องส่งหลักฐาน แล้วรอผู้สร้างเควสหรือแอดมินตรวจ (manual review)\n- ผู้ทำเควสอนุมัติผลงานตัวเองไม่ได้ ต้องให้คนอื่นตรวจเสมอ\n- ระบบช่วยประเมินหลักฐานเป็นคำแนะนำผู้ตรวจเท่านั้น ไม่ใช่ผู้ตัดสิน\nเคล็ดลับ: เขียนหลักฐานให้ละเอียด มีตัวเลข อย่างน้อย 80 ตัวอักษร`,
     };
   }
   if (/สวัสดี|hello|hi|ใคร|เป็นไง/.test(lower)) {
     return {
       agent: "companion",
-      content: `สวัสดีจ้า ฉันคือ Nova คอมพาเนียนของคุณ ${u.display_name}\nวันนี้คุณเลเวล ${u.level} มี ${u.xen} XEN และ ${u.skill_points} แต้มสกิล\nถามฉันได้เรื่อง เควส สกิล เลเวล XEN มาร์เก็ตเพลส หรือชุมชน ตลอด 24 ชั่วโมงเลย`,
+      content: `สวัสดีจ้า ฉันคือ Nova AI (เดโม) ของคุณ ${u.display_name}\nวันนี้คุณเลเวล ${u.level} มี ${u.xen} XEN และ ${u.skill_points} แต้มสกิล\nตอบตามกฎอัตโนมัติเรื่อง เควส สกิล เลเวล XEN มาร์เก็ตเพลส หรือชุมชน`,
     };
   }
   return {
     agent: "companion",
-    content: `ฉันคือ Nova ผู้ช่วยของนักผจญภัย\nลองถามเรื่องนี้ดูสิ:\n- "แนะนำเควสหน่อย"\n- "สกิลไหนปลดล็อกได้บ้าง"\n- "ทำยังไงให้มี XEN"\n- "อยากขายคอร์สต้องทำยังไง"\nตอนนี้คุณเลเวล ${u.level} EXP ${u.exp}/${levelNeed(u.level)} อย่าลืมรับเควสวันนี้นะ`,
+    content: `ฉันคือ Nova AI (เดโม) ผู้ช่วยของนักผจญภัย (ตอบตามกฎอัตโนมัติ)\nลองถามเรื่องนี้ดูสิ:\n- "แนะนำเควสหน่อย"\n- "สกิลไหนปลดล็อกได้บ้าง"\n- "ทำยังไงให้มี XEN"\n- "อยากขายคอร์สต้องทำยังไง"\nตอนนี้คุณเลเวล ${u.level} EXP ${u.exp}/${levelNeed(u.level)} อย่าลืมรับเควสวันนี้นะ`,
   };
 }
 

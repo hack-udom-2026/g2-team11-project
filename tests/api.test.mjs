@@ -215,13 +215,53 @@ test("Amanah up — invariant หลักของระบบ (XEN / EXP / ต
     assert.ok(wallet.data.ledger.some((e) => e.allowed_source === "p2p_transfer_out"));
   });
 
-  await t.test("รางวัลกิจกรรมรายเดือน: idempotent รับได้ครั้งเดียวต่อเดือน", async () => {
+  await t.test("รางวัลกิจกรรมรายเดือน: นับเฉพาะเควส manual_review ที่แอดมินอนุมัติ + idempotent", async () => {
     const nat = await api("/auth/login", { method: "POST", body: { username: "nat", password: "1234" } });
     cookieNat = nat.sessionCookie;
     const balBefore = (await api("/me", { cookie: cookieNat })).data.user.xen;
+
+    // seed ของ nat มี self-check และ manual_review ที่ไม่มี reviewer แอดมิน → ต้องไม่ถูกนับ
+    const beforeWallet = await api("/wallet", { cookie: cookieNat });
+    assert.equal(beforeWallet.data.monthly.approved_this_month, 0, "self-check/รายการเก่าที่ไม่มีแอดมินอนุมัติต้องไม่นับ");
+    const early = await api("/wallet/claim/monthly", { method: "POST", cookie: cookieNat });
+    assert.equal(early.status, 400, "ยังไม่ถึง 3 เควสที่เข้าเงื่อนไขต้องรับไม่ได้");
+
+    // ผู้สร้างเควสที่ไม่ใช่แอดมินอนุมัติให้ B → ต้องไม่นับเช่นกัน
+    const bWallet = await api("/wallet", { cookie: cookieB });
+    assert.equal(bWallet.data.monthly.approved_this_month, 0, "ผู้สร้างเควสที่ไม่ใช่แอดมินอนุมัติต้องไม่นับ");
+
+    // สร้างเควสกลาง/ยาก 3 อัน ให้ nat ทำ แล้วแอดมินอนุมัติ
+    for (let i = 1; i <= 3; i += 1) {
+      const q = await api("/quests", {
+        method: "POST", cookie: cookieAdmin,
+        body: {
+          title: `ทดสอบรางวัลรายเดือน ${RUN} #${i}`,
+          description: "เควสทดสอบสำหรับตรวจเงื่อนไขรางวัลรายเดือน",
+          type: "life", difficulty: "hard",
+        },
+      });
+      assert.equal(q.status, 201, JSON.stringify(q.data));
+      assert.equal(q.data.verification, "manual_review");
+      const join = await api("/quests/" + q.data.id + "/join", { method: "POST", cookie: cookieNat });
+      assert.equal(join.status, 201);
+      const sub = await api("/quests/" + q.data.id + "/submit", {
+        method: "POST", cookie: cookieNat,
+        body: { evidence: `หลักฐานทดสอบรายเดือนครั้งที่ ${i} ทำครบตามที่กำหนด ใช้เวลา 2 ชั่วโมง` },
+      });
+      assert.equal(sub.status, 200);
+      const dec = await api("/quest-submissions/" + sub.data.submission.id + "/decision", {
+        method: "POST", cookie: cookieAdmin, body: { approve: true, note: "ตรวจโดยแอดมิน" },
+      });
+      assert.equal(dec.status, 200);
+    }
+
+    const walletBeforeClaim = await api("/wallet", { cookie: cookieNat });
+    assert.equal(walletBeforeClaim.data.monthly.approved_this_month, 3, "ต้องนับครบ 3 เควสที่แอดมินอนุมัติ");
+    assert.equal(walletBeforeClaim.data.monthly.eligible, true);
+
     const claim = await api("/wallet/claim/monthly", { method: "POST", cookie: cookieNat });
     assert.equal(claim.status, 200);
-    assert.equal(claim.data.amount, 360, "300 ฐาน + 20×3 เควสที่ผ่านเดือนนี้");
+    assert.equal(claim.data.amount, 360, "300 ฐาน + 20×3 เควสที่เข้าเงื่อนไข");
     const again = await api("/wallet/claim/monthly", { method: "POST", cookie: cookieNat });
     assert.equal(again.status, 409);
     const after = await api("/me", { cookie: cookieNat });

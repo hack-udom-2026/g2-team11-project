@@ -163,3 +163,31 @@ test("Motion V7: surface motion signatures, ambient layers, pointer glow, richer
   const tail = css.slice(css.lastIndexOf("V7 MOTION FINISH"));
   assert.ok(/prefers-reduced-motion: reduce/.test(tail) && /\.cursor-glow \{ display: none/.test(tail), "V7 must respect reduced motion");
 });
+
+test("Phase 2: landing UX, accessibility, demo labels and text honesty", () => {
+  const html = readFileSync(path.join(ROOT, "webpage/index.html"), "utf8");
+  const css = readFileSync(path.join(ROOT, "webpage/style.css"), "utf8");
+  const js = readFileSync(path.join(ROOT, "webpage/script.js"), "utf8");
+  const api = readFileSync(path.join(ROOT, "api/index.js"), "utf8");
+
+  assert.ok(/\[hidden\]\s*\{[^}]*display:\s*none\s*!important/.test(css), "must have global [hidden] rule");
+  assert.ok(/<main id="main-content">/.test(html) && /href="#main-content"/.test(html), "skip link must target main-content");
+  const asideIdx = html.indexOf('class="app-sidebar"');
+  const mainIdx = html.indexOf('<main id="main-content">');
+  const mainEnd = html.indexOf("</main>");
+  assert.ok(asideIdx > -1 && asideIdx < mainIdx, "sidebar must be outside and before main");
+  assert.ok(!html.slice(mainIdx, mainEnd).includes("<aside"), "sidebar must not be inside main");
+  assert.ok(/\.hero-visual \.float-toast\s*\{[\s\S]*?position:\s*relative/.test(css), "toast must sit in flow below player card");
+  assert.ok(/body\[data-mode="light"\] \.dash-lv-pill/.test(css), "light mode level pill needs contrast fix");
+  assert.ok(!/4\.9\s*·\s*312/.test(html), "fake review count must be removed");
+  assert.ok(/ตัวอย่าง \(เดโม\)/.test(html) && /ตัวอย่างคอร์ส \(เดโม\)/.test(html), "landing cards must be marked demo");
+  assert.ok(/href="#\/market">ไปที่มาร์เก็ตเพลส/.test(html), "landing product button must link to marketplace");
+  assert.ok(/href="#\/community">ชุมชน/.test(html), "footer must include community link");
+  assert.ok(!/>Extended</.test(html), "license label must be Thai + English");
+  assert.ok(/Nova AI \(เดโม\)/.test(html) && /Nova AI \(เดโม\)/.test(js), "use Nova AI (เดโม) consistently");
+  for (const bad of ["เควสรอย", "โลดเดียวดาย", "พремียม", "ระยะเวลา (duration_type)", "โดเมนความรู้ (dev_domain)", "body[data-theme]", "Option A", "verification_status</span>", "บทบาท (role)"]) {
+    assert.ok(!js.includes(bad) && !html.includes(bad), "dev term/typo must be removed: " + bad);
+  }
+  assert.ok(/function replaceThaiPhrase/.test(js) && !/out\.split\(k\)\.join/.test(js), "i18n must not replace Thai substrings mid-word");
+  assert.ok(/countMonthlyQualifiedQuests/.test(api) && /reviewer\.role = 'admin'/.test(api), "monthly XEN must count only admin-approved manual_review quests");
+});

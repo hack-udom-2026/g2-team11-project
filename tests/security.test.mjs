@@ -269,3 +269,31 @@ test("security — fresh seed does not accept old admin123 password", async (t) 
   const old = await api("/auth/login", { method: "POST", body: { username: "admin", password: "admin123" } });
   assert.equal(old.status, 401);
 });
+
+test("security — seed บัญชีทดสอบ/ข้อมูลเดโมเฉพาะ local/preview ไม่สร้างบน production host", async (t) => {
+  const prodOrigin = "https://hack-g2-team11-project.hack-udom-2026.workers.dev";
+  const prodHost = "hack-g2-team11-project.hack-udom-2026.workers.dev";
+  // Miniflare's Node HTTP adapter rewrites Host to 127.0.0.1 — ส่ง host จริงผ่าน x-forwarded-host แบบเดียวกับ proxy
+  const prodHeaders = { "x-forwarded-host": prodHost, "x-forwarded-proto": "https" };
+  const prod = await bootWorker({ bindings: { ADMIN_PASSWORD, APP_ORIGIN: prodOrigin } });
+  t.after(() => prod.dispose());
+  const health = await prod.mf.dispatchFetch("http://localhost/api/health", { headers: prodHeaders });
+  assert.equal(health.status, 200);
+  const db = await prod.mf.getD1Database("DB");
+  const users = await db.prepare("SELECT COUNT(*) c FROM users").first();
+  assert.equal(users.c, 0, "production host ต้องไม่ถูก seed บัญชีทดสอบ");
+  const login = await prod.mf.dispatchFetch("http://localhost/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: prodOrigin, ...prodHeaders },
+    body: JSON.stringify({ username: "nat", password: "1234" }),
+  });
+  assert.equal(login.status, 401, "บัญชีทดสอบต้องไม่มีใน production");
+
+  const preview = await bootWorker({ bindings: { ADMIN_PASSWORD, APP_ORIGIN: prodOrigin, SEED_DEMO: "true" } });
+  t.after(() => preview.dispose());
+  const previewHealth = await preview.mf.dispatchFetch("http://localhost/api/health", { headers: prodHeaders });
+  assert.equal(previewHealth.status, 200);
+  const previewDb = await preview.mf.getD1Database("DB");
+  const previewUsers = await previewDb.prepare("SELECT COUNT(*) c FROM users").first();
+  assert.ok(previewUsers.c > 0, "preview ที่ตั้ง SEED_DEMO=true ต้อง seed ได้");
+});

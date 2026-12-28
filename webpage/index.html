@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <a class="skip-link" href="#top">ข้ามไปยังเนื้อหาหลัก</a>
+  <a class="skip-link" href="#main-content">ข้ามไปยังเนื้อหาหลัก</a>
   <div class="bg-grid" aria-hidden="true"></div>
   <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
   <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
@@ -43,14 +43,48 @@
     </nav>
   </header>
 
-  <main id="top">
+  <div class="app-layout">
+    <aside class="app-sidebar" id="appSidebar" aria-label="เมนูหลัก">
+      <span class="side-pill" aria-hidden="true"></span>
+      <div class="side-brand">
+        <a class="logo" href="#/dashboard" aria-label="Amanah up">
+          <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-7 6 7"/></svg></span>
+          <span class="logo-text">Amanah <em>up</em></span>
+        </a>
+        <span class="side-caption">Real-Life RPG</span>
+      </div>
+      <div class="side-group">
+        <span class="side-label">พื้นที่ทำงาน</span>
+        <a href="#/dashboard" data-side="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20a1 1 0 01-1 1h-4.5v-6h-5v6H5a1 1 0 01-1-1z"/></svg><span>แดชบอร์ด</span></a>
+        <a href="#/quests" data-side="quests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-3-6 3z"/><path d="M9 9h6M9 12.5h4"/></svg><span>เควส</span></a>
+        <a href="#/skills" data-side="skills"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-7"/><path d="M12 14l-4-3M12 14l4-3"/><path d="M12 4l3.5 4h-2l3 4h-9l3-4h-2z"/></svg><span>ต้นไม้สกิล</span></a>
+        <a href="#/profile" data-side="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.5-5.4 7-5.4s6.2 1.8 7 5.4"/></svg><span>โปรไฟล์</span></a>
+      </div>
+      <div class="side-group">
+        <span class="side-label">สังคมและคลัง</span>
+        <a href="#/community" data-side="community"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.4-3 2.5-4.7 5.5-4.7s5.1 1.7 5.5 4.7"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.6c2.4.2 4 1.7 4.4 4.4"/></svg><span>ชุมชน</span></a>
+        <a href="#/leaderboard" data-side="leaderboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 01-8 0z"/><path d="M8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8.5 20h7M9.5 17h5"/></svg><span>กระดานผู้นำ</span></a>
+        <a href="#/market" data-side="market"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9a2.5 2.5 0 005 0 2.5 2.5 0 005 0 2.5 2.5 0 005 0"/><path d="M5 11v9h14v-9M9 20v-5h6v5"/></svg><span>มาร์เก็ตเพลส</span></a>
+        <a href="#/wallet" data-side="wallet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 016.5 5H18v3"/><rect x="4" y="8" width="16" height="12" rx="2.5"/><path d="M15 14h2"/></svg><span>กระเป๋า XEN</span></a>
+      </div>
+      <div class="side-group side-secondary">
+        <span class="side-label">เครื่องมือ</span>
+        <a href="#/companion" data-side="companion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/></svg><span>Nova AI (เดโม)</span></a>
+        <a href="#/world" data-side="world"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M3.5 12h17"/></svg><span>My World</span></a>
+        <a href="#/achievements" data-side="achievements"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5"/><path d="M8.5 13.5L7 21l5-2.5L17 21l-1.5-7.5"/></svg><span>รางวัล</span></a>
+        <a href="#/settings" data-side="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>ตั้งค่า</span></a>
+        <a href="#/admin" data-side="admin" data-admin-only hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><span>ห้องแอดมิน</span></a>
+      </div>
+    </aside>
+
+    <main id="main-content">
     <div id="landing">
       <section class="hero">
         <div class="container hero-grid">
           <div class="hero-text">
             <span class="hero-badge"><i class="dot"></i>Real-Life RPG · แพลตฟอร์มพัฒนาตนเองยุคใหม่</span>
             <h1 class="hero-title">เปลี่ยน<span class="grad-text">ชีวิตจริง</span><br>ให้เป็น<span class="grad-text">เกม RPG</span> ของคุณ</h1>
-            <p class="hero-sub">ทุกกิจกรรมที่มีความหมาย อ่านหนังสือ ออกกำลังกาย เรียนสกิลใหม่ กลายเป็นเควสที่ให้ EXP สะสมเลเวล ปลดล็อกต้นไม้สกิล และเติบโตไปพร้อม AI คอมพาเนียนและชุมชนนักผจญภัย</p>
+            <p class="hero-sub">ทุกกิจกรรมที่มีความหมาย อ่านหนังสือ ออกกำลังกาย เรียนสกิลใหม่ กลายเป็นเควสที่ให้ EXP สะสมเลเวล ปลดล็อกต้นไม้สกิล และเติบโตไปพร้อม Nova AI (เดโม) และชุมชนนักผจญภัย</p>
             <div class="hero-actions">
               <a class="btn btn-primary btn-lg" href="#/register">
                 เริ่มการผจญภัย
@@ -61,7 +95,7 @@
             <ul class="hero-points">
               <li>เหมาะกับทุกช่วงวัย</li>
               <li>เควสออกแบบเฉพาะบุคคล</li>
-              <li>AI อยู่ข้างคุณ 24 ชั่วโมง</li>
+              <li>Nova AI (เดโม) แนะนำตามกฎอัตโนมัติ</li>
             </ul>
           </div>
 
@@ -110,7 +144,7 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 12a4 4 0 100-8 4 4 0 000 8z"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
                 </div>
                 <div>
-                  <div class="pc-name">นักผจญภัย <i class="v-tick" title="ยืนยันตัวตนแล้ว">✓</i></div>
+                  <div class="pc-name">นักผจญภัย <i class="v-tick" title="ยืนยันตัวตนแล้ว">✓</i> <span class="badge b-ai">ตัวอย่าง (เดโม)</span></div>
                   <div class="pc-class">ผู้แสวงหาความรู้ · <span class="title-chip">👑 นักสำรวจเส้นทางใหม่</span></div>
                 </div>
                 <div class="pc-level"><small>LV</small><b>42</b></div>
@@ -122,7 +156,7 @@
               <div class="pc-xen"><span class="xen-pill big">◈ 2,180 XEN</span><small class="muted">สกุลเงินภายใน — แยกจาก EXP</small></div>
               <div class="pc-stats">
                 <div class="pc-stat"><span>เลเวลรวม</span><b>42</b></div>
-                <div class="pc-stat"><span>มิติสกิล</span><b>31</b></div>
+                <div class="pc-stat"><span>สกิลที่ปลดล็อก</span><b>21</b></div>
                 <div class="pc-stat"><span>ความสำเร็จ</span><b>17</b></div>
                 <div class="pc-stat"><span>การเรียนรู้</span><b>28</b></div>
               </div>
@@ -144,9 +178,9 @@
       <section id="systems" class="section">
         <div class="container">
           <div class="section-head reveal">
-            <span class="section-tag">13 ระบบหลัก</span>
+            <span class="section-tag">ระบบเด่น 6 ด้าน</span>
             <h2 class="section-title">ทุกความเติบโต อยู่ใน<em class="grad-text">โลกใบเดียวกัน</em></h2>
-            <p class="section-sub">ระบบทั้งหมดเชื่อมถึงกันเป็นหนึ่งเดียว ทำเควสเพื่อเลเวลอัป ใช้สกิลสร้างผลงาน และแลกเปลี่ยนความรู้กับชุมชนนักผจญภัย</p>
+            <p class="section-sub">จาก 13 ระบบที่ใช้งานได้จริงบนเว็บนี้ — ทำเควสเพื่อเลเวลอัป ใช้สกิลสร้างผลงาน และแลกเปลี่ยนความรู้กับชุมชนนักผจญภัย</p>
           </div>
           <div class="cards-grid">
             <article class="card reveal" data-delay="0">
@@ -154,7 +188,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></svg>
               </div>
               <h3>ระบบเควส</h3>
-              <p>เควสประจำวัน เควสเรียนรู้ เควสทักษะ เควสชีวิต เควสท้าทาย และเควสระยะยาว เควสง่ายยืนยันเองได้ เควสยากต้องมีหลักฐานหรือให้ AI ตรวจสอบ</p>
+              <p>เควสประจำวัน เควสเรียนรู้ เควสทักษะ เควสชีวิต เควสท้าทาย และเควสระยะยาว เควสง่ายยืนยันเองได้ เควสกลางและยากต้องมีหลักฐานและให้ผู้สร้างเควสหรือแอดมินตรวจสอบ</p>
             </article>
             <article class="card reveal" data-delay="1">
               <div class="card-icon">
@@ -167,8 +201,8 @@
               <div class="card-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="10" rx="3"/><path d="M12 8V5.5"/><circle cx="12" cy="4" r="1.4"/><path d="M5 12H3M21 12h-2"/><circle cx="9.5" cy="13" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13" r="1.1" fill="currentColor" stroke="none"/></svg>
               </div>
-              <h3>AI คอมพาเนียน</h3>
-              <p>เพื่อนคู่ใจที่รวมผู้ช่วยส่วนตัว ครูส่วนตัว และเพื่อนร่วมผจญภัยไว้ในหนึ่งเดียว โดยมี AI เอเจนต์เฉพาะทาง 9 ตัวทำงานเบื้องหลัง</p>
+              <h3>Nova AI (เดโม)</h3>
+              <p>ผู้ช่วยตอบคำถามแบบเดโมด้วยกฎอัตโนมัติ แบ่งเป็น 9 หมวดคำตอบ ครอบคลุมเควส สกิล XEN และชุมชน — ไม่ได้เรียกใช้บริการ AI ภายนอก</p>
             </article>
             <article class="card reveal" data-delay="1">
               <div class="card-icon">
@@ -182,14 +216,14 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 20c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M16.5 15.2c2.4.4 4 2.2 4 4.8"/></svg>
               </div>
               <h3>ชุมชนนักผจญภัย</h3>
-              <p>เพื่อน กลุ่ม โพสต์ คอมเมนต์ เควสชุมชน กระดานผู้นำ และยศประจำชุมชน ที่ทำให้การเติบโตไม่ต้องโลดเดียวดาย</p>
+              <p>เพื่อน กลุ่ม โพสต์ คอมเมนต์ ชาเลนจ์ชุมชน กระดานผู้นำ และยศประจำชุมชน ที่ทำให้การเติบโตไม่ต้องโดดเดี่ยว</p>
             </article>
             <article class="card reveal" data-delay="3">
               <div class="card-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12a2 2 0 01-2 2H7a2 2 0 01-2-2l1-12z"/><path d="M9 10.5V7a3 3 0 016 0v3.5"/></svg>
               </div>
               <h3>มาร์เก็ตเพลสความรู้</h3>
-              <p>ซื้อขายอีบุ๊ก คอร์ส สรุปการเรียน เทมเพลต และไกด์ พร้อมระบบราคาไฮบริดโดย AI และสัญญาอนุญาต 4 รูปแบบ</p>
+              <p>ซื้อขายอีบุ๊ก คอร์ส สรุปการเรียน เทมเพลต และไกด์ ด้วย XEN พร้อมระบบประเมินราคาตามกฎอัตโนมัติ (เดโม) และสัญญาอนุญาต 4 รูปแบบ</p>
             </article>
           </div>
         </div>
@@ -206,7 +240,7 @@
             <div class="step reveal" data-delay="0">
               <div class="step-num">01</div>
               <h3>เลือกเควส</h3>
-              <p>เลือกจากเควสที่ AI แนะนำ หรือสร้างเควสของตัวเอง ตามเป้าหมายที่อยากไปถึง</p>
+              <p>เลือกจากเควสที่ระบบแนะนำตามสกิลของคุณ หรือสร้างเควสของตัวเองตามเป้าหมายที่อยากไปถึง</p>
             </div>
             <div class="step reveal" data-delay="1">
               <div class="step-num">02</div>
@@ -230,7 +264,7 @@
             <span class="rank-chip">ความสำเร็จและเบดจ์<strong>Achievements</strong></span>
             <span class="rank-chip">การเรียนรู้<strong>Learning</strong></span>
           </div>
-          <p class="economy-note reveal">กติกาสำคัญ ทำเควสได้ EXP เท่านั้น ไม่ได้สกุลเงินภายใน XEN ไม่ว่ากรณีใด — XEN แยกจาก EXP สมบูรณ์ มาจากรางวัลระยะยาว การขายความรู้ และการโอนระหว่างบัญชีที่ผ่านการยืนยันตัวตนเท่านั้น</p>
+          <p class="economy-note reveal">กติกาสำคัญ: ทำเควสได้ EXP เท่านั้น ไม่มีรางวัล XEN ต่อเควส — XEN แยกจาก EXP สมบูรณ์ มาจากการขายความรู้ การโอนระหว่างบัญชีที่ยืนยันตัวตน แอดมินมอบ และรางวัลรายเดือน/ครบรอบ โดยรางวัลรายเดือนนับเฉพาะเควสกลางหรือยากที่แอดมินอนุมัติแล้วอย่างน้อย 3 อันในเดือนนั้น</p>
         </div>
       </section>
 
@@ -238,20 +272,20 @@
         <div class="container">
           <div class="stats-grid reveal">
             <div class="stat">
-              <div class="stat-num"><span data-count="13">0</span><i>+</i></div>
-              <div class="stat-label">ระบบหลักที่เชื่อมต่อกัน</div>
+              <div class="stat-num"><span data-count="13">13</span></div>
+              <div class="stat-label">ระบบที่ใช้งานได้จริง</div>
             </div>
             <div class="stat">
-              <div class="stat-num"><span data-count="6">0</span></div>
+              <div class="stat-num"><span data-count="6">6</span></div>
               <div class="stat-label">ประเภทเควสให้เลือกทำ</div>
             </div>
             <div class="stat">
-              <div class="stat-num"><span data-count="4">0</span></div>
-              <div class="stat-label">มิติของยศความก้าวหน้า</div>
+              <div class="stat-num"><span data-count="4">4</span></div>
+              <div class="stat-label">มิติความก้าวหน้า</div>
             </div>
             <div class="stat">
-              <div class="stat-num"><span data-count="9">0</span></div>
-              <div class="stat-label">AI เอเจนต์ผู้ช่วย</div>
+              <div class="stat-num"><span data-count="9">9</span></div>
+              <div class="stat-label">หมวดคำตอบของ Nova AI (เดโม)</div>
             </div>
           </div>
         </div>
@@ -273,7 +307,7 @@
                 <span class="benefit-icon">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 4.5L18.5 9l-4.8 1.5L12 15l-1.7-4.5L5.5 9l4.8-1.5z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>
                 </span>
-                <div><b>ราคาไฮบริดโดย AI</b><span>ประเมินจากคุณภาพ ความสมบูรณ์ ความเป็นต้นฉบับ ความยาก และความต้องการของตลาด</span></div>
+                <div><b>ราคาประเมินตามกฎอัตโนมัติ (เดโม)</b><span>คำนวณจากประเภทงาน ความยาวคำอธิบาย เค้าโครงเนื้อหา และเลเวลผู้ขาย — ยังไม่ใช่ AI จริง</span></div>
               </li>
               <li>
                 <span class="benefit-icon">
@@ -287,7 +321,7 @@
               <span class="license-chip">ใช้ส่วนตัว</span>
               <span class="license-chip">ใช้เพื่อการศึกษา</span>
               <span class="license-chip">ใช้เชิงพาณิชย์</span>
-              <span class="license-chip">Extended</span>
+              <span class="license-chip">แบบขยายสิทธิ์ (Extended)</span>
             </div>
           </div>
           <div class="split-visual reveal" data-delay="1">
@@ -296,28 +330,18 @@
               <div class="stack-back stack-back-2"></div>
               <article class="product-card">
                 <div class="product-top">
-                  <span class="badge-hot">คอร์สยอดนิยม</span>
-                  <span class="badge-price">ราคาไฮบริดโดย AI</span>
+                  <span class="badge-hot">ตัวอย่างคอร์ส (เดโม)</span>
+                  <span class="badge-price">ราคาประเมินตามกฎอัตโนมัติ</span>
                 </div>
                 <h3>พื้นฐานการเงินสำหรับนักผจญภัยมือใหม่</h3>
-                <p class="product-by">โดย @FinMage · ผู้สร้างอิสระ</p>
-                <div class="product-rating">
-                  <span class="stars">
-                    <svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.6-5.2 4.6 1.5 6.8L12 16.9 5.9 20.3l1.5-6.8L2.2 8.9l6.9-.6z"/></svg>
-                    <svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.6-5.2 4.6 1.5 6.8L12 16.9 5.9 20.3l1.5-6.8L2.2 8.9l6.9-.6z"/></svg>
-                    <svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.6-5.2 4.6 1.5 6.8L12 16.9 5.9 20.3l1.5-6.8L2.2 8.9l6.9-.6z"/></svg>
-                    <svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.6-5.2 4.6 1.5 6.8L12 16.9 5.9 20.3l1.5-6.8L2.2 8.9l6.9-.6z"/></svg>
-                    <svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.6-5.2 4.6 1.5 6.8L12 16.9 5.9 20.3l1.5-6.8L2.2 8.9l6.9-.6z"/></svg>
-                  </span>
-                  <span>4.9 · 312 รีวิว</span>
-                </div>
+                <p class="product-by">ตัวอย่างสินค้า (เดโม) · ยังไม่มีรีวิว</p>
                 <div class="product-meta">
-                  <span>12 บทเรียน</span>
-                  <span>อัปเดตล่าสุด</span>
+                  <span>ตัวอย่าง 2 บทเรียน</span>
+                  <span>ข้อมูลสาธิต</span>
                   <span>สัญญาใช้เพื่อการศึกษา</span>
                 </div>
                 <div class="product-foot">
-                  <span class="btn btn-ghost btn-sm">ดูรายละเอียดเร็ว ๆ นี้</span>
+                  <a class="btn btn-ghost btn-sm" href="#/market">ไปที่มาร์เก็ตเพลส</a>
                 </div>
               </article>
             </div>
@@ -339,40 +363,9 @@
       </section>
     </div>
 
-    <aside class="app-sidebar" id="appSidebar" aria-label="เมนูหลัก">
-      <span class="side-pill" aria-hidden="true"></span>
-      <div class="side-brand">
-        <a class="logo" href="#/dashboard" aria-label="Amanah up">
-          <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-7 6 7"/></svg></span>
-          <span class="logo-text">Amanah <em>up</em></span>
-        </a>
-        <span class="side-caption">Real-Life RPG</span>
-      </div>
-      <div class="side-group">
-        <span class="side-label">พื้นที่ทำงาน</span>
-        <a href="#/dashboard" data-side="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20a1 1 0 01-1 1h-4.5v-6h-5v6H5a1 1 0 01-1-1z"/></svg><span>แดชบอร์ด</span></a>
-        <a href="#/quests" data-side="quests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-3-6 3z"/><path d="M9 9h6M9 12.5h4"/></svg><span>เควส</span></a>
-        <a href="#/skills" data-side="skills"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-7"/><path d="M12 14l-4-3M12 14l4-3"/><path d="M12 4l3.5 4h-2l3 4h-9l3-4h-2z"/></svg><span>ต้นไม้สกิล</span></a>
-        <a href="#/profile" data-side="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.5-5.4 7-5.4s6.2 1.8 7 5.4"/></svg><span>โปรไฟล์</span></a>
-      </div>
-      <div class="side-group">
-        <span class="side-label">สังคมและคลัง</span>
-        <a href="#/community" data-side="community"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.4-3 2.5-4.7 5.5-4.7s5.1 1.7 5.5 4.7"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.6c2.4.2 4 1.7 4.4 4.4"/></svg><span>ชุมชน</span></a>
-        <a href="#/leaderboard" data-side="leaderboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 01-8 0z"/><path d="M8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8.5 20h7M9.5 17h5"/></svg><span>กระดานผู้นำ</span></a>
-        <a href="#/market" data-side="market"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9a2.5 2.5 0 005 0 2.5 2.5 0 005 0 2.5 2.5 0 005 0"/><path d="M5 11v9h14v-9M9 20v-5h6v5"/></svg><span>มาร์เก็ตเพลส</span></a>
-        <a href="#/wallet" data-side="wallet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 016.5 5H18v3"/><rect x="4" y="8" width="16" height="12" rx="2.5"/><path d="M15 14h2"/></svg><span>กระเป๋า XEN</span></a>
-      </div>
-      <div class="side-group side-secondary">
-        <span class="side-label">เครื่องมือ</span>
-        <a href="#/companion" data-side="companion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/></svg><span>Nova AI</span></a>
-        <a href="#/world" data-side="world"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M3.5 12h17"/></svg><span>My World</span></a>
-        <a href="#/achievements" data-side="achievements"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5"/><path d="M8.5 13.5L7 21l5-2.5L17 21l-1.5-7.5"/></svg><span>รางวัล</span></a>
-        <a href="#/settings" data-side="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>ตั้งค่า</span></a>
-        <a href="#/admin" data-side="admin" data-admin-only hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><span>ห้องแอดมิน</span></a>
-      </div>
-    </aside>
     <div id="app" hidden></div>
-  </main>
+    </main>
+  </div>
 
   <footer class="footer">
     <div class="container footer-inner">
@@ -385,8 +378,9 @@
       <p class="footer-tag">ทุกวันที่ผ่านไป คือ EXP ที่คุณสะสมได้</p>
       <ul class="footer-links">
         <li><a href="#/dashboard">แดชบอร์ด</a></li>
-        <li><a href="#/quests">ศูนย์เควส</a></li>
+        <li><a href="#/quests">เควส</a></li>
         <li><a href="#/skills">ต้นไม้สกิล</a></li>
+        <li><a href="#/community">ชุมชน</a></li>
         <li><a href="#/market">มาร์เก็ตเพลส</a></li>
         <li><a href="#/wallet">กระเป๋า XEN</a></li>
         <li><a href="#/leaderboard">กระดานผู้นำ</a></li>

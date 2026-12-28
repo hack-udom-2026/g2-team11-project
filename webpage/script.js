@@ -85,7 +85,7 @@ const I18N_EN = {
   "กำลังทำ": "In progress", "ผ่านแล้ว": "Approved", "รอตรวจ": "Pending review", "ไม่ผ่าน": "Rejected",
   "ง่าย": "Easy", "กลาง": "Medium", "ยาก": "Hard", "ทั้งหมด": "All",
   "ประจำวัน": "Daily", "การเรียนรู้": "Learning", "ทักษะ": "Skill", "ชีวิต": "Life", "ท้าทาย": "Challenge", "ระยะยาว": "Long-term",
-  "เควสหลัก": "Main quest", "เควสรอย": "Side quest", "เควสพิเศษ": "Special quest",
+  "เควสหลัก": "Main quest", "เควสรอง": "Side quest", "เควสพิเศษ": "Special quest",
   "รายวัน": "Daily", "รายสัปดาห์": "Weekly", "รายเดือน": "Monthly", "ไมล์สโตน": "Milestone",
   "ยืนยันด้วยตนเอง": "Self-check", "ตรวจโดยผู้สร้างเควส/แอดมิน": "Reviewed by creator/admin",
   "รับเควสนี้": "Accept quest", "รับเควสแรกเลย!": "Accept your first quest!", "ส่งผลงาน": "Submit work",
@@ -122,8 +122,13 @@ const I18N_EN = {
   "ทุกความเติบโต อยู่ในโลกใบเดียวกัน": "All your growth, in one world",
   "ทุกวันที่ผ่านไป คือ EXP ที่คุณสะสมได้": "Every day is EXP you have earned",
   "อ่านหนังสือ 30 นาที": "Read for 30 minutes",
-  "เหมาะกับทุกช่วงวัย": "For every age", "เควสออกแบบเฉพาะบุคคล": "Personalized quests", "AI อยู่ข้างคุณ 24 ชั่วโมง": "AI by your side 24/7",
-  "ระบบเควส": "Quest system", "ต้นไม้สกิล": "Skill tree", "AI คอมพาเนียน": "AI Companion", "ชุมชนนักผจญภัย": "Adventurer community",
+  "เหมาะกับทุกช่วงวัย": "For every age", "เควสออกแบบเฉพาะบุคคล": "Personalized quests", "Nova AI (เดโม) แนะนำตามกฎอัตโนมัติ": "Nova AI (Demo) suggests with automatic rules",
+  "ระบบเควส": "Quest system", "ต้นไม้สกิล": "Skill tree", "Nova AI (เดโม)": "Nova AI (Demo)", "ชุมชนนักผจญภัย": "Adventurer community",
+  "ระบบเด่น 6 ด้าน": "6 featured systems", "ระบบที่ใช้งานได้จริง": "Working systems", "มิติความก้าวหน้า": "Progression dimensions",
+  "หมวดคำตอบของ Nova AI (เดโม)": "Nova AI (Demo) topics", "ตัวอย่าง (เดโม)": "Sample (Demo)",
+  "ตัวอย่างคอร์ส (เดโม)": "Sample course (Demo)", "ไปที่มาร์เก็ตเพลส": "Go to marketplace",
+  "แบบขยายสิทธิ์ (Extended)": "Extended license", "ราคาประเมินตามกฎอัตโนมัติ": "Automatic rule-based price",
+  "ราคาประเมินตามกฎอัตโนมัติ (เดโม)": "Automatic rule-based price (Demo)",
   "มาร์เก็ตเพลสความรู้": "Knowledge marketplace", "ระบบความก้าวหน้า": "Progression system", "เลือกเควส": "Choose a quest",
   "ลงมือทำจริง": "Take real action", "ยืนยันผลงาน": "Verify your work", "รับ EXP และรางวัล": "Earn EXP & rewards",
   "สร้างตัวละครใหม่": "Create a new character", "เริ่มต้นใช้งาน": "Getting started", "สวัสดี": "Hello",
@@ -150,11 +155,11 @@ const I18N_EN = {
   "ตัวอย่าง": "Sample", "ผู้ขาย": "Seller", "รีวิว": "Reviews", "เขียนรีวิว": "Write a review", "ส่งรีวิว": "Submit review",
   "คะแนน": "Rating", "ดาว": "stars", "ซื้อแล้ว": "Purchased", "อยู่ในคลังแล้ว": "In your library",
   "สัญญาอนุญาต": "License", "ใช้ส่วนตัว": "Personal", "ใช้เพื่อการศึกษา": "Educational", "ใช้เชิงพาณิชย์": "Commercial",
-  "ราคาไฮบริดโดย AI": "AI hybrid pricing", "ให้ AI ประเมินราคา": "Evaluate price with AI", "ลงขายสินค้าใหม่": "List a new product",
+  "ราคาประเมินตามกฎอัตโนมัติ": "Automatic rule-based price", "ประเมินราคาตามกฎอัตโนมัติ": "Estimate price by rules", "ลงขายสินค้าใหม่": "List a new product",
   "สินค้าของฉัน": "My products", "แดชบอร์ดผู้สร้าง": "Creator dashboard", "ขายความรู้ของคุณ": "Sell your knowledge",
   "บัญชีส่วนตัว & ความปลอดภัย": "Account & security", "โหมดการแสดงผล": "Display mode",
   "ธีมของโลก": "World theme", "ธีมสีหน้าเว็บ": "Accent theme", "หอเกียรติยศของฉัน": "My hall of fame",
-  "กลุ่มดาวแห่งสกิล": "Skill constellation", "เอเจนต์เบื้องหลัง 9 ตัว": "9 agents behind the scenes",
+  "กลุ่มดาวแห่งสกิล": "Skill constellation", "Nova AI (เดโม) · 9 หมวดคำตอบ": "Nova AI (Demo) · 9 topics",
   "พิมพ์ข้อความถึง Nova...": "Message Nova...", "คำถามแนะนำ": "Suggested questions", "หมายเหตุ": "Note",
   "รายงาน": "Report", "แจ้งเตือน": "Notifications", "คัดลอก": "Copy", "คัดลอกลิงก์แล้ว": "Link copied",
   "ไม่พบข้อมูล": "No data found", "ไม่พบผู้ใช้นี้": "User not found", "ไม่พบสินค้านี้": "Product not found",
@@ -190,14 +195,56 @@ Object.assign(I18N_EN, {
   "เครื่องมือ": "Tools", "เป้าหมาย": "Goal", "ระดับ": "Level",
   "พื้นที่ทำงาน": "Workspace", "สังคมและคลัง": "Community & vault", "เปลี่ยนชีวิตจริงให้เป็นเกม RPG": "Turn real life into an RPG",
   "รางวัล": "Rewards", "กระดานผู้นำ": "Leaderboard",
+  "สถานะยืนยันตัวตน": "Verification status", "สิทธิ์ผู้ใช้": "User role", "ธีมสีหน้าเว็บ": "Website theme",
+  "สำหรับคุณ (ตามสกิล)": "For you (by skill)", "คำอธิบาย (อย่างน้อย 50 ตัวอักษร — ระบบใช้คำนวณราคา)": "Description (at least 50 characters — used to calculate price)",
+  "ระยะเวลา": "Duration", "โดเมนความรู้": "Knowledge domain", "ผู้ช่วย": "Companion",
+  "Nova AI (เดโม) · เควส": "Nova AI (Demo) · Quests", "Nova AI (เดโม) · การเรียนรู้": "Nova AI (Demo) · Learning",
+  "Nova AI (เดโม) · ตรวจสอบ": "Nova AI (Demo) · Verification", "Nova AI (เดโม) · สกิล": "Nova AI (Demo) · Skills",
+  "Nova AI (เดโม) · ผู้ช่วย": "Nova AI (Demo) · Companion", "Nova AI (เดโม) · XEN": "Nova AI (Demo) · XEN",
+  "Nova AI (เดโม) · มาร์เก็ต": "Nova AI (Demo) · Market", "Nova AI (เดโม) · ชุมชน": "Nova AI (Demo) · Community",
+  "Nova AI (เดโม) · ความก้าวหน้า": "Nova AI (Demo) · Progression",
+  "ผู้ช่วยตอบคำถามตามกฎอัตโนมัติ — ไม่ได้เรียกใช้บริการ AI ภายนอก": "Auto-rule Q&A assistant — not connected to external AI services",
+  "ประเมินราคาตามกฎอัตโนมัติ": "Estimate price by automatic rules",
+  "ประเมินราคาเสร็จแล้ว (กฎอัตโนมัติ)": "Price estimated (automatic rules)",
+  "ลงขายสินค้าใหม่ (ประเมินราคาตามกฎอัตโนมัติ)": "List a new product (automatic price estimate)",
+  "ตัวอย่างสินค้า (เดโม)": "Sample product (Demo)",
 });
 const I18N_KEYS = Object.keys(I18N_EN).sort((a, b) => b.length - a.length);
+const THAI_RE = /[\u0E00-\u0E7F]/;
+function isThaiChar(ch) {
+  return !!ch && THAI_RE.test(ch);
+}
+function replaceThaiPhrase(text, key, value) {
+  const guardStart = isThaiChar(key[0]);
+  const guardEnd = isThaiChar(key[key.length - 1]);
+  let from = 0;
+  let out = "";
+  while (from <= text.length) {
+    const idx = text.indexOf(key, from);
+    if (idx < 0) return out + text.slice(from);
+    const before = idx > 0 ? text[idx - 1] : "";
+    const after = idx + key.length < text.length ? text[idx + key.length] : "";
+    const blocked = (guardStart && isThaiChar(before)) || (guardEnd && isThaiChar(after));
+    if (blocked) {
+      out += text.slice(from, idx + key.length);
+      from = idx + key.length;
+      continue;
+    }
+    out += text.slice(from, idx) + value;
+    from = idx + key.length;
+  }
+  return out;
+}
 function translateText(input) {
   if (currentLang !== "en" || !input) return input;
   let out = String(input);
-  if (!/[฀-๿]/.test(out)) return out;
+  if (!THAI_RE.test(out)) return out;
+  const lead = (out.match(/^\s*/) || [""])[0];
+  const trail = (out.match(/\s*$/) || [""])[0];
+  const core = out.trim();
+  if (Object.prototype.hasOwnProperty.call(I18N_EN, core)) return lead + I18N_EN[core] + trail;
   for (const k of I18N_KEYS) {
-    if (out.includes(k)) out = out.split(k).join(I18N_EN[k]);
+    if (out.includes(k)) out = replaceThaiPhrase(out, k, I18N_EN[k]);
   }
   out = out.replace(/Amanah up/g, "Amanah up");
   out = out.replace(/LV (\d+)/g, "LV $1");
@@ -341,7 +388,7 @@ const QUEST_TYPE_LABEL = { daily: "ประจำวัน", learning: "กา�
 const DIFF_LABEL = { easy: "ง่าย", medium: "กลาง", hard: "ยาก" };
 const VERIFY_LABEL = { self_check: "ยืนยันด้วยตนเอง", manual_review: "ตรวจโดยผู้สร้างเควส/แอดมิน", self: "ยืนยันด้วยตนเอง", evidence: "ตรวจโดยผู้สร้างเควส/แอดมิน", ai: "ตรวจโดยผู้สร้างเควส/แอดมิน" };
 function verifyLabel(v) { return VERIFY_LABEL[v] || v; }
-const QUEST_STRUCTURE_LABEL = { main: "เควสหลัก", side: "เควสรอย", special: "เควสพิเศษ", boss: "Boss Quest" };
+const QUEST_STRUCTURE_LABEL = { main: "เควสหลัก", side: "เควสรอง", special: "เควสพิเศษ", boss: "บอสเควส (Boss Quest)" };
 const QUEST_DURATION_LABEL = { daily: "รายวัน", weekly: "รายสัปดาห์", long_term: "ระยะยาว", monthly: "รายเดือน", milestone: "ไมล์สโตน" };
 const DOMAIN_LABEL = {
   life: "Life · ชีวิต",
@@ -374,7 +421,7 @@ const LICENSE_INFO = [
   ["personal", "ใช้ส่วนตัว", 1, "ใช้กับตัวเองคนเดียว"],
   ["educational", "ใช้เพื่อการศึกษา", 1.5, "ใช้ในห้องเรียนหรือกลุ่มเรียนได้"],
   ["commercial", "ใช้เชิงพาณิชย์", 3, "นำไปใช้ทำรายได้ได้"],
-  ["extended", "Extended", 5, "สิทธิ์ครบทุกด้าน รวมผลงานต่อยอด"],
+  ["extended", "แบบขยายสิทธิ์ (Extended)", 5, "สิทธิ์ครบทุกด้าน รวมผลงานต่อยอด"],
 ];
 const AVATAR_PRESETS = [
   { id: "nova", label: "Nova", from: "#a855f7", to: "#4f7cff", shape: '<path d="M32 9l6.2 13.5 14.8 1.8-10.9 10 3 14.7L32 41.6 18.9 49l3-14.7-10.9-10 14.8-1.8z"/>' },
@@ -387,7 +434,7 @@ const AVATAR_PRESETS = [
   { id: "leaf", label: "Sprout", from: "#34d399", to: "#14b8a6", shape: '<path d="M49 10C24 11 12 24 14 42c18 2 33-10 35-32z"/><path d="M10 54c7-13 17-22 29-29" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="3" stroke-linecap="round"/>' },
 ];
 const PROFILE_THEMES = [
-  ["sapphire", "Sapphire", "น้ำเงินพремียม · ค่าเริ่มต้น"],
+  ["sapphire", "Sapphire", "น้ำเงินพรีเมียม · ค่าเริ่มต้น"],
   ["emerald", "Emerald", "เขียวมรกตสงบ"],
   ["copper", "Copper", "ทองแดงอบอุ่น"],
 ];
@@ -530,9 +577,9 @@ function openReaderModal(item) {
   document.addEventListener("keydown", onKey);
 }
 const AGENT_LABEL = {
-  quest: "Quest Agent", learning: "Learning Agent", verification: "Verification Agent",
-  skill: "Skill Agent", companion: "Companion Agent", economy: "Economy Agent",
-  marketplace: "Marketplace Agent", community: "Community Agent", progression: "Progression Agent",
+  quest: "Nova AI (เดโม) · เควส", learning: "Nova AI (เดโม) · การเรียนรู้", verification: "Nova AI (เดโม) · ตรวจสอบ",
+  skill: "Nova AI (เดโม) · สกิล", companion: "Nova AI (เดโม) · ผู้ช่วย", economy: "Nova AI (เดโม) · XEN",
+  marketplace: "Nova AI (เดโม) · มาร์เก็ต", community: "Nova AI (เดโม) · ชุมชน", progression: "Nova AI (เดโม) · ความก้าวหน้า",
 };
 const SKILL_CATEGORY_LABEL = { life: "ชีวิต", academic: "วิชาการ", professional: "อาชีพ", business: "ธุรกิจ", creative: "สร้างสรรค์", technology: "เทคโนโลยี", social: "สังคม" };
 
@@ -1016,7 +1063,7 @@ function updateNav() {
     '<a href="#/quests">' + iconSvg("quest") + 'ศูนย์เควส</a>' +
     '<a href="#/skills">' + iconSvg("tree") + 'ต้นไม้สกิล</a>' +
     '<a href="#/profile">' + iconSvg("user") + 'โปรไฟล์ตัวละคร</a>' +
-    '<a href="#/companion">' + iconSvg("spark") + 'Nova AI</a>' +
+    '<a href="#/companion">' + iconSvg("spark") + 'Nova AI (เดโม)</a>' +
     '<a href="#/world">My World</a>' +
     '<a href="#/achievements">' + iconSvg("trophy") + 'รางวัลและความสำเร็จ</a>' +
     '<a href="#/wallet">' + iconSvg("wallet") + 'กระเป๋า XEN</a>' +
@@ -1526,7 +1573,10 @@ async function render() {
   updateSectionTabs(outcome.usedVT);
 }
 
-window.addEventListener("hashchange", render);
+window.addEventListener("hashchange", () => {
+  if (location.hash && !location.hash.startsWith("#/")) return;
+  render();
+});
 
 function authShell(inner, title, sub) {
   return '<div class="auth-shell">' +
@@ -2020,7 +2070,7 @@ ROUTES.quest = async (el, id) => {
   const a = data.my_submission;
   const verifyHint = {
     self_check: "เควสง่าย — กดยืนยันด้วยตัวเอง (self-check) ได้เลย ไม่ต้องรอใครตรวจ",
-    manual_review: "เควสกลาง/ยาก — ส่งหลักฐานแล้วรอผู้สร้างเควสหรือแอดมินตรวจ (ผู้ทำเควสอนุมัติตัวเองไม่ได้) AI ช่วยประเมินหลักฐานเป็นคำแนะนำผู้ตรวจเท่านั้น",
+    manual_review: "เควสกลาง/ยาก — ส่งหลักฐานแล้วรอผู้สร้างเควสหรือแอดมินตรวจ (ผู้ทำเควสอนุมัติตัวเองไม่ได้) ระบบช่วยประเมินหลักฐานเป็นคำแนะนำผู้ตรวจเท่านั้น",
   }[verifyLabelKey(q.verification)];
   let mySection = "";
   if (!a || a.status === "rejected") {
@@ -2060,15 +2110,15 @@ ROUTES.quest = async (el, id) => {
     '<div style="margin-bottom:14px">' + questChips(q) + "</div>" +
     '<p style="line-height:1.8">' + esc(q.description || "ไม่มีรายละเอียดเพิ่มเติม") + "</p>" +
     '<hr class="divider"><div class="kv"><span>ประเภท</span><b>' + QUEST_TYPE_LABEL[q.type] + "</b></div>" +
-    '<div class="kv"><span>โครงสร้าง</span><b>' + (QUEST_STRUCTURE_LABEL[q.structure] || "เควสรอย") + "</b></div>" +
-    '<div class="kv"><span>ระยะเวลา (duration_type)</span><b>' + (QUEST_DURATION_LABEL[q.duration_type] || q.duration_type) + "</b></div>" +
-    '<div class="kv"><span>โดเมนความรู้ (dev_domain)</span><b>' + (DOMAIN_LABEL[q.dev_domain] || q.dev_domain) + "</b></div>" +
+    '<div class="kv"><span>โครงสร้าง</span><b>' + (QUEST_STRUCTURE_LABEL[q.structure] || "เควสรอง") + "</b></div>" +
+    '<div class="kv"><span>ระยะเวลา</span><b>' + (QUEST_DURATION_LABEL[q.duration_type] || q.duration_type) + "</b></div>" +
+    '<div class="kv"><span>โดเมนความรู้</span><b>' + (DOMAIN_LABEL[q.dev_domain] || q.dev_domain) + "</b></div>" +
     '<div class="kv"><span>การยืนยัน</span><b>' + verifyLabel(q.verification) + "</b></div>" +
     '<div class="kv"><span>ช่วงอายุ</span><b>' + (q.min_age || q.max_age < 120 ? q.min_age + " - " + (q.max_age >= 120 ? "ไม่จำกัด" : q.max_age) + " ปี" : "ทุกช่วงวัย") + "</b></div>" +
     '<div class="kv"><span>สร้างโดย</span><b>' + esc(data.creator_name) + "</b></div>" +
     '<div class="kv"><span>สร้างเมื่อ</span><b>' + fmtDT(q.created_at) + "</b></div>" +
     '<div class="ai-note" style="margin-top:16px">' + verifyHint + "</div>" +
-    '<div class="ai-note" style="margin-top:10px"><b>กติกาเศรษฐกิจ:</b> เควสให้ EXP เท่านั้น — ไม่มีรางวัล XEN จากเควสไม่ว่ากรณีใด</div></div>' +
+    '<div class="ai-note" style="margin-top:10px"><b>กติกาเศรษฐกิจ:</b> เควสให้ EXP เท่านั้น — ไม่มีรางวัล XEN ต่อเควส (รางวัลรายเดือนนับเฉพาะเควสกลาง/ยากที่แอดมินอนุมัติ)</div></div>' +
     '<div class="panel"><div class="panel-title">เควสของฉัน</div>' +
     (a ? '<div style="margin-bottom:14px">' + attemptBadge(a.status) + "</div>" : '<p class="hint" style="margin-bottom:14px">ยังไม่ได้รับเควสนี้</p>') +
     mySection + "</div></div>" + pendingSection;
@@ -2341,7 +2391,7 @@ ROUTES.profile = async (el) => {
             (titles.length ? '<div class="hint">พบยศที่ปลดล็อกแล้ว ' + titles.length + " รายการ</div>" : '<div class="hint">ยังไม่มียศที่ปลดล็อก</div>') + "</div>" +
           '<div class="field"><label for="pfVisibility">การมองเห็นโปรไฟล์</label>' +
             '<select id="pfVisibility">' + visibilityOptions + "</select></div>" +
-          '<div class="field profile-field-wide"><label>ธีมสีหน้าเว็บ (body[data-theme])</label>' +
+          '<div class="field profile-field-wide"><label>ธีมสีหน้าเว็บ</label>' +
             '<div class="profile-theme-grid" id="profileThemeGrid">' + themeButtonsHtml + "</div></div>" +
           '<div class="field profile-field-wide"><label>โหมดการแสดงผล (Light / Dark)</label>' +
             '<div class="profile-mode-row"><span class="hint">สลับโหมดสว่าง/มืด แยกจากธีมสี accent โดยสิ้นเชิง</span>' +
@@ -2350,7 +2400,7 @@ ROUTES.profile = async (el) => {
         '<div class="profile-form-actions">' +
           '<button type="button" class="btn btn-primary btn-lg" id="profileSaveBtn">บันทึกโปรไฟล์</button>' +
           '<button type="button" class="btn btn-ghost" id="profileResetBtn">คืนค่าเดิม</button>' +
-          '<span class="hint">EXP, Level, XEN, verification_status และ role เป็นข้อมูลอ่านอย่างเดียว แก้จากหน้านี้ไม่ได้</span>' +
+          '<span class="hint">EXP เลเวล XEN สถานะยืนยันตัวตน และสิทธิ์ผู้ใช้ เป็นข้อมูลอ่านอย่างเดียว แก้จากหน้านี้ไม่ได้</span>' +
         "</div>" +
         '<div id="profileFormMsg" class="purchase-msg"></div>' +
       "</section>" +
@@ -2363,9 +2413,9 @@ ROUTES.profile = async (el) => {
       '<div class="panel-title">บัญชีส่วนตัว &amp; ความปลอดภัย <span class="badge s-approved">เห็นเฉพาะคุณ</span></div>' +
       '<div class="profile-private-grid">' +
         '<div class="profile-private-item"><span>อีเมล (แสดงแบบปิดบางส่วน)</span><b>' + esc(emailText) + "</b></div>" +
-        '<div class="profile-private-item"><span>verification_status</span><b>' + esc(verificationStatus) + " · " + esc(verifiedLabel[verificationStatus] || verificationStatus) + "</b></div>" +
+        '<div class="profile-private-item"><span>สถานะยืนยันตัวตน</span><b>' + esc(verifiedLabel[verificationStatus] || verificationStatus) + "</b></div>" +
         '<div class="profile-private-item"><span>ช่วงวัย / Gen <em class="readonly-tag">อ่านอย่างเดียว</em></span><b>' + esc(genText) + "</b></div>" +
-        '<div class="profile-private-item"><span>บทบาท (role) <em class="readonly-tag">อ่านอย่างเดียว</em></span><b>' + esc(account.role || u.role || "user") + "</b></div>" +
+        '<div class="profile-private-item"><span>สิทธิ์ผู้ใช้ <em class="readonly-tag">อ่านอย่างเดียว</em></span><b>' + ((account.role || u.role) === "admin" ? "แอดมิน" : "ผู้ใช้") + "</b></div>" +
         '<div class="profile-private-item"><span>Level / EXP <em class="readonly-tag">อ่านอย่างเดียว</em></span><b>LV ' + esc(account.level ?? u.level) + " · " + fmtN(account.exp ?? u.exp) + " EXP</b></div>" +
         '<div class="profile-private-item"><span>สถานะความปลอดภัยบัญชี</span><b>' +
           (account.security && account.security.password_configured ? "ตั้งรหัสผ่านแล้ว" : "ยังไม่มีรหัสผ่าน") +
@@ -2593,29 +2643,29 @@ ROUTES.profile = async (el) => {
 };
 
 ROUTES.companion = async (el) => {
-  document.title = "Nova AI คอมพาเนียน — Amanah up";
+  document.title = "Nova AI (เดโม) — Amanah up";
   const history = await api("/companion");
   const quickQs = ["แนะนำเควสหน่อย", "สกิลไหนปลดล็อกได้บ้าง", "ทำยังไงให้มี XEN", "อยากขายคอร์สต้องทำยังไง", "กติกาการยืนยันเควส"];
   el.innerHTML =
-    '<div class="page-head"><div><h1 class="page-title">Nova · AI คอมพาเนียน</h1>' +
-    '<p class="page-sub">เพื่อนคู่ใจตลอด 24 ชั่วโมง ถามได้ทุกเรื่องในโลก Amanah up</p></div></div>' +
+    '<div class="page-head"><div><h1 class="page-title">Nova AI (เดโม)</h1>' +
+    '<p class="page-sub">ผู้ช่วยตอบคำถามตามกฎอัตโนมัติ — ไม่ได้เรียกใช้บริการ AI ภายนอก</p></div></div>' +
     '<div class="grid-2"><div class="panel">' +
     '<div class="chat-box" id="chatBox">' +
     (history.length
       ? history.map((m) =>
         '<div class="msg ' + (m.sender === "user" ? "msg-user" : "msg-nova") + '">' +
-        (m.sender === "nova" ? '<span class="agent-tag">' + (AGENT_LABEL[m.agent] || "Nova") + "</span>" : "") +
+        (m.sender === "nova" ? '<span class="agent-tag">' + (AGENT_LABEL[m.agent] || "Nova AI (เดโม)") + "</span>" : "") +
         esc(m.content) + "</div>"
       ).join("")
-      : '<div class="msg msg-nova"><span class="agent-tag">Companion Agent</span>สวัสดี ฉันคือ Nova พิมพ์ถามอะไรก็ได้ หรือกดคำถามด้านล่างเลย</div>') +
+      : '<div class="msg msg-nova"><span class="agent-tag">Nova AI (เดโม)</span>สวัสดี ฉันคือ Nova AI (เดโม) พิมพ์ถามอะไรก็ได้ หรือกดคำถามด้านล่างเลย</div>') +
     "</div>" +
     '<div class="chip-row">' + quickQs.map((q) => '<button class="chip" data-q="' + esc(q) + '">' + esc(q) + "</button>").join("") + "</div>" +
-    '<div class="chat-input-row"><input type="text" id="chatInput" placeholder="พิมพ์ข้อความถึง Nova..." maxlength="500">' +
+    '<div class="chat-input-row"><input type="text" id="chatInput" placeholder="พิมพ์ข้อความถึง Nova AI (เดโม)..." maxlength="500">' +
     '<button class="btn btn-primary" id="chatSend">ส่ง</button></div></div>' +
-    '<div class="panel"><div class="panel-title">เอเจนต์เบื้องหลัง 9 ตัว</div>' +
-    '<p class="small muted" style="margin-bottom:12px">ข้อความของคุณจะถูกส่งให้เอเจนต์ผู้เชี่ยวชาญ แต่ละตัวดูแลคนละหน้าที่ โดยแชร์ข้อมูลผู้ใช้ผ่านระบบกลางที่มีแอดมินคอยกำกับ</p>' +
+    '<div class="panel"><div class="panel-title">Nova AI (เดโม) · 9 หมวดคำตอบ</div>' +
+    '<p class="small muted" style="margin-bottom:12px">ข้อความของคุณจะถูกจับคู่กับกฎอัตโนมัติใน 9 หมวดคำตอบ โดยใช้ข้อมูลบัญชีของคุณเท่าที่ระบบแสดงผลอยู่แล้ว</p>' +
     '<div class="chip-row">' + Object.values(AGENT_LABEL).map((a) => '<span class="chip" style="cursor:default">' + a + "</span>").join("") + "</div>" +
-    '<hr class="divider"><div class="ai-note"><b>หมายเหตุ:</b> AI ทั้งหมดเป็นระบบจำลองที่ทำงานด้วยกติกาภายในแพลตฟอร์ม ไม่ได้เรียกใช้บริการภายนอก</div></div></div>';
+    '<hr class="divider"><div class="ai-note"><b>หมายเหตุ:</b> Nova AI เป็นระบบจำลอง (เดโม) ที่ทำงานด้วยกฎอัตโนมัติภายในแพลตฟอร์ม ไม่ได้เรียกใช้บริการ AI ภายนอก</div></div></div>';
   const box = el.querySelector("#chatBox");
   box.scrollTop = box.scrollHeight;
   async function send(text) {
@@ -3508,7 +3558,7 @@ ROUTES.market = async (el) => {
       '<button class="chip' + (marketState.type === t ? " active" : "") + '" data-t="' + t + '">' + PRODUCT_TYPE_LABEL[t] + "</button>"));
   el.innerHTML =
     '<div class="page-head"><div><h1 class="page-title">มาร์เก็ตเพลสความรู้</h1>' +
-    '<p class="page-sub">ซื้อขายความรู้ดิจิทัลด้วย XEN เท่านั้น — ราคาไฮบริดโดย AI · ยอดของคุณ: <b class="xen-price">◈ ' + fmtN(me.user.xen) + " " + CURRENCY + "</b></p></div>" +
+    '<p class="page-sub">ซื้อขายความรู้ดิจิทัลด้วย XEN เท่านั้น — ราคาประเมินตามกฎอัตโนมัติ (เดโม) · ยอดของคุณ: <b class="xen-price">◈ ' + fmtN(me.user.xen) + " " + CURRENCY + "</b></p></div>" +
     '<div class="page-actions"><a class="btn btn-primary" href="#/creator">ขายความรู้ของคุณ</a>' +
     '<a class="btn btn-ghost" href="#/wallet">กระเป๋า &amp; คลังของฉัน</a></div></div>' +
     '<div class="chat-input-row" style="max-width:420px;margin-bottom:14px"><input type="text" id="marketQ" placeholder="ค้นหาสินค้า..." value="' + esc(marketState.q) + '">' +
@@ -3688,13 +3738,13 @@ ROUTES.creator = async (el) => {
     '<div class="stat-mini"><span>ขายแล้ว</span><b>' + sold + " ชิ้น</b></div>" +
     '<div class="stat-mini"><span>รายได้รวม (XEN)</span><b>◈ ' + fmtN(revenue) + "</b></div>" +
     '<div class="stat-mini"><span>รีวิวที่ได้รับ</span><b>' + data.reviews.length + "</b></div></div>" +
-    '<div class="grid-2"><div class="panel"><div class="panel-title">ลงขายสินค้าใหม่ (ราคาโดย AI)</div>' +
+    '<div class="grid-2"><div class="panel"><div class="panel-title">ลงขายสินค้าใหม่ (ประเมินราคาตามกฎอัตโนมัติ)</div>' +
     '<div class="field"><label>ชื่อสินค้า</label><input type="text" id="pTitle" maxlength="120"></div>' +
     '<div class="field"><label>ประเภท</label><select id="pType">' +
     Object.keys(PRODUCT_TYPE_LABEL).map((t) => '<option value="' + t + '">' + PRODUCT_TYPE_LABEL[t] + "</option>").join("") + "</select></div>" +
-    '<div class="field"><label>คำอธิบาย (อย่างน้อย 50 ตัวอักษร — AI ใช้ประเมินคุณภาพ)</label><textarea id="pDesc"></textarea></div>' +
+    '<div class="field"><label>คำอธิบาย (อย่างน้อย 50 ตัวอักษร — ระบบใช้คำนวณราคา)</label><textarea id="pDesc"></textarea></div>' +
     '<div class="field"><label>เค้าโครงเนื้อหา (ช่วยเพิ่มคะแนนความครบถ้วน)</label><textarea id="pOutline" style="min-height:70px"></textarea></div>' +
-    '<button class="btn btn-primary" id="evalBtn">ให้ AI ประเมินราคา</button>' +
+    '<button class="btn btn-primary" id="evalBtn">ประเมินราคาตามกฎอัตโนมัติ</button>' +
     '<div id="evalResult" style="margin-top:16px"></div></div>' +
     '<div><div class="panel"><div class="panel-title">สินค้าของฉัน</div><div class="item-rows">' +
     (data.products.length
@@ -3727,7 +3777,7 @@ ROUTES.creator = async (el) => {
         },
       });
       box.innerHTML =
-        '<div class="ai-note"><b>AI ประเมินเสร็จแล้ว</b><br>' +
+        '<div class="ai-note"><b>ประเมินราคาเสร็จแล้ว (กฎอัตโนมัติ)</b><br>' +
         r.breakdown.map((b) => "· " + esc(b)).join("<br>") +
         '<hr class="divider" style="margin:10px 0"><div class="inline-actions" style="justify-content:space-between">' +
         '<b class="xen-price">' + fmtN(r.price) + " " + CURRENCY + "</b>" +
@@ -3819,7 +3869,7 @@ ROUTES.wallet = async (el) => {
       '<div class="panel"><div class="panel-title">รางวัลและสิทธิประโยชน์ XEN</div>' +
         '<div class="grid-2">' +
           '<div><b class="small">รางวัลกิจกรรมรายเดือน</b>' +
-            '<p class="hint" style="margin:6px 0">เควสผ่านเดือนนี้ ' + (monthly.approved_this_month || 0) + "/" + (monthly.required || 3) + " อัน</p>" +
+            '<p class="hint" style="margin:6px 0">เควสกลาง/ยากที่แอดมินอนุมัติเดือนนี้ ' + (monthly.approved_this_month || 0) + "/" + (monthly.required || 3) + " อัน (เควสง่ายยืนยันเองไม่นับ)</p>" +
             (monthly.claimed ? '<span class="badge s-approved">รับเดือนนี้แล้ว</span>'
               : monthly.eligible ? '<button class="btn btn-primary btn-sm" id="claimMonthly">รับรางวัลรายเดือน</button>'
               : '<span class="badge s-inprogress">ยังไม่ผ่านเงื่อนไข</span>') + "</div>" +
@@ -3830,8 +3880,8 @@ ROUTES.wallet = async (el) => {
               : '<span class="badge s-inprogress">ยังไม่ครบกำหนด</span>') + "</div>" +
         "</div>" +
         '<hr class="divider">' +
-        '<div class="kv"><span>ทำเควสได้อะไร</span><b>EXP เท่านั้น — ห้ามให้ XEN จากเควสเด็ดขาด</b></div>' +
-        '<div class="kv"><span>XEN มาจากไหน</span><b>รางวัลรายเดือน · ครบรอบ 1 ปี · ขายของในมาร์เก็ตเพลส · แอดมินมอบ</b></div>' +
+        '<div class="kv"><span>ทำเควสได้อะไร</span><b>EXP เท่านั้น — ไม่มีรางวัล XEN ต่อเควส</b></div>' +
+        '<div class="kv"><span>XEN มาจากไหน</span><b>รางวัลรายเดือน (เฉพาะเควสกลาง/ยากที่แอดมินอนุมัติ) · ครบรอบ 1 ปี · ขายของในมาร์เก็ตเพลส · แอดมินมอบ</b></div>' +
         '<div class="kv"><span>บัญชีแยกประเภท</span><b>append-only + idempotency key กันธุรกรรมซ้ำ</b></div>' +
       "</div>" +
       '<div class="panel"><div class="panel-title">โอน XEN ให้เพื่อน (P2P Transfer)</div>' +
@@ -3989,7 +4039,7 @@ ROUTES.achievements = async (el) => {
   el.innerHTML =
     '<div class="page-head"><div><h1 class="page-title">รางวัลและความสำเร็จ</h1>' +
     '<p class="page-sub">โชว์เคสรางวัล 3 ประเภท: ความสำเร็จ · เบดจ์ · ยศ — ทุกรางวัลให้ EXP โบนัสเท่านั้น ไม่มี XEN</p></div></div>' +
-    '<div class="ai-note" style="margin-bottom:18px"><b>แนวทางระบบรางวัล (Option A):</b> รางวัลมีไว้จัดแสดงความสำเร็จ (EXP / Badge / Title / Achievement) — ไม่มีระบบรีเซ็ตแต้มสกิลหรือร้านไอเทมตกแต่ง</div>' +
+    '<div class="ai-note" style="margin-bottom:18px"><b>แนวทางระบบรางวัล:</b> รางวัลมีไว้จัดแสดงความสำเร็จ (EXP / Badge / Title / Achievement) — ไม่มีระบบรีเซ็ตแต้มสกิลหรือร้านไอเทมตกแต่ง</div>' +
     groups.map((g) => section(g[0], g[1], g[2])).join("");
   el.querySelectorAll("[data-settitle]").forEach((btn) => {
     btn.addEventListener("click", async () => {

@@ -1,7 +1,7 @@
 # Amanah up — Digital Ecosystem สำหรับพัฒนาตนเองแบบ RPG
 
 เว็บแอปหนึ่งเดียว รองรับมือถือ (เริ่มที่ 360px) แท็บเล็ต และเดสก์ท็อป
-รวมระบบความก้าวหน้าแบบ RPG · การเรียนรู้ · AI คอมพาเนียน (mock) · ชุมชน · มาร์เก็ตเพลสความรู้ · กระเป๋า XEN
+รวมระบบความก้าวหน้าแบบ RPG · การเรียนรู้ · Nova AI (เดโม) · ชุมชน · มาร์เก็ตเพลสความรู้ · กระเป๋า XEN
 
 🔗 เว็บไซต์: https://hack-g2-team11-project.hack-udom-2026.workers.dev
 
@@ -21,7 +21,7 @@ Worker รัน Express ผ่าน `httpServerHandler` จาก `cloudflare:
 ## 2. กติกาหลักที่คงไว้
 
 - สกุลเงินภายในชื่อเดียว **XEN** (แยกจาก EXP สมบูรณ์) — เควสให้ EXP เท่านั้น ห้ามให้ XEN
-- รางวัลรายเดือน: ขั้นต่ำ 3 เควสที่ผ่าน = 300 XEN + โบนัส 20×เควส (สูงสุด +200)
+- รางวัลรายเดือน: นับเฉพาะเควสกลาง/ยาก (`manual_review`) ที่แอดมินอนุมัติ ขั้นต่ำ 3 เควส = 300 XEN + โบนัส 20×เควส (สูงสุด +200)
 - รางวัลครบรอบ 1 ปี = 1,000 XEN
 - โอน P2P / ซื้อขายมาร์เก็ตเพลส ต้องยืนยันตัวตนทั้งสองฝ่าย + idempotency + วงเงินต่อวัน + audit log
 - เควสง่าย `self_check` · เควสกลาง/ยาก `manual_review` · ห้ามอนุมัติผลงานตัวเอง
@@ -87,9 +87,9 @@ Worker รัน Express ผ่าน `httpServerHandler` จาก `cloudflare:
 ```bash
 npm install
 npm run dev      # http://localhost:8787
-npm test         # 35 เทสต์: API invariants + upgrade (age/moderation/privacy/Google config)
+npm test         # 58 เทสต์: API invariants + upgrade + security + seed gating + XEN backfill
 ```
 
-บัญชีทดสอบ (seed): `admin` ใช้รหัสจาก `ADMIN_PASSWORD` (ไม่มีรหัสฝังในโค้ด), `nat / 1234`, `tonkla / 1234`, `mint / 1234`
+บัญชีทดสอบ (seed เฉพาะ localhost, Codespaces/Gitpod หรือเมื่อตั้ง `SEED_DEMO=true` สำหรับฐาน preview — production ไม่ถูก seed): `admin` ใช้รหัสจาก `ADMIN_PASSWORD` (ไม่มีรหัสฝังในโค้ด), `nat / 1234`, `tonkla / 1234`, `mint / 1234`
 
 **Deploy:** อัป GitHub → Cloudflare Dashboard (Workers) — ห้ามรัน `wrangler deploy` จากเครื่องนักเรียน ครูเป็นผู้ deploy
