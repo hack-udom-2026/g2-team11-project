@@ -1228,14 +1228,6 @@ const BACKFILL_SQL = [
    SELECT id, COALESCE(display_name, username), username, '', 'public', COALESCE(bio, ''), COALESCE(world_theme, 'nebula'), COALESCE(interests, '[]') FROM users`,
   `INSERT OR IGNORE INTO user_identities (user_id, verification_status) SELECT id, 'unverified' FROM users`,
   `INSERT OR IGNORE INTO xen_wallets (user_id, balance) SELECT id, COALESCE(coins, 0) FROM users`,
-  // ยอดยกมา XEN: ใช้ยอดจริงใน xen_wallets ของกระเป๋าที่ "ยังไม่มีรายการ ledger เลย" (ไม่เขียนทับยอดเดิม)
-  // ครอบคลุมทั้งการย้ายจาก coins เดิมและกระเป๋าที่ถูกสร้างไว้ก่อนมี ledger — idempotency_key กันซ้ำเมื่อรัน backfill ซ้ำ
-  `INSERT OR IGNORE INTO xen_ledger_entries (user_id, amount, allowed_source, source_ref, idempotency_key, note, created_at)
-   SELECT w.user_id, w.balance, 'migration_opening', 'legacy_coins', 'xen:migrate:coins:user:' || w.user_id,
-     'ยอดยกมาจากกระเป๋า XEN เดิม (migration)', datetime('now')
-   FROM xen_wallets w
-   WHERE w.balance > 0
-     AND NOT EXISTS (SELECT 1 FROM xen_ledger_entries e WHERE e.user_id = w.user_id)`,
   // เปลี่ยนค่า verification เก่า (self/evidence/ai) เป็น self_check/manual_review
   `UPDATE quests SET verification = 'self_check' WHERE verification = 'self'`,
   `UPDATE quests SET verification = 'manual_review' WHERE verification IN ('evidence', 'ai')`,
@@ -1253,6 +1245,29 @@ const BACKFILL_SQL = [
   // เซสชันเก่าที่ยังไม่มี expires_at: ให้มีอายุ 30 วันนับจากวันที่สร้าง (ไม่ลบข้อมูลผู้ใช้)
   `UPDATE sessions SET expires_at = datetime(created_at, '+30 days') WHERE expires_at IS NULL`,
 ];
+
+// เติมส่วนต่างยอดในกระเป๋าให้ตรงกับผลรวม ledger (ทั้งบวกและลบ) โดยไม่เขียนทับยอดในกระเป๋า
+// ใช้ INSERT ตรง ๆ ไม่ใช่ OR IGNORE: ถ้าแถวใดแถวหนึ่งใส่ไม่ได้ ต้อง error ไม่ข้ามเงียบ ๆ
+// รันซ้ำได้เพราะหลังเติมแล้วผลรวมจะเท่ากับยอดในกระเป๋า จึงไม่มีแถวให้เติมอีก
+const XEN_RECONCILE_SQL = `INSERT INTO xen_ledger_entries (user_id, amount, allowed_source, source_ref, idempotency_key, note, created_at)
+SELECT w.user_id,
+  w.balance - COALESCE((SELECT SUM(e.amount) FROM xen_ledger_entries e WHERE e.user_id = w.user_id), 0),
+  'migration_opening',
+  'wallet_reconcile',
+  'xen:reconcile:wallet:user:' || w.user_id,
+  'ปรับยอด XEN ให้ตรงกับยอดในกระเป๋า (backfill)',
+  datetime('now')
+FROM xen_wallets w
+WHERE w.balance <> COALESCE((SELECT SUM(e.amount) FROM xen_ledger_entries e WHERE e.user_id = w.user_id), 0)`;
+
+async function reconcileXenWallets() {
+  try {
+    await env.DB.prepare(XEN_RECONCILE_SQL).run();
+  } catch (err) {
+    console.error("[backfill] XEN wallet reconciliation failed:", (err && err.message) || String(err));
+    throw err;
+  }
+}
 
 // Trigger กันธุรกรรม XEN ผิดกฎแบบ atomic แม้มีคำขอชนกัน (ลิมิตโอนออกรายวัน + แหล่งที่มา)
 const TRIGGER_SQL = [
@@ -1276,6 +1291,7 @@ async function backfill() {
   for (const sql of BACKFILL_SQL) {
     try { await env.DB.prepare(sql).run(); } catch (err) {}
   }
+  await reconcileXenWallets();
   // สร้าง quest_verifications ให้ submission ที่ตัดสินแล้วแต่ยังไม่มีบันทึกการตรวจ
   try {
     await env.DB.prepare(
