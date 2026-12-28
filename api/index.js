@@ -48,8 +48,7 @@ app.use("/api", (req, res, next) => {
   if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return next();
   const origin = String(req.headers.origin || "").trim().replace(/\/+$/, "");
   if (!origin) return next();
-  const expected = requestOrigin(req).replace(/\/+$/, "");
-  if (origin !== expected) {
+  if (!isSameOriginRequest(req, origin)) {
     return res.status(403).json({ error: "คำขอถูกปฏิเสธเนื่องจากต้นทางไม่ถูกต้อง" });
   }
   next();
@@ -1702,6 +1701,22 @@ function requestProto(req) {
 function requestOrigin(req) {
   if (env.APP_ORIGIN) return String(env.APP_ORIGIN).replace(/\/+$/, "");
   return requestProto(req) + "://" + requestHost(req);
+}
+
+// เทียบ origin ของคำขอเปลี่ยนข้อมูลกับ host ของเซิร์ฟเวอร์
+// ถ้าตั้ง APP_ORIGIN ไว้ต้องตรงทั้ง scheme+host; ถ้าไม่ได้ตั้งเทียบเฉพาะ host เพราะ Worker/พร็อกซ์ TLS
+// อาจทำให้ scheme ฝั่งในเป็น http (เช่น Codespaces) ได้ — คนละ host ยังถูกปฏิเสธเสมอ
+function isSameOriginRequest(req, origin) {
+  const configured = String(env.APP_ORIGIN || "").trim().replace(/\/+$/, "");
+  if (configured) return origin === configured;
+  let parsed;
+  try {
+    parsed = new URL(origin);
+  } catch (err) {
+    return false;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+  return parsed.host.toLowerCase() === requestHost(req).toLowerCase();
 }
 
 function googleConfig() {

@@ -240,8 +240,14 @@ test("security — Origin check ผ่านกับโดเมน Codespaces/
   );
   assert.equal(proxiedNoProto.status, 401);
 
+  // บาง proxy/Node adapter ปรับ Origin ของ same-origin เป็น http:// ตามคำขอภายใน — host เดียวกันต้องผ่าน
+  const normalized = await login(`http://${host}`, "http://localhost/api/auth/login", proxyHeaders);
+  assert.equal(normalized.status, 401);
+
   const cross = await login("https://evil.example", "http://localhost/api/auth/login", proxyHeaders);
   assert.equal(cross.status, 403, "origin อื่นต้องยังถูกปฏิเสธ");
+  const wrongPort = await login(`https://${host}:9999`, "http://localhost/api/auth/login", proxyHeaders);
+  assert.equal(wrongPort.status, 403, "host เดียวกันแต่คนละพอร์ตต้องถูกปฏิเสธ");
 
   // คุกกี้เซสชันต้องมี Secure เมื่อ origin ภายนอกเป็น https
   const username = "proxy_" + Date.now().toString(36);
