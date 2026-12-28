@@ -124,14 +124,16 @@ export async function bootWorker(options = {}) {
     plugins: [hybridNodejsCompatPlugin()],
     logLevel: "silent",
   });
-  const mf = new Miniflare(convertV4MiniflareOptions({
+  const mfOptions = {
     modulesRoot: OUT_DIR,
     modules: [{ type: "ESModule", path: bundlePath }],
     compatibilityDate: COMPATIBILITY_DATE,
     compatibilityFlags: COMPATIBILITY_FLAGS,
-    d1Databases: { DB: "test-d1" },
+    d1Databases: { DB: options.databaseId || "test-d1" },
     bindings: { APP_ORIGIN: "http://localhost", ...(options.bindings || {}) },
-  }));
+  };
+  if (options.persistenceDir) mfOptions.resourcePersistencePath = options.persistenceDir;
+  const mf = new Miniflare(convertV4MiniflareOptions(mfOptions));
   const api = async (pathname, { method = "GET", cookie, body, origin = "http://localhost" } = {}) => {
     const headers = {};
     if (cookie) headers.Cookie = cookie;

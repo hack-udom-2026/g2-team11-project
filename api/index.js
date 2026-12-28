@@ -1229,11 +1229,14 @@ const BACKFILL_SQL = [
    SELECT id, COALESCE(display_name, username), username, '', 'public', COALESCE(bio, ''), COALESCE(world_theme, 'nebula'), COALESCE(interests, '[]') FROM users`,
   `INSERT OR IGNORE INTO user_identities (user_id, verification_status) SELECT id, 'unverified' FROM users`,
   `INSERT OR IGNORE INTO xen_wallets (user_id, balance) SELECT id, COALESCE(coins, 0) FROM users`,
-  // ยอด XEN เปิดบัญชี = เหรียญเดิม (มี idempotency_key กันซ้ำ)
+  // ยอดยกมา XEN: ใช้ยอดจริงใน xen_wallets ของกระเป๋าที่ "ยังไม่มีรายการ ledger เลย" (ไม่เขียนทับยอดเดิม)
+  // ครอบคลุมทั้งการย้ายจาก coins เดิมและกระเป๋าที่ถูกสร้างไว้ก่อนมี ledger — idempotency_key กันซ้ำเมื่อรัน backfill ซ้ำ
   `INSERT OR IGNORE INTO xen_ledger_entries (user_id, amount, allowed_source, source_ref, idempotency_key, note, created_at)
-   SELECT id, COALESCE(coins, 0), 'migration_opening', 'legacy_coins', 'xen:migrate:coins:user:' || id,
-     'ยอดยกมาจากระบบเหรียญเดิม (migration)', datetime('now')
-   FROM users WHERE COALESCE(coins, 0) > 0`,
+   SELECT w.user_id, w.balance, 'migration_opening', 'legacy_coins', 'xen:migrate:coins:user:' || w.user_id,
+     'ยอดยกมาจากกระเป๋า XEN เดิม (migration)', datetime('now')
+   FROM xen_wallets w
+   WHERE w.balance > 0
+     AND NOT EXISTS (SELECT 1 FROM xen_ledger_entries e WHERE e.user_id = w.user_id)`,
   // เปลี่ยนค่า verification เก่า (self/evidence/ai) เป็น self_check/manual_review
   `UPDATE quests SET verification = 'self_check' WHERE verification = 'self'`,
   `UPDATE quests SET verification = 'manual_review' WHERE verification IN ('evidence', 'ai')`,
