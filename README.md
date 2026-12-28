@@ -25,14 +25,14 @@ Worker รัน Express ผ่าน `httpServerHandler` จาก `cloudflare:
 - รางวัลครบรอบ 1 ปี = 1,000 XEN
 - โอน P2P / ซื้อขายมาร์เก็ตเพลส ต้องยืนยันตัวตนทั้งสองฝ่าย + idempotency + วงเงินต่อวัน + audit log
 - เควสง่าย `self_check` · เควสกลาง/ยาก `manual_review` · ห้ามอนุมัติผลงานตัวเอง
-- ความก้าวหน้า 4 มิติ: Overall Level · Skill Tree · Achievements & Badges · Learning Progress
+- ความก้าวหน้า 4 ด้าน: Overall Level · Skill Tree · Achievements & Badges · Learning Progress
 - ข้อมูลส่วนตัว (`birthdate`, `email`, `identity_ref`, `password_hash`) ไม่ออกใน public API
 
 ## 3. ระบบที่อัปเกรดใหม่
 
 ### ดีไซน์และประสบการณ์
 - Minimal Premium, สีเน้นสีเดียว 3 ตัวเลือก: **Sapphire**, **Emerald**, **Copper**
-- ฟอนต์ **Anuphan** (วางไฟล์ `webpage/fonts/Anuphan-VariableFont_wght.woff2`; ถ้ายังไม่มีจะ fallback เป็น Noto Sans Thai)
+- ฟอนต์ **Anuphan** เก็บไฟล์ไว้ในโปรเจกต์ (`webpage/fonts/*.woff2`) — Thai + Latin subset ไม่เรียก CDN ภายนอก
 - โหมดมืด/สว่างตามเครื่อง + ปุ่มสลับเอง (จำค่าใน `localStorage`)
 - **Liquid Glass** เฉพาะแถบเมนูบน แถบแท็บล่าง ป๊อปอัป และแจ้งเตือน (มีพื้นทึบสำรอง + `-webkit-backdrop-filter`)
 - การ์ดเนื้อหาเป็นพื้นทึบ, มุมโค้ง 16–24px, ระยะห่าง 8px grid, ปุ่ม ≥ 44px
@@ -87,7 +87,7 @@ Worker รัน Express ผ่าน `httpServerHandler` จาก `cloudflare:
 ```bash
 npm install
 npm run dev      # http://localhost:8787
-npm test         # 62 เทสต์: API invariants + upgrade + security + seed gating + XEN backfill
+npm test         # 63 เทสต์: API invariants + upgrade + security + seed gating + XEN backfill + static Phase 2–4
 ```
 
 บัญชีทดสอบ (seed เฉพาะ localhost, Codespaces/Gitpod หรือเมื่อตั้ง `SEED_DEMO=true` สำหรับฐาน preview — production ไม่ถูก seed): `admin` ใช้รหัสจาก `ADMIN_PASSWORD` (ไม่มีรหัสฝังในโค้ด), `nat / 1234`, `tonkla / 1234`, `mint / 1234`

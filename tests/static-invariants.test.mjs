@@ -223,3 +223,48 @@ test("Phase 3: legal pages, guardian details, evidence upload, admin tables and 
   assert.equal(png.readUInt32BE(16), 1200, "OG width must be 1200");
   assert.equal(png.readUInt32BE(20), 630, "OG height must be 630");
 });
+
+test("Phase 4: Anuphan files, brand palette, glass limits, touch targets, 360px and motion budget", () => {
+  const html = readFileSync(path.join(ROOT, "webpage/index.html"), "utf8");
+  const css = readFileSync(path.join(ROOT, "webpage/style.css"), "utf8");
+  const js = readFileSync(path.join(ROOT, "webpage/script.js"), "utf8");
+  const api = readFileSync(path.join(ROOT, "api/index.js"), "utf8");
+  const readme = readFileSync(path.join(ROOT, "README.md"), "utf8");
+
+  for (const font of ["Anuphan-VariableFont_wght.woff2", "Anuphan-Latin-VariableFont_wght.woff2"]) {
+    const buf = readFileSync(path.join(ROOT, "webpage/fonts", font));
+    assert.equal(buf.subarray(0, 4).toString("ascii"), "wOF2", font + " must be WOFF2");
+    assert.ok(buf.length > 10000, font + " must not be empty placeholder");
+  }
+  assert.ok(/unicode-range/.test(css) && /fonts\/Anuphan-VariableFont_wght\.woff2/.test(css));
+  assert.ok(/rel="preload" href="fonts\/Anuphan-VariableFont_wght\.woff2"/.test(html));
+
+  assert.ok(/#2563eb/.test(css) && /#0d9488/.test(css), "brand palette colors missing");
+  for (const legacy of ["#7c3aed", "#a855f7", "#4f46e5", "#0e7490", "#22d3ee", "#67e8f9", "#d8b4fe", "#e9d5ff", "#c4b5fd", "#3b5bdb", "#8fa9ff"]) {
+    assert.ok(!css.toLowerCase().includes(legacy), "legacy purple/cyan color must be removed: " + legacy);
+  }
+  assert.ok(!/grad-text/.test(html) && !/grad-text/.test(js), "gradient text usages must be removed");
+  assert.ok(!/4 มิติ/.test(html + js + readme), "avoid repeated 4-dimension phrase");
+  assert.ok(!/<span>เลเวลรวม<\/span>/.test(html) && !/มิติสกิล<\/(span|b)>/.test(html) && !/>31</.test(html), "player card duplicate level/31 stat must be fixed");
+  assert.ok(!/\p{Extended_Pictographic}/u.test(html + js + api), "emoji must be replaced with SVG icons/text");
+
+  assert.ok(/\.btn-ghost,\s*\n?\.player-card, \.product-card, \.card[\s\S]{0,260}backdrop-filter: none !important/.test(css), "glass must be limited to nav/tabs/popup/toast");
+  assert.ok(!/\.toast, \.fx-levelup, \.fx-skill/.test(css), "fx popups must not use glass");
+
+  for (const [re, label] of [
+    [/\.app-sidebar a\[data-side\]\s*\{[^}]*min-height:\s*44px/, "sidebar touch target"],
+    [/\.section-tabs a\s*\{[^}]*min-height:\s*44px/, "section tabs touch target"],
+    [/\.tab-bar \.tab\s*\{[^}]*min-height:\s*44px/, "admin tabs touch target"],
+  ]) assert.ok(re.test(css), label + " must be at least 44px");
+  assert.ok(/@media \(max-width: 360px\)/.test(css), "360px breakpoint missing");
+  assert.ok(/<a href="#\/quests" data-tab-group="home"/.test(html), "bottom home tab must go to quests");
+
+  assert.ok(!/\binfinite\b/.test(css), "infinite animation not allowed");
+  for (const [idx, line] of css.split("\n").entries()) {
+    if (!/(animation|transition):/.test(line) || /:\s*none\b/.test(line)) continue;
+    for (const m of line.matchAll(/(-?\d*\.?\d+)(ms|s)\b/g)) {
+      const ms = parseFloat(m[1]) * (m[2] === "s" ? 1000 : 1);
+      assert.ok(Math.abs(ms) <= 400 || Math.abs(ms) < 1, `animation/transition over 400ms at style.css:${idx + 1}: ${line.trim()}`);
+    }
+  }
+});

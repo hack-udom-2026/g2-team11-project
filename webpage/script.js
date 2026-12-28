@@ -548,7 +548,7 @@ function openReaderModal(item) {
           "<ol>" + tocHtml + "</ol>" +
         "</aside>" +
         '<div class="reader-chapters">' +
-          '<div class="reader-sample-note">📖 ตัวอย่างบทอ่านจากคลังของคุณ (แสดงเนื้อหาบางส่วน)</div>' +
+          '<div class="reader-sample-note">ตัวอย่างบทอ่านจากคลังของคุณ (แสดงเนื้อหาบางส่วน)</div>' +
           chaptersHtml +
         "</div>" +
       "</div>" +
@@ -584,20 +584,23 @@ const AGENT_LABEL = {
 const SKILL_CATEGORY_LABEL = { life: "ชีวิต", academic: "วิชาการ", professional: "อาชีพ", business: "ธุรกิจ", creative: "สร้างสรรค์", technology: "เทคโนโลยี", social: "สังคม" };
 
 const CREATE_TYPES = [
-  ["general", "ทั่วไป", "📝"],
-  ["flex", "Flex ความสำเร็จ", "🏆"],
-  ["discussion", "หัวข้อถกเถียง", "💬"],
-  ["question", "คำถาม", "❓"],
-  ["article", "บทความ", "📰"],
-  ["poll", "โพลล์", "📊"],
-  ["photo", "รูปภาพ", "🖼️"],
-  ["video", "วิดีโอ", "🎬"],
-  ["idea", "ไอเดีย", "💡"],
-  ["review", "รีวิว", "⭐"],
-  ["challenge", "ชาเลนจ์", "⚔️"],
+  ["general", "ทั่วไป", "edit"],
+  ["flex", "Flex ความสำเร็จ", "trophy"],
+  ["discussion", "หัวข้อถกเถียง", "chat"],
+  ["question", "คำถาม", "target"],
+  ["article", "บทความ", "bookOpen"],
+  ["poll", "โพลล์", "layers"],
+  ["photo", "รูปภาพ", "star"],
+  ["video", "วิดีโอ", "bolt"],
+  ["idea", "ไอเดีย", "spark"],
+  ["review", "รีวิว", "star"],
+  ["challenge", "ชาเลนจ์", "flame"],
 ];
 const POST_TYPE_LABEL = Object.fromEntries(CREATE_TYPES.map((t) => [t[0], t[1]]));
-const POST_TYPE_EMOJI = Object.fromEntries(CREATE_TYPES.map((t) => [t[0], t[2]]));
+const POST_TYPE_ICON = Object.fromEntries(CREATE_TYPES.map((t) => [t[0], t[2]]));
+function postTypeIcon(type, cls) {
+  return iconSvg(POST_TYPE_ICON[type] || "edit", cls);
+}
 const CATEGORY_LABEL = {
   life: "Life · ชีวิต",
   academic: "Academic · วิชาการ",
@@ -610,11 +613,11 @@ const CATEGORY_LABEL = {
 const GROUP_VISIBILITY_LABEL = { public: "สาธารณะ", private: "ส่วนตัว" };
 const VISIBILITY_LABEL = { public: "สาธารณะ", members: "สมาชิกเท่านั้น", followers: "ผู้ติดตามเท่านั้น", friends: "เพื่อนเท่านั้น", private: "ส่วนตัว (เฉพาะฉัน)" };
 const REACTIONS = [
-  { k: "like", e: "❤️", l: "ถูกใจ" },
-  { k: "celebrate", e: "👏", l: "ยินดีด้วย" },
-  { k: "insight", e: "💡", l: "ข้อคิดเยี่ยม" },
-  { k: "support", e: "💪", l: "สู้ ๆ" },
-  { k: "wow", e: "😮", l: "ว้าว" },
+  { k: "like", icon: "heart", l: "ถูกใจ" },
+  { k: "celebrate", icon: "trophy", l: "ยินดีด้วย" },
+  { k: "insight", icon: "spark", l: "ข้อคิดเยี่ยม" },
+  { k: "support", icon: "shield", l: "สู้ ๆ" },
+  { k: "wow", icon: "star", l: "ว้าว" },
 ];
 const VOTE_TYPES = ["discussion", "question", "idea"];
 const POST_TITLE_REQUIRED = ["discussion", "question", "article", "review"];
@@ -632,12 +635,12 @@ const TITLE_PLACEHOLDER = {
   challenge: "ชื่อชาเลนจ์",
 };
 const COMMUNITY_SECTIONS = [
-  ["feed", "ฟีด", "📰"],
-  ["discover", "Discover", "🧭"],
-  ["forum", "ฟอรัม & ถาม-ตอบ", "🗂️"],
-  ["groups", "กลุ่ม", "👥"],
-  ["showcase", "Showcase", "🏆"],
-  ["challenges", "ชาเลนจ์", "⚔️"],
+  ["feed", "ฟีด", "bookOpen"],
+  ["discover", "Discover", "compass"],
+  ["forum", "ฟอรัม & ถาม-ตอบ", "chat"],
+  ["groups", "กลุ่ม", "community"],
+  ["showcase", "Showcase", "trophy"],
+  ["challenges", "ชาเลนจ์", "flame"],
 ];
 const FORUM_FILTERS = [
   ["all", "ทั้งหมด"],
@@ -1162,7 +1165,7 @@ function updateNav() {
     '<span class="um-level">LV ' + u.level + "</span></a>" +
     '<details class="user-menu"><summary class="um-menu-btn" aria-label="เมนูบัญชี" title="เมนูบัญชี">⋯</summary>' +
     '<div class="um-panel">' +
-    (u.active_title ? '<div class="um-title">👑 ' + esc(u.active_title.name) + "</div>" : "") +
+    (u.active_title ? '<div class="um-title">' + iconSvg("crown") + " " + esc(u.active_title.name) + "</div>" : "") +
     '<a href="#/dashboard">' + iconSvg("home") + 'แดชบอร์ด</a>' +
     '<a href="#/quests">' + iconSvg("quest") + 'ศูนย์เควส</a>' +
     '<a href="#/skills">' + iconSvg("tree") + 'ต้นไม้สกิล</a>' +
@@ -2094,7 +2097,7 @@ ROUTES.dashboard = async (el) => {
     ? '<i class="v-tick" title="ผ่านการยืนยันตัวตนแล้ว">✓</i>'
     : '<span class="verified-chip no sm" title="ยังไม่ยืนยันตัวตน">ยังไม่ยืนยัน</span>';
   const titleBadge = u.active_title
-    ? '<span class="title-chip">👑 ' + esc(u.active_title.name) + "</span>"
+    ? '<span class="title-chip">' + iconSvg("crown") + " " + esc(u.active_title.name) + "</span>"
     : '<span class="title-chip title-empty">ยังไม่มียศ</span>';
   const heroHtml =
     '<section class="dash-hero">' +
@@ -2172,7 +2175,7 @@ ROUTES.dashboard = async (el) => {
   const badgeList = rewardList.filter((r) => r.reward_type === "badge").slice(0, 6);
   const badgeRow = badgeList.map((r) =>
     '<span class="dash-badge-dot' + (r.earned_at ? " earned" : "") + '" title="' + esc(r.name) + (r.earned_at ? " · ปลดล็อกแล้ว" : " · ยังไม่ปลดล็อก") + '">' +
-    esc(r.icon_url || "🎖️") + "</span>"
+    iconSvg("shield") + "</span>"
   ).join("");
   const nextReward = rewardList.find((r) => !r.earned_at && (r.reward_type === "achievement" || r.reward_type === "badge")) ||
     rewardList.find((r) => !r.earned_at);
@@ -2620,7 +2623,7 @@ ROUTES.skills = async (el) => {
     '<div class="page-head"><div><h1 class="page-title">ต้นไม้สกิล</h1>' +
     '<p class="page-sub">7 สายสกิล 21 สกิล ปลดล็อกทีละขั้นด้วยแต้มสกิลที่ได้จากการอัปเลเวล — กด Focus ON/OFF เพื่อจัดลำดับเควสที่แนะนำ</p></div>' +
     '<div class="page-actions"><span class="badge b-evidence" style="font-size:.9rem;padding:8px 18px">แต้มสกิล: ' + u.skill_points + " · เลเวล " + u.level + "</span></div></div>" +
-    '<div class="panel dim-panel"><div class="dim-head"><span class="dim-icon">🌳</span><b>' + DIMENSION_INFO.skill.label + "</b></div>" +
+    '<div class="panel dim-panel"><div class="dim-head"><span class="dim-icon">' + iconSvg("tree") + '</span><b>' + DIMENSION_INFO.skill.label + "</b></div>" +
     dimBarHtml(data.dimension) +
     '<p class="hint" style="margin-top:10px">EXP ของมิติสกิลมาจากเควสประเภท ทักษะ ที่ผ่านการตรวจ — แยกจาก XEN สมบูรณ์ (ปลดล็อกสกิลใช้แต้มสกิลจากการอัปเลเวล ไม่ใช้ XEN)</p></div>' +
     '<div class="skill-cols">' + cols + "</div>";
@@ -2675,7 +2678,7 @@ ROUTES.profile = async (el) => {
     presetAvatarHtml(preset) + "<span>" + esc(preset.label) + "</span></button>"
   ).join("");
   const titleOptionsHtml = '<option value="">ไม่แสดงยศ</option>' + titles.map((t) =>
-    '<option value="' + t.id + '"' + (String(draft.active_title_id) === String(t.id) ? " selected" : "") + ">👑 " + esc(t.name) + "</option>"
+    '<option value="' + t.id + '"' + (String(draft.active_title_id) === String(t.id) ? " selected" : "") + ">" + esc(t.name) + "</option>"
   ).join("");
   const visibilityOptions = ["public", "members_only", "private"].map((v) =>
     '<option value="' + v + '"' + (draft.visibility === v ? " selected" : "") + ">" +
@@ -2762,7 +2765,7 @@ ROUTES.profile = async (el) => {
         '<span class="profile-wallet-go">ไปที่กระเป๋า XEN →</span></a>' +
       '<p class="hint" style="margin-top:10px">ข้อมูลช่วงวัย/Gen และอีเมลไม่ถูกส่งออกในโปรไฟล์สาธารณะ — แสดงเฉพาะคุณเท่านั้น</p>' +
     "</section>" +
-    '<h2 class="dash-sec">4 มิติความก้าวหน้า</h2>' +
+    '<h2 class="dash-sec">ความก้าวหน้าของคุณ</h2>' +
     '<div class="dim-grid">' +
     (() => {
       const cardExtra = {
@@ -3060,7 +3063,7 @@ ROUTES.world = async (el) => {
     '<div class="panel" style="margin-top:18px"><div class="panel-title">หอเกียรติยศของฉัน</div>' +
     (earned.length
       ? '<div class="ach-grid">' + earned.map((a) =>
-        '<div class="ach-card earned"><b>🏆 ' + esc(a.name) + "</b><small>" + esc(a.description) + "</small>" +
+        '<div class="ach-card earned"><b>' + iconSvg("trophy") + " " + esc(a.name) + "</b><small>" + esc(a.description) + "</small>" +
         '<div class="ach-when">ได้รับเมื่อ ' + fmtDT(a.earned_at) + "</div></div>"
       ).join("") + "</div>"
       : '<div class="empty">ยังไม่มีความสำเร็จ หอเกียรติยศกำลังรอผลงานชิ้นแรกของคุณ</div>') + "</div>" +
@@ -3104,7 +3107,7 @@ function collectDraft() {
 function communityNavHtml() {
   return COMMUNITY_SECTIONS.map((s) =>
     '<button class="c-nav-btn' + (cs.section === s[0] ? " active" : "") + '" data-cact="section" data-section="' + s[0] + '">' +
-    '<span class="cn-emoji">' + s[2] + '</span><span>' + s[1] + "</span></button>"
+    '<span class="cn-emoji">' + iconSvg(s[2]) + '</span><span>' + s[1] + "</span></button>"
   ).join("");
 }
 
@@ -3116,9 +3119,9 @@ function updateCommunityNav() {
 function createPanelHtml(d) {
   const titleReq = POST_TITLE_REQUIRED.includes(d.type);
   return '<div class="panel create-post" id="createPanel">' +
-    '<div class="panel-title">' + (cs.editing ? "✏️ แก้ไขโพสต์ #" + cs.editing : "✨ สร้างโพสต์") + "</div>" +
+    '<div class="panel-title">' + (cs.editing ? "แก้ไขโพสต์ #" + cs.editing : "สร้างโพสต์") + "</div>" +
     '<div class="type-chips">' + CREATE_TYPES.map((t) =>
-      '<button type="button" class="type-chip' + (d.type === t[0] ? " active" : "") + '" data-cact="typeselect" data-type="' + t[0] + '">' + t[2] + " " + t[1] + "</button>").join("") + "</div>" +
+      '<button type="button" class="type-chip' + (d.type === t[0] ? " active" : "") + '" data-cact="typeselect" data-type="' + t[0] + '">' + iconSvg(t[2]) + " " + t[1] + "</button>").join("") + "</div>" +
     '<div class="field"><label>หัวข้อ' + (titleReq ? " (จำเป็น)" : " (ไม่บังคับ)") + '</label><input type="text" id="cpTitle" maxlength="160" value="' + esc(d.title) + '" placeholder="' + (TITLE_PLACEHOLDER[d.type] || "ตั้งหัวข้อให้โดดใจ") + '"></div>' +
     '<div class="field"><label>เนื้อหา</label><textarea id="cpContent" rows="4" maxlength="2000" placeholder="เล่าเรื่องราว ความคิดเห็น หรือประสบการณ์ของคุณ...">' + esc(d.content) + "</textarea></div>" +
     '<div class="field"><label>หมวดหมู่</label><select id="cpCategory">' + Object.keys(CATEGORY_LABEL).map((c) =>
@@ -3140,7 +3143,7 @@ function feedBarHtml() {
       '<button class="feed-tab' + (cs.feed === f[0] ? " active" : "") + '" data-cact="feed" data-feed="' + f[0] + '">' + f[1] + "</button>").join("") +
     '</div><select id="feedType" class="feed-type-sel">' +
     '<option value="">ทุกประเภท</option>' +
-    CREATE_TYPES.map((t) => '<option value="' + t[0] + '"' + (cs.type === t[0] ? " selected" : "") + ">" + t[2] + " " + t[1] + "</option>").join("") +
+    CREATE_TYPES.map((t) => '<option value="' + t[0] + '"' + (cs.type === t[0] ? " selected" : "") + ">" + t[1] + "</option>").join("") +
     "</select></div>";
 }
 
@@ -3194,11 +3197,11 @@ function postCardHtml(p, comments) {
   const zoneOpen = comments != null;
   const chips =
     '<div class="post-chips">' +
-    '<span class="ptype-chip">' + (POST_TYPE_EMOJI[p.type] || "📝") + " " + (POST_TYPE_LABEL[p.type] || p.type) + "</span>" +
+    '<span class="ptype-chip">' + postTypeIcon(p.type) + " " + (POST_TYPE_LABEL[p.type] || p.type) + "</span>" +
     '<span class="cat-chip">' + (CATEGORY_LABEL[p.category] || p.category) + "</span>" +
-    (p.status === "pending" ? '<span class="pin-chip mod-pending">⏳ รออนุมัติ</span>' : p.status === "rejected" ? '<span class="pin-chip mod-rejected">ไม่ผ่านการตรวจ</span>' : "") +
-    (p.pinned ? '<span class="pin-chip">📌 ปักหมุด</span>' : "") +
-    (p.visibility !== "public" ? '<span class="vis-chip">🔒 ' + (VISIBILITY_LABEL[p.visibility] || p.visibility) + "</span>" : "") +
+    (p.status === "pending" ? '<span class="pin-chip mod-pending">รออนุมัติ</span>' : p.status === "rejected" ? '<span class="pin-chip mod-rejected">ไม่ผ่านการตรวจ</span>' : "") +
+    (p.pinned ? '<span class="pin-chip">ปักหมุด</span>' : "") +
+    (p.visibility !== "public" ? '<span class="vis-chip">' + iconSvg("lock") + " " + (VISIBILITY_LABEL[p.visibility] || p.visibility) + "</span>" : "") +
     "</div>";
   const head =
     '<div class="post-head">' + avatarHtml(p.display_name) +
@@ -3222,7 +3225,7 @@ function postCardHtml(p, comments) {
   const reactBar =
     '<div class="react-bar">' + REACTIONS.map((r) =>
       '<button class="react-btn' + (p.my_reaction === r.k ? " mine" : "") + '" data-cact="react" data-post="' + p.id + '" data-rtype="' + r.k + '" title="' + r.l + '">' +
-      r.e + '<span>' + (p.reaction_counts[r.k] || 0) + "</span></button>").join("") + "</div>";
+      iconSvg(r.icon) + '<span>' + (p.reaction_counts[r.k] || 0) + "</span></button>").join("") + "</div>";
   const voteHtml = VOTE_TYPES.includes(p.type)
     ? '<div class="vote-box">' +
       '<button class="vote-btn up' + (p.my_vote === 1 ? " mine" : "") + '" data-cact="vote" data-post="' + p.id + '" data-value="1" title="เห็นด้วย">▲</button>' +
@@ -3231,10 +3234,10 @@ function postCardHtml(p, comments) {
     : "";
   const actions =
     '<div class="post-actions">' + reactBar +
-    '<button class="pa-btn" data-cact="comment" data-post="' + p.id + '">💬 ' + p.comment_count + "</button>" +
+    '<button class="pa-btn" data-cact="comment" data-post="' + p.id + '">' + iconSvg("chat") + " " + p.comment_count + "</button>" +
     voteHtml +
-    '<button class="pa-btn' + (p.my_bookmark ? " saved" : "") + '" data-cact="bookmark" data-post="' + p.id + '" title="เก็บโพสต์">🔖 เก็บ</button>' +
-    '<button class="pa-btn" data-cact="share" data-post="' + p.id + '" title="แชร์">🔗 แชร์</button></div>';
+    '<button class="pa-btn' + (p.my_bookmark ? " saved" : "") + '" data-cact="bookmark" data-post="' + p.id + '" title="เก็บโพสต์">' + iconSvg("bookmark") + " เก็บ</button>" +
+    '<button class="pa-btn" data-cact="share" data-post="' + p.id + '" title="แชร์">' + iconSvg("send") + " แชร์</button></div>";
   const zone =
     '<div class="comments-zone" data-postzone="' + p.id + '"' + (zoneOpen ? "" : " hidden") + ">" +
     (zoneOpen ? commentTreeHtml(comments, null, 0) + commentInputHtml(p.id) : "") + "</div>";
@@ -3246,12 +3249,12 @@ function postCardHtml(p, comments) {
 
 function placeholderHtml(key) {
   const map = {
-    showcase: { icon: "🏆", title: "Showcase ผลงาน", desc: "พื้นที่จัดแสดงความสำเร็จส่วนตัว — ดึงเควสที่ผ่าน สกิลที่ปลดล็อก ความสำเร็จ และผลงานจากบัญชีจริงของคุณมาจัดแสดง โดยคุณเลือกเองว่าจะแชร์อะไร", hint: "จะเปิดในเฟส 3 พร้อมผูกกับระบบเควส ต้นไม้สกิล และความสำเร็จที่มีอยู่แล้ว", cta: "" },
-    challenges: { icon: "⚔️", title: "ชาเลนจ์ชุมชน", desc: "กิจกรรมแข่งขันรายสัปดาห์ รายเดือน และเป้าหมายกลุ่ม — ผูกกับระบบเควสเดิมของ Amanah up พร้อมการอนุมัติแบบเดียวกัน", hint: "จะเปิดในเฟส 3 อย่าลืมสะสม EXP จากเควสไปพลาง ๆ นะ", cta: "" },
+    showcase: { icon: "trophy", title: "Showcase ผลงาน", desc: "พื้นที่จัดแสดงความสำเร็จส่วนตัว — ดึงเควสที่ผ่าน สกิลที่ปลดล็อก ความสำเร็จ และผลงานจากบัญชีจริงของคุณมาจัดแสดง โดยคุณเลือกเองว่าจะแชร์อะไร", hint: "ยังไม่เปิดใช้งานในเวอร์ชันนี้", cta: "" },
+    challenges: { icon: "flame", title: "ชาเลนจ์ชุมชน", desc: "กิจกรรมแข่งขันรายสัปดาห์ รายเดือน และเป้าหมายกลุ่ม — ผูกกับระบบเควสเดิมของ Amanah up พร้อมการอนุมัติแบบเดียวกัน", hint: "ยังไม่เปิดใช้งานในเวอร์ชันนี้", cta: "" },
   };
-  const m = map[key] || { icon: "🚧", title: "เร็ว ๆ นี้", desc: "", hint: "", cta: "" };
+  const m = map[key] || { icon: "clock", title: "เร็ว ๆ นี้", desc: "", hint: "", cta: "" };
   return '<div class="panel"><div class="ph-box">' +
-    '<div class="ph-icon">' + m.icon + "</div>" +
+    '<div class="ph-icon">' + iconSvg(m.icon) + "</div>" +
     '<h3 class="ph-title">' + m.title + "</h3>" +
     '<p class="ph-desc">' + m.desc + "</p>" +
     '<div class="ai-note">' + m.hint + "</div>" +
@@ -3312,9 +3315,9 @@ async function renderDiscoverMain() {
   const trendCard = (t) => {
     const text = String(t.title || t.content || "").slice(0, 80);
     return '<button class="trend-card" data-cact="jumpto" data-post="' + t.id + '">' +
-      '<span class="tc-chip">' + (POST_TYPE_EMOJI[t.type] || "📝") + " " + (POST_TYPE_LABEL[t.type] || t.type) + "</span>" +
+      '<span class="tc-chip">' + postTypeIcon(t.type) + " " + (POST_TYPE_LABEL[t.type] || t.type) + "</span>" +
       "<b>" + esc(text) + "</b>" +
-      '<small class="muted">โดย ' + esc(t.display_name) + " · ❤ " + t.reactions_total + " · 💬 " + t.comments_total + "</small>" +
+      '<small class="muted">โดย ' + esc(t.display_name) + " · ถูกใจ " + t.reactions_total + " · คอมเมนต์ " + t.comments_total + "</small>" +
       "</button>";
   };
   const memberRow = (u) =>
@@ -3341,18 +3344,18 @@ async function renderDiscoverMain() {
       : '<span class="badge s-submitted">รอตอบรับ</span>') +
     "</div>";
   mainEl.innerHTML =
-    '<div class="panel"><div class="panel-title">🔍 ค้นหานักผจญภัยเพื่อติดตาม</div>' +
+    '<div class="panel"><div class="panel-title">ค้นหานักผจญภัยเพื่อติดตาม</div>' +
     '<div class="chat-input-row"><input type="text" id="userSearch" placeholder="พิมพ์ชื่อผู้ใช้...">' +
     '<button class="btn btn-primary" data-cact="search">ค้นหา</button></div>' +
     '<div class="item-rows" id="searchResult" style="margin-top:14px"></div></div>' +
     '<div class="discover-grid">' +
     '<div class="d-main">' +
-    '<div class="panel"><div class="panel-title">🔥 เทรนด์ตอนนี้</div><div class="side-rows">' +
+    '<div class="panel"><div class="panel-title">เทรนด์ตอนนี้</div><div class="side-rows">' +
     (overview.trending.length
       ? overview.trending.map(trendCard).join("")
       : '<div class="empty" style="padding:18px">ยังไม่มีเรื่องเทรนด์ ไปโพสต์อะไรสนุก ๆ กันสิ</div>') +
     "</div></div>" +
-    '<div class="panel"><div class="panel-title">🌱 นักผจญภัยใหม่</div><div class="side-rows">' +
+    '<div class="panel"><div class="panel-title">นักผจญภัยใหม่</div><div class="side-rows">' +
     (overview.new_members.length
       ? overview.new_members.map(memberRow).join("")
       : '<div class="empty" style="padding:18px">ยังไม่มีสมาชิกใหม่</div>') +
@@ -3367,12 +3370,12 @@ async function renderDiscoverMain() {
       : "") +
     "</div>" +
     '<div class="d-side">' +
-    '<div class="panel"><div class="panel-title">👤 กำลังติดตาม (' + follows.length + ')</div><div class="side-rows">' +
+    '<div class="panel"><div class="panel-title">กำลังติดตาม (' + follows.length + ')</div><div class="side-rows">' +
     (follows.length
       ? follows.map(followRow).join("")
       : '<div class="empty" style="padding:18px">ยังไม่ได้ติดตามใครเลย ลองติดตามนักผจญภัยคนอื่นดูสิ</div>') +
     "</div></div>" +
-    '<div class="panel"><div class="panel-title">🏆 Top นักผจญภัย</div><div class="side-rows">' +
+    '<div class="panel"><div class="panel-title">Top นักผจญภัย</div><div class="side-rows">' +
     (overview.top_members.length
       ? overview.top_members.map(topRow).join("")
       : '<div class="empty" style="padding:18px">ยังไม่มีอันดับ</div>') +
@@ -3415,7 +3418,7 @@ async function renderGroupsMain() {
       '<button class="chip' + (cs.groupDomain === d ? " active" : "") + '" data-cact="gfilter" data-domain="' + d + '">' + DOMAIN_LABEL[d] + "</button>"))
     .join("");
   mainEl.innerHTML =
-    '<div class="panel"><div class="panel-title">👥 สร้างกลุ่มใหม่</div>' +
+    '<div class="panel"><div class="panel-title">สร้างกลุ่มใหม่</div>' +
     '<div class="grid-2">' +
     '<div class="field"><label>ชื่อกลุ่ม</label><input type="text" id="groupName" maxlength="60" placeholder="เช่น กลุ่มฝึกอ่านหนังสือ"></div>' +
     '<div class="field"><label>โดเมนของกลุ่ม</label><select id="groupDomain">' +
@@ -3475,7 +3478,7 @@ async function renderGroupView(mainEl, groupId) {
     '<button class="btn ' + (canPost ? "btn-ghost" : "btn-primary") + ' btn-sm" data-cact="gjoin" data-group="' + group.id + '">' +
     (canPost ? "ออกจากกลุ่ม" : "เข้าร่วมกลุ่ม") + "</button></div></div>" +
     (canPost
-      ? '<div class="panel"><div class="panel-title">✍️ โพสต์ใหม่ในกลุ่มนี้</div>' +
+      ? '<div class="panel"><div class="panel-title">โพสต์ใหม่ในกลุ่มนี้</div>' +
         '<div class="field"><label>หัวข้อ (ไม่บังคับ)</label><input type="text" id="groupPostTitle" maxlength="160" placeholder="หัวข้อโพสต์"></div>' +
         '<div class="field"><label>เนื้อหา</label><textarea id="groupPostContent" rows="3" maxlength="2000" placeholder="แชร์คำถาม ความรู้ หรือผลงานกับสมาชิกในกลุ่ม..."></textarea></div>' +
         '<button class="btn btn-primary" data-cact="gpost" data-group="' + group.id + '">โพสต์ในกลุ่ม</button></div>'
@@ -3537,17 +3540,17 @@ async function renderSide() {
   try { data = await api("/community/overview"); } catch (err) {}
   if (!data) { sideEl.innerHTML = ""; return; }
   sideEl.innerHTML =
-    '<div class="panel"><div class="side-title">🔥 เทรนด์ตอนนี้</div><div class="side-rows">' +
+    '<div class="panel"><div class="side-title">เทรนด์ตอนนี้</div><div class="side-rows">' +
     (data.trending.length
       ? data.trending.map((t) => {
         const ttitle = String(t.title || t.content || "").slice(0, 60);
         return '<button class="side-item" data-cact="jumpto" data-post="' + t.id + '">' +
-          '<span class="si-main"><b>' + (POST_TYPE_EMOJI[t.type] || "📝") + " " + esc(ttitle) + "</b>" +
-          '<small class="muted">โดย ' + esc(t.display_name) + " · ❤ " + t.reactions_total + " · 💬 " + t.comments_total + "</small></span></button>";
+          '<span class="si-main"><b>' + postTypeIcon(t.type) + " " + esc(ttitle) + "</b>" +
+          '<small class="muted">โดย ' + esc(t.display_name) + " · ถูกใจ " + t.reactions_total + " · คอมเมนต์ " + t.comments_total + "</small></span></button>";
       }).join("")
       : '<div class="empty" style="padding:18px">ยังไม่มีเรื่องเทรนด์</div>') +
     "</div></div>" +
-    '<div class="panel"><div class="side-title">🌱 นักผจญภัยใหม่</div><div class="side-rows">' +
+    '<div class="panel"><div class="side-title">นักผจญภัยใหม่</div><div class="side-rows">' +
     (data.new_members.length
       ? data.new_members.map((u) =>
         '<div class="side-item">' + avatarHtml(u.display_name) +
@@ -3556,7 +3559,7 @@ async function renderSide() {
         "</div>").join("")
       : '<div class="empty" style="padding:18px">ยังไม่มีสมาชิกใหม่</div>') +
     "</div></div>" +
-    '<div class="panel"><div class="side-title">👥 กลุ่มยอดนิยม</div><div class="side-rows">' +
+    '<div class="panel"><div class="side-title">กลุ่มยอดนิยม</div><div class="side-rows">' +
     (data.groups.length
       ? data.groups.map((g) =>
         '<button class="side-item" data-cact="gopen" data-group="' + g.id + '"><div class="si-main"><b>' + esc(g.name) +
@@ -3578,7 +3581,7 @@ async function hydrateComments(pid) {
   void zone.offsetWidth;
   zone.classList.add("zone-open");
   const cbtn = document.querySelector('[data-cact="comment"][data-post="' + pid + '"]');
-  if (cbtn) cbtn.innerHTML = "💬 " + data.post.comment_count;
+  if (cbtn) cbtn.innerHTML = iconSvg("chat") + " " + data.post.comment_count;
 }
 
 async function refreshCard(pid) {
@@ -3849,8 +3852,8 @@ ROUTES.messages = async (el) => {
     '<div class="page-head"><div><h1 class="page-title">ข้อความ</h1>' +
     '<p class="page-sub">แชทส่วนตัวและแชทกลุ่มของนักผจญภัย</p></div></div>' +
     '<div class="panel" style="max-width:560px;margin:0 auto"><div class="ph-box">' +
-    '<div class="ph-icon">💬</div>' +
-    '<h3 class="ph-title">ระบบข้อความจะเปิดในเฟส 4</h3>' +
+    '<div class="ph-icon">' + iconSvg("chat") + '</div>' +
+    '<h3 class="ph-title">ยังไม่เปิดใช้งานระบบข้อความ</h3>' +
     '<p class="ph-desc">จะมีแชทส่วนตัว แชทกลุ่ม สถานะอ่าน/ไม่อ่าน และการแจ้งเตือนข้อความใหม่แบบเรียลไทม์ ไอคอนข้อความบนแถบด้านบนจะมีจุดแจ้งเตือนเมื่อมีข้อความใหม่ถึงคุณ</p>' +
     '<div class="ai-note">ตอนนี้ชวนเพื่อน ๆ คุยกันในฟีดชุมชนก่อนได้เลย</div>' +
     '<a class="btn btn-primary" href="#/community" style="margin-top:14px">ไปที่ฟีดชุมชน</a>' +
@@ -4204,8 +4207,8 @@ ROUTES.wallet = async (el) => {
 
   const tabsHtml =
     '<div class="tab-bar wallet-tabs" role="tablist" aria-label="กระเป๋าและคลัง">' +
-      '<button type="button" class="tab' + (activeTab === "wallet" ? " active" : "") + '" data-wtab="wallet" role="tab" aria-selected="' + (activeTab === "wallet") + '">💳 กระเป๋า XEN &amp; รายการ</button>' +
-      '<button type="button" class="tab' + (activeTab === "library" ? " active" : "") + '" data-wtab="library" role="tab" aria-selected="' + (activeTab === "library") + '">📚 คลัง e-book / เอกสารของฉัน <span class="tab-count">' + library.length + "</span></button>" +
+      '<button type="button" class="tab' + (activeTab === "wallet" ? " active" : "") + '" data-wtab="wallet" role="tab" aria-selected="' + (activeTab === "wallet") + '">กระเป๋า XEN &amp; รายการ</button>' +
+      '<button type="button" class="tab' + (activeTab === "library" ? " active" : "") + '" data-wtab="library" role="tab" aria-selected="' + (activeTab === "library") + '">คลัง e-book / เอกสารของฉัน <span class="tab-count">' + library.length + "</span></button>" +
     "</div>";
 
   const walletTabHtml =
@@ -4277,7 +4280,7 @@ ROUTES.wallet = async (el) => {
     '<p class="page-sub">XEN คือสกุลเงินภายใน แยกจาก EXP อย่างชัดเจน — ทุกธุรกรรมถูกบันทึกในบัญชีแยกประเภท</p></div></div>' +
     (w.verified
       ? ""
-      : '<div class="ai-note warn verify-banner">🔒 <b>ยังไม่ได้ยืนยันตัวตน:</b> การโอน ' + CURRENCY + ' ให้เพื่อน (P2P) และการซื้อขายในมาร์เก็ตเพลส ต้องผ่านการยืนยันตัวตนก่อน <a href="#/settings">ไปยืนยันตัวตน →</a></div>') +
+      : '<div class="ai-note warn verify-banner">' + iconSvg("lock") + ' <b>ยังไม่ได้ยืนยันตัวตน:</b> การโอน ' + CURRENCY + ' ให้เพื่อน (P2P) และการซื้อขายในมาร์เก็ตเพลส ต้องผ่านการยืนยันตัวตนก่อน <a href="#/settings">ไปยืนยันตัวตน →</a></div>') +
     heroHtml +
     tabsHtml +
     (activeTab === "library" ? libraryHtml : walletTabHtml);
@@ -4359,9 +4362,9 @@ ROUTES.achievements = async (el) => {
   await refreshMe();
   const data = await api("/rewards");
   const groups = [
-    ["achievement", "🏆 ความสำเร็จ (Achievements)", "รางวัลจากการทำครบเงื่อนไข ให้ทั้ง EXP โบนัสและการันตีในโชว์เคส"],
-    ["badge", "🎖️ เบดจ์ (Badges)", "ตราสัญลักษณ์ประจำตัวสำหรับจัดแสดงในโปรไฟล์"],
-    ["title", "👑 ยศ (Titles)", "ยศที่สวมใส่ได้ แสดงถัดจากชื่อโปรไฟล์ — เลือกยศที่ใช้ได้จากด้านล่าง"],
+    ["achievement", iconSvg("trophy") + " ความสำเร็จ (Achievements)", "รางวัลจากการทำครบเงื่อนไข ให้ทั้ง EXP โบนัสและการันตีในโชว์เคส"],
+    ["badge", iconSvg("shield") + " เบดจ์ (Badges)", "ตราสัญลักษณ์ประจำตัวสำหรับจัดแสดงในโปรไฟล์"],
+    ["title", iconSvg("crown") + " ยศ (Titles)", "ยศที่สวมใส่ได้ แสดงถัดจากชื่อโปรไฟล์ — เลือกยศที่ใช้ได้จากด้านล่าง"],
   ];
   const section = (type, title, desc) => {
     const items = data.rewards.filter((r) => r.reward_type === type);
@@ -4370,13 +4373,13 @@ ROUTES.achievements = async (el) => {
       '<p class="hint" style="margin-bottom:14px">' + desc + "</p>" +
       '<div class="ach-grid">' +
       items.map((r) => {
-        const icon = type === "badge" ? esc(r.icon_url || "🎖️") + " " : type === "title" ? "👑 " : "🏆 ";
+        const icon = type === "badge" ? iconSvg("shield") + " " : type === "title" ? iconSvg("crown") + " " : iconSvg("trophy") + " ";
         const titleCtl = type === "title" && r.earned_at
           ? (data.active_title_id === r.id
-            ? '<div class="ach-when active">★ กำลังใช้ยศนี้</div>'
+            ? '<div class="ach-when active">กำลังใช้ยศนี้</div>'
             : '<button class="btn btn-ghost btn-sm" style="margin-top:8px" data-settitle="' + r.id + '">ใช้ยศนี้</button>')
           : "";
-        return '<div class="ach-card ' + (r.earned_at ? "earned" : "locked") + '"><b>' + (r.earned_at ? "" : "🔒 ") + icon + esc(r.name) + "</b>" +
+        return '<div class="ach-card ' + (r.earned_at ? "earned" : "locked") + '"><b>' + (r.earned_at ? "" : iconSvg("lock") + " ") + icon + esc(r.name) + "</b>" +
           "<small>" + esc(r.description) + "</small>" +
           (r.exp_bonus ? '<small class="muted">+' + r.exp_bonus + " EXP เมื่อปลดล็อก</small>" : "") +
           (r.earned_at ? '<div class="ach-when">ได้รับเมื่อ ' + fmtDT(r.earned_at) + "</div>" : '<div class="ach-when">ยังไม่ปลดล็อก</div>') +
@@ -4394,7 +4397,7 @@ ROUTES.achievements = async (el) => {
         await api("/me/title", { method: "POST", body: { reward_id: Number(btn.dataset.settitle) } });
         await refreshMe();
         updateNav();
-        toast("ตั้งยศใหม่แล้ว 👑");
+        toast("ตั้งยศใหม่แล้ว");
         ROUTES.achievements(el);
       } catch (err) { toast(err.message, true); }
     });
@@ -4473,7 +4476,7 @@ ROUTES.settings = async (el) => {
         });
         await refreshMe();
         updateNav();
-        toast("ยืนยันตัวตนสำเร็จ! ได้ยศและเบดจ์ verified ✅");
+        toast("ยืนยันตัวตนสำเร็จ! ได้ยศและเบดจ์ verified");
         ROUTES.settings(el);
       } catch (err) { toast(err.message, true); }
     });
