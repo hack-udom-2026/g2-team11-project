@@ -1669,11 +1669,39 @@ app.post("/api/auth/logout", requireAuth, async (req, res) => {
   res.status(204).end();
 });
 
+function firstHeaderValue(req, name) {
+  const raw = req.headers && req.headers[name];
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return String(value || "").split(",")[0].trim();
+}
+
+function requestHost(req) {
+  return firstHeaderValue(req, "x-forwarded-host") || firstHeaderValue(req, "host") || "localhost:8787";
+}
+
+function isLocalHost(host) {
+  return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host);
+}
+
+function requestProto(req) {
+  const forwarded = firstHeaderValue(req, "x-forwarded-proto").toLowerCase();
+  if (forwarded === "https" || forwarded === "http") return forwarded;
+  const visitor = String((req.headers && req.headers["cf-visitor"]) || "");
+  if (visitor) {
+    try {
+      const scheme = JSON.parse(visitor).scheme;
+      if (scheme === "https" || scheme === "http") return scheme;
+    } catch (err) {}
+  }
+  if (req.socket && req.socket.encrypted) return "https";
+  if (String(req.protocol || "").toLowerCase() === "https") return "https";
+  // Worker/พร็อกซ์ปิด TLS ข้างหน้า ทำให้ฝั่งในเป็น http: host จริงที่ไม่ใช่ localhost ถือว่าเป็น https
+  return isLocalHost(requestHost(req)) ? "http" : "https";
+}
+
 function requestOrigin(req) {
   if (env.APP_ORIGIN) return String(env.APP_ORIGIN).replace(/\/+$/, "");
-  const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "http").split(",")[0].trim();
-  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "localhost:8787").split(",")[0].trim();
-  return proto + "://" + host;
+  return requestProto(req) + "://" + requestHost(req);
 }
 
 function googleConfig() {

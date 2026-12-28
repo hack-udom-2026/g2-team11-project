@@ -211,6 +211,49 @@ test("security — cookie session / CSRF / admin 403 / password rules / legacy r
   });
 });
 
+test("security — Origin check ผ่านกับโดเมน Codespaces/Workers (https) และยังกัน origin อื่น", async (t) => {
+  const worker = await bootWorker({ bindings: { ADMIN_PASSWORD, APP_ORIGIN: "" } });
+  t.after(() => worker.dispose());
+  await worker.api("/health");
+  const host = "demo-codespace-8787.app.github.dev";
+  const login = (origin, url, extraHeaders = {}) => worker.mf.dispatchFetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: origin, ...extraHeaders },
+    body: JSON.stringify({ username: "__no_such_user__", password: "wrongpass" }),
+  });
+
+  const proxyHeaders = { "x-forwarded-host": host, "x-forwarded-proto": "https" };
+
+  // คำขอจากเบราว์เซอร์ผ่าน Codespaces proxy มาถึง Worker ภายใน (http) พร้อม x-forwarded-host/proto
+  const proxied = await login(
+    `https://${host}`,
+    "http://localhost/api/auth/login",
+    proxyHeaders
+  );
+  assert.equal(proxied.status, 401, "ต้องผ่าน Origin check แล้วไปถึงขั้นตรวจรหัสผ่าน (401) ไม่ใช่ 403");
+
+  // ถ้า proxy ส่งเฉพาะ x-forwarded-host (ไม่มี x-forwarded-proto) host จริงที่ไม่ใช่ localhost ต้องถือว่า https
+  const proxiedNoProto = await login(
+    `https://${host}`,
+    "http://localhost/api/auth/login",
+    { "x-forwarded-host": host }
+  );
+  assert.equal(proxiedNoProto.status, 401);
+
+  const cross = await login("https://evil.example", "http://localhost/api/auth/login", proxyHeaders);
+  assert.equal(cross.status, 403, "origin อื่นต้องยังถูกปฏิเสธ");
+
+  // คุกกี้เซสชันต้องมี Secure เมื่อ origin ภายนอกเป็น https
+  const username = "proxy_" + Date.now().toString(36);
+  const reg = await worker.mf.dispatchFetch("http://localhost/api/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: `https://${host}`, ...proxyHeaders },
+    body: JSON.stringify({ username, password: "test-pass-" + Math.random().toString(36).slice(2) }),
+  });
+  assert.equal(reg.status, 201);
+  assert.match(reg.headers.get("set-cookie") || "", /;\s*Secure/i);
+});
+
 test("security — fresh seed does not accept old admin123 password", async (t) => {
   const worker = await bootWorker();
   t.after(() => worker.dispose());
